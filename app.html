@@ -4,32 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f8f2">
-    <meta name="description" content="Dein sanfter Trinkbegleiter für dich und deine smarte Trinkflasche.">
+    <meta name="description" content="Dein Trinktag, dein Verlauf und deine RHEA-Flasche an einem Ort.">
     <title>Rhea App — dein Trinkbegleiter</title>
+    <link rel="stylesheet" href="assets/css/foundation.css">
     <link rel="stylesheet" href="assets/css/styles.css">
   </head>
   <body>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+      <symbol id="icon-today" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16m-11 5 2 2 4-4"/></symbol>
+      <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6"/></symbol>
+      <symbol id="icon-bottle" viewBox="0 0 24 24"><path d="M9 3h6v4l3 4v9a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-9l3-4zM9 6h6M6 15h12"/></symbol>
+      <symbol id="icon-note" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h6"/></symbol>
+      <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+    </defs></svg>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Hauptnavigation">
-        <a class="brand" href="#" aria-label="Rhea – Startseite">
+        <a class="brand" href="index.html" aria-label="Rhea – Startseite">
           <img class="brand-logo" src="assets/images/logos/rhea-logo-transparent.png" alt="Rhea">
         </a>
-        <div class="nav-label">DEIN BEREICH</div>
+        <div class="nav-label">RHEA App</div>
         <nav class="nav-list">
-          <button class="nav-item active" data-view="today"><span class="nav-icon">◷</span> Heute</button>
-          <button class="nav-item" data-view="insights"><span class="nav-icon">▥</span> Einblicke</button>
-          <button class="nav-item" data-view="community"><span class="nav-icon">♡</span> Community</button>
+          <button class="nav-item active" data-view="today" aria-current="page"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-today"></use></svg></span><span>Heute</span></button>
+          <button class="nav-item" data-view="insights"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg></span><span>Verlauf</span></button>
+          <button class="nav-item" data-view="device"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bottle"></use></svg></span><span>Flasche</span></button>
+          <button class="nav-item" data-view="community"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-note"></use></svg></span><span>Notizen</span></button>
         </nav>
         <div class="sidebar-spacer"></div>
-        <div class="sidebar-note">
-          <div class="note-leaf">✳</div>
-          <p>Kleine Schlucke,<br>große Wirkung.</p>
-          <span>Deine tägliche Erinnerung</span>
-        </div>
-        <button class="nav-item settings-link" id="open-settings"><span class="nav-icon">⚙</span> Einstellungen</button>
+        <div class="sidebar-note"><a href="index.html">Zur Website</a></div>
+        <button class="nav-item settings-link" id="open-settings"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg></span><span>Einstellungen</span></button>
         <div class="profile">
-          <div class="avatar">J</div>
-          <div class="profile-copy"><strong>Jamie Parker</strong><span>Dein Wohlfühlbereich</span></div>
+          <div class="avatar">R</div>
+          <div class="profile-copy"><strong>Dein Bereich</strong><span>Lokal gespeichert</span></div>
           <span class="profile-more">···</span>
         </div>
       </aside>
@@ -40,16 +45,16 @@
           <div class="breadcrumb">Dein Bereich <span>/</span> <strong id="page-breadcrumb">Heute</strong></div>
           <div class="top-actions">
             <span class="today-date" id="today-date"></span>
-            <button class="icon-button" id="open-settings-top" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button>
+            <button class="icon-button" id="open-settings-top" aria-label="Einstellungen öffnen" title="Einstellungen"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg></button>
           </div>
         </header>
 
         <section class="view active" id="today-view">
           <div class="welcome-row">
             <div>
-              <div class="eyebrow"><span class="sparkle">✳</span> DEIN TÄGLICHER NEUSTART</div>
-              <h1>Rhea ist die beste<br class="desktop-break"> <span>Smartflasche.</span></h1>
-              <p class="welcome-subtitle">Hör auf deinen Körper. Wir behalten die kleinen Dinge im Blick.</p>
+              <div class="eyebrow">Übersicht</div>
+              <h1>Dein Trinktag.</h1>
+              <p class="welcome-subtitle">Trage Wasser ein oder verbinde deine Flasche.</p>
             </div>
             <div class="day-chip"><span class="day-sun">☼</span><span><strong id="weekday-label">Ein neuer Anfang</strong><small>Schluck für Schluck</small></span></div>
           </div>
@@ -57,8 +62,8 @@
           <div class="dashboard-grid">
             <section class="card hydration-card">
               <div class="card-heading">
-                <div><div class="eyebrow muted">DEIN TRINKFORTSCHRITT</div><h2>Dein heutiger Fortschritt</h2></div>
-                <button class="text-button" id="edit-goal">Ziel ändern <span>↗</span></button>
+                <div><div class="eyebrow muted">DEIN TRINKFORTSCHRITT</div><h2>Heute getrunken</h2></div>
+                <button class="text-button" id="edit-goal">Ziel ändern </button>
               </div>
               <div class="progress-layout">
                 <div class="progress-ring" id="progress-ring" role="img" aria-label="0 Prozent deines täglichen Trinkziels">
@@ -70,13 +75,13 @@
                 </div>
                 <div class="progress-copy">
                   <div class="progress-percent"><strong id="progress-percent">0%</strong><span>deines Tagesziels</span></div>
-                  <p>Noch <strong id="remaining-amount">2.000 ml</strong>. Du machst das toll – ganz in deinem Tempo.</p>
+                  <p>Noch <strong id="remaining-amount">2.000 ml</strong> bis zu deinem Ziel.</p>
                   <div class="progress-track"><span id="progress-bar"></span></div>
                   <div class="progress-foot"><span>0 ml</span><span id="goal-label">Ziel: 2.000 ml</span></div>
                 </div>
               </div>
               <div class="card-divider"></div>
-              <div class="log-heading"><div><h3>Getränk eintragen</h3><span>Jeder Schluck zählt.</span></div><span class="log-plus">+</span></div>
+              <div class="log-heading"><div><h3>Getränk eintragen</h3><span>Menge auswählen.</span></div><span class="log-plus">+</span></div>
               <div class="quick-add">
                 <button class="quick-add-button" data-amount="150"><span class="glass glass-small">▱</span><strong>150 ml</strong><small>Kleines Glas</small></button>
                 <button class="quick-add-button" data-amount="250"><span class="glass">▱</span><strong>250 ml</strong><small>Glas</small></button>
@@ -87,7 +92,7 @@
             </section>
 
             <section class="card flower-card">
-              <div class="flower-card-top"><div><div class="eyebrow muted">DEINE KLEINE BEGLEITERIN</div><h2>Das ist Poppy</h2></div><button class="more-button" aria-label="Infos zur Pflanze">···</button></div>
+              <div class="flower-card-top"><div><div class="eyebrow muted">DEIN FORTSCHRITT</div><h2>Deine Pflanze</h2></div></div>
               <div class="plant-stage" id="plant-stage">
                 <div class="plant-sun"></div><div class="plant-cloud cloud-one"></div><div class="plant-cloud cloud-two"></div>
                 <svg class="poppy-illustration" id="poppy" viewBox="0 0 220 205" role="img" aria-label="Blume Poppy wartet auf einen Schluck">
@@ -104,17 +109,17 @@
                 <div class="plant-status-pill" id="plant-status-pill"><span>✿</span> Wartet aufs Aufblühen</div>
               </div>
               <div class="plant-message"><div class="plant-mood" id="plant-mood">☁</div><div><strong id="plant-status">Poppy wird wach</strong><p id="plant-message">Ein paar Schlucke helfen deiner kleinen Blume beim Wachsen.</p></div></div>
-              <div class="plant-footer"><span><span class="plant-heart">♥</span> Mit jedem Schluck kümmerst du dich um Poppy</span><button class="text-button" id="plant-info">So funktioniert’s <span>↗</span></button></div>
+              <div class="plant-footer"><span><span class="plant-heart">♥</span> Mit jedem Schluck kümmerst du dich um Poppy</span><button class="text-button" id="plant-info">So funktioniert’s </button></div>
             </section>
           </div>
 
           <div class="lower-grid">
             <section class="card activity-card">
-              <div class="card-heading"><div><div class="eyebrow muted">DEIN TAG IN SCHLUCKEN</div><h2>Deine heutige Aktivität</h2></div><span class="activity-date" id="activity-date"></span></div>
-              <div class="timeline" id="timeline"><div class="empty-timeline"><span>◷</span><p>Dein erster Schluck erscheint hier.</p></div></div>
+              <div class="card-heading"><div><div class="eyebrow muted">DEIN TAG IN SCHLUCKEN</div><h2>Heutige Einträge</h2></div><span class="activity-date" id="activity-date"></span></div>
+              <div class="timeline" id="timeline"><div class="empty-timeline"><span>◷</span><p>Noch keine Einträge. Wähle oben eine Menge aus.</p></div></div>
             </section>
             <section class="card streak-card">
-              <div class="streak-top"><div><div class="eyebrow muted">DU BIST FÜR DICH DA</div><h2>Dein Rhythmus</h2></div><span class="streak-icon">✳</span></div>
+              <div class="streak-top"><div><div class="eyebrow muted">DU BIST FÜR DICH DA</div><h2>Deine Serie</h2></div><span class="streak-icon">✳</span></div>
               <div class="streak-count"><strong id="streak-count">0</strong><span>Tage in Folge</span></div>
               <p id="streak-description">Erreiche dein Tagesziel und starte deine Serie. Du schaffst das!</p>
               <div class="week-dots" id="week-dots"></div>
@@ -126,7 +131,7 @@
 
         <section class="view insights-view" id="insights-view" hidden>
           <div class="welcome-row insights-welcome">
-            <div>            <div class="eyebrow"><span class="sparkle">✳</span> DAS GROSSE GANZE</div><h1>Dein Fortschritt,<br><span>in deinem Tempo.</span></h1><p class="welcome-subtitle">Ein kleiner Blick auf all das Gute, das du schon geschafft hast.</p></div>
+            <div>            <div class="eyebrow">DAS GROSSE GANZE</div><h1>Dein Verlauf.</h1><p class="welcome-subtitle">Trinkmengen und erreichte Ziele der letzten Tage.</p></div>
             <div class="day-chip"><span class="day-sun">↗</span><span><strong>Jeder Schluck zählt</strong><small>Deine persönlichen Einblicke</small></span></div>
           </div>
           <div class="insights-stats">
@@ -135,27 +140,71 @@
             <article class="card stat-card"><div class="stat-icon yellow">✳</div><span>Dein längster Lauf</span><strong id="longest-streak">0 <small>Tage</small></strong><p>Trink-Serie</p></article>
           </div>
           <section class="card week-card">
-            <div class="card-heading"><div><div class="eyebrow muted">EIN KLEINER RÜCKBLICK</div><h2>Deine letzten 7 Tage</h2></div><span class="chart-legend"><span></span> Wasser</span></div>
+            <div class="card-heading"><div><div class="eyebrow muted">EIN KLEINER RÜCKBLICK</div><h2>Die letzten 7 Tage</h2></div><span class="chart-legend"><span></span> Wasser</span></div>
             <div class="week-chart" id="week-chart"></div>
             <div class="chart-scale"><span>0 ml</span><span id="chart-goal-label">Tagesziel · 2.000 ml</span><span id="chart-max-label">2.500 ml</span></div>
           </section>
           <div class="insights-bottom">
             <section class="card achievements-card"><div class="card-heading"><div><div class="eyebrow muted">KLEINE ERFOLGE</div><h2>Deine Erfolge</h2></div><span class="achievement-count" id="achievement-count">0 erreicht</span></div><div id="achievements-list" class="achievements-list"></div></section>
-            <section class="card device-card"><div class="device-icon">◉</div><div><div class="eyebrow muted">MANUELLER TESTEINTRAG</div><h2 id="device-title">Flaschen-Demomodus</h2><p id="device-description">Dieser Test fügt manuell 250 ml hinzu und stammt nicht vom Sensor.</p></div><button class="button-secondary" id="bottle-sip">Demo-Schluck eintragen <span>＋</span></button><span class="demo-label">TESTDATEN</span></section>
+
           </div>
+
+          <div class="privacy-note"><span>⌂</span> Deine Trinkdaten bleiben auf diesem Gerät. Rhea ist kein Medizinprodukt – dein Trinkziel dient nur zur Orientierung und ist kein medizinischer Rat.</div>
+        </section>
+
+        <section class="view" id="device-view" hidden>
+          <div class="device-intro"><div><div class="eyebrow">RHEA Smart Bottle</div><h1>Deine Flasche.</h1><p>Verbinden, einrichten und den aktuellen Füllstand prüfen.</p></div><figure><img src="assets/images/products/rhea-bottle-black-main.png" alt="RHEA-Flasche mit schwarzem Deckel und farbigem Lichtring" loading="lazy"></figure></div>
           <section class="card ble-card" aria-labelledby="ble-heading">
             <div class="card-heading ble-card-heading">
-              <div><div class="eyebrow muted">RHEA BLUETOOTH · PROTOKOLL 1.0</div><h2 id="ble-heading">Flasche verbinden &amp; prüfen</h2></div>
+              <div><div class="eyebrow muted">RHEA BLUETOOTH</div><h2 id="ble-heading">Verbindung &amp; Einrichtung</h2></div>
               <span class="ble-connection-badge">Vordergrundbetrieb</span>
             </div>
             <p class="ble-platform-support" id="ble-platform-support"></p>
             <div class="ble-connection-row">
               <div class="ble-connection-status" id="ble-connection-status" role="status" aria-live="polite">Nicht verbunden.</div>
               <div class="ble-connection-actions">
-                <button class="button-primary" id="ble-connect" type="button">Mit RHEA verbinden</button>
+                <button class="button-primary" id="ble-connect" type="button">Flasche verbinden</button>
                 <button class="button-secondary" id="ble-disconnect" type="button" disabled>Trennen</button>
               </div>
             </div>
+            <div class="device-panel" id="device-panel">
+              <div class="device-readings"><div><span>Füllstand</span><strong id="sensor-volume">Unbekannt</strong><small id="sensor-quality">Kalibrierung erforderlich</small></div><div><span>Gerät</span><strong id="sensor-device">Noch nicht verbunden</strong><small id="sensor-pose">Lage unbekannt</small></div></div>
+              <p id="sensor-note" role="status">Messwerte und Ereignisse werden nach der Verbindung geladen.</p>
+              <details class="device-section">
+                <summary>Kalibrierung</summary>
+                <p>Flasche aufrecht auf eine ebene Fläche stellen und nicht berühren. Ohne Bewegungssensor musst du die Lage selbst sicherstellen. Angegeben ist immer die <strong>gesamte vorhandene Wassermenge</strong>.</p>
+                <label for="calibration-points">Messpunkte in ml (2–12, von 0 bis 1.000)</label>
+                <input id="calibration-points" value="0,200,400,600,800,1000" maxlength="70">
+                <div class="device-actions"><button type="button" class="button-secondary" id="calibration-start" data-ble-command disabled>Kalibrierung starten</button><button type="button" class="button-secondary" id="calibration-resume" data-ble-command disabled>Status laden / fortsetzen</button></div>
+                <p id="calibration-instruction" role="status">Noch keine Kalibrierung geladen.</p>
+                <div class="device-actions"><button type="button" class="button-primary" id="calibration-capture" data-ble-command disabled>Messpunkt bestätigen</button><button type="button" class="button-secondary" id="calibration-repeat" data-ble-command disabled>Letzten Punkt wiederholen</button><button type="button" class="button-secondary" id="calibration-save" data-ble-command disabled>Prüfen &amp; speichern</button><button type="button" class="button-secondary" id="calibration-abort" data-ble-command disabled>Abbrechen</button><button type="button" class="button-secondary" id="calibration-verify" data-ble-command disabled>Sensor nach Einsetzen prüfen</button></div>
+              </details>
+
+              <details class="device-section">
+                <summary>Licht &amp; Erinnerungen</summary>
+            <div class="ble-hardware-status warning" id="ble-led-hardware">LED-Hardwarestatus wird von der Firmware erwartet.</div>
+            <div class="ble-controls">
+              <label for="ble-led-color">LED-Farbe</label>
+              <input id="ble-led-color" type="color" value="#60866e" aria-label="LED-Farbe">
+              <button class="button-secondary" id="ble-led-apply" type="button" data-ble-command disabled>Farbe senden</button>
+              <label for="ble-led-brightness">Helligkeit <output id="ble-brightness-value">30</output>/255</label>
+              <input id="ble-led-brightness" type="range" min="0" max="255" value="30" aria-label="LED-Helligkeit">
+              <button class="button-secondary" id="ble-led-brightness-apply" type="button" data-ble-command disabled>Helligkeit senden</button>
+              <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
+              <button class="button-secondary ble-led-auto" id="ble-led-auto" type="button" data-ble-command disabled>Automatische Signale aktivieren</button>
+            </div>
+
+                <p>Die App-Einstellungen werden erst durch „An Flasche senden“ übernommen. Die Flasche speichert sie und erinnert auch ohne Verbindung.</p>
+                <div class="device-fields"><label>Intervall (Minuten, 0 = aus)<input id="device-reminder" type="number" min="0" max="1440" value="0"></label><label>Ruhezeit ab<input id="device-quiet-start" type="time" value="22:00"></label><label>Ruhezeit bis<input id="device-quiet-end" type="time" value="08:00"></label></div>
+                <button type="button" class="button-secondary" id="device-settings-send" data-ble-command disabled>Tagesziel &amp; Erinnerungen an Flasche senden</button>
+              </details>
+              <details class="device-section">
+                <summary>Wasserentnahmen &amp; Nachfüllungen</summary>
+                <p>Eine Wasserentnahme kann auch Ausschütten sein. Erst deine Bestätigung zählt als Trinkmenge. Bei fehlender Gerätezeit wählst du den tatsächlichen Zeitpunkt.</p>
+                <div id="device-events" class="device-events"></div><button type="button" class="button-secondary" id="device-events-export">Ereignisse exportieren</button>
+              </details>
+              <details class="device-section">
+                <summary>Messreihen &amp; Diagnose</summary>
             <div class="ble-device-summary">
               <span id="ble-touch-mask">STATE ---</span>
               <span id="ble-touch-sync">Noch keine Zustandsmaske empfangen</span>
@@ -165,60 +214,61 @@
               <button class="button-secondary" id="ble-ping" type="button" disabled>PING senden</button>
             </div>
             <div class="ble-touch-grid" id="ble-touch-grid" aria-label="Zustand der zwölf MPR121-Kanäle"></div>
-            <div class="ble-hardware-status warning" id="ble-led-hardware">LED-Hardwarestatus wird von der Firmware erwartet.</div>
             <div class="ble-acceleration">
               <strong id="ble-acceleration-status">Beschleunigung: Status wird erwartet.</strong>
-              <span id="ble-acceleration-values">Keine Beschleunigungswerte empfangen.</span>
+              <span id="ble-acceleration-values">Noch keine Bewegungsdaten.</span>
             </div>
-            <div class="ble-controls">
-              <label for="ble-led-color">LED-Farbe</label>
-              <input id="ble-led-color" type="color" value="#60866e" aria-label="LED-Farbe">
-              <button class="button-secondary" id="ble-led-apply" type="button" data-ble-command disabled>Farbe senden</button>
-              <label for="ble-led-brightness">Helligkeit <output id="ble-brightness-value">30</output>/255</label>
-              <input id="ble-led-brightness" type="range" min="0" max="255" value="30" aria-label="LED-Helligkeit">
-              <button class="button-secondary" id="ble-led-brightness-apply" type="button" data-ble-command disabled>Helligkeit senden</button>
-              <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
-            </div>
-            <ol class="ble-event-log" id="ble-event-log" aria-label="BLE-Ereignisprotokoll" aria-live="polite">
+
+                <div class="device-fields"><label>Messreihe<input id="raw-session" value="Messreihe 1" maxlength="80"></label><label>Bekannte Füllmenge (ml)<input id="raw-known-volume" type="number" min="0" max="1000" placeholder="Unbekannt"></label><label>Versuch<select id="raw-kind"><option value="validation">Unabhängige Validierung</option><option value="calibration">Kalibrierung</option><option value="drinking">Trinkversuch</option><option value="discarded">Ausgeschüttet</option><option value="touch">Berührung</option><option value="motion">Bewegung</option><option value="drift">Langzeit / Drift</option><option value="docking">Modulwechsel</option><option value="moisture">Feuchte Außenfläche</option></select></label><label>Übertragungsintervall (ms)<input id="raw-interval" type="number" min="100" max="60000" value="1000"></label></div>
+                <div class="device-actions"><button type="button" class="button-secondary" id="raw-start" data-ble-command disabled>Aufzeichnung starten</button><button type="button" class="button-secondary" id="raw-stop" data-ble-command disabled>Stoppen</button><button type="button" class="button-secondary" id="raw-export">CSV exportieren</button><button type="button" class="button-secondary" id="raw-clear">Messreihe leeren</button><button type="button" class="button-secondary" id="sensor-diagnostics" data-ble-command disabled>Systemstatus laden</button></div>
+                <div class="device-fields"><label>Experimentelles Messmodell<select id="sensor-model"><option value="ANALOG">Analog</option><option value="BINARY">Binär</option><option value="COMBINED">Kombiniert</option></select></label><button type="button" class="button-secondary" id="sensor-model-send" data-ble-command disabled>Messmodell vergleichen</button></div>
+                <label><span><input id="raw-upright" type="checkbox"> Aufrechte und ruhige Lage selbst geprüft</span></label>
+                <p id="raw-count" role="status">0 / 12.000 Messwerte · Aufnahme aus</p>
+                <div class="sensor-table-wrap"><table class="sensor-table"><caption>Letzte Rohwerte pro Kanal</caption><thead><tr><th>Kanal</th><th>Filtered</th><th>Baseline</th><th>Differenz</th><th>Touch</th></tr></thead><tbody id="raw-table"></tbody></table></div>
+                          <ol class="ble-event-log" id="ble-event-log" aria-label="BLE-Ereignisprotokoll" aria-live="polite">
               <li><span>Warte auf Verbindung und Firmwaremeldungen.</span></li>
             </ol>
-            <p class="ble-data-note">Touchdaten sind echte Sensormeldungen. Manuelle Demo-Einträge sind Testdaten. Aus Touchzuständen wird kein Trinkvolumen abgeleitet.</p>
+              </details>
+            </div>
+
+            <p class="ble-data-note">Füllstandsschätzungen beruhen auf deiner Kalibrierung. Auflösung und Störfestigkeit müssen noch experimentell geprüft werden. Demo-Einträge bleiben als Testdaten getrennt gekennzeichnet.</p>
           </section>
-          <div class="privacy-note"><span>⌂</span> Deine Trinkdaten bleiben auf diesem Gerät. Rhea ist kein Medizinprodukt – dein Trinkziel dient nur zur Orientierung und ist kein medizinischer Rat.</div>
+            <details class="card device-card"><summary>Testeintrag ohne Flasche</summary><div class="device-icon">◉</div><div><div class="eyebrow muted">MANUELLER TESTEINTRAG</div><h2 id="device-title">App ausprobieren</h2><p id="device-description">Fügt einen gekennzeichneten Testeintrag hinzu. Dein Tagesziel bleibt unverändert.</p></div><button class="button-secondary" id="bottle-sip">Testeintrag hinzufügen <span>＋</span></button><span class="demo-label">TESTDATEN</span></details>
+          <p class="privacy-note">Messwerte sind Teil des Prototyps. Wasserentnahmen werden erst nach deiner Bestätigung als Trinkmenge gespeichert.</p>
         </section>
 
         <section class="view community-view" id="community-view" hidden>
           <div class="welcome-row">
             <div>
-              <div class="eyebrow"><span class="sparkle">✳</span> DEIN PLATZ ZUM TEILEN</div>
-              <h1>Gemeinsam <span>dranbleiben.</span></h1>
-              <p class="welcome-subtitle">Teile kleine Erfolge und lass dich gegenseitig motivieren.</p>
+              <div class="eyebrow">PERSÖNLICHES NOTIZBUCH</div>
+              <h1>Deine Notizen.</h1>
+              <p class="welcome-subtitle">Halte fest, was für deine Trinkroutine funktioniert.</p>
             </div>
           </div>
           <div class="community-layout">
             <div class="community-main">
               <section class="card composer-card">
                 <div class="composer-heading">
-                  <div class="avatar">J</div>
-                  <div><strong>Jamie Parker</strong><span>Was möchtest du teilen?</span></div>
+                  <div class="avatar">R</div>
+                  <div><strong>Dein Bereich</strong><span>Was möchtest du festhalten?</span></div>
                 </div>
                 <form id="community-form">
-                  <label class="sr-only" for="community-message">Dein Beitrag</label>
-                  <textarea id="community-message" maxlength="280" placeholder="Ein kleiner Erfolg, ein motivierender Gedanke …" required></textarea>
+                  <label class="sr-only" for="community-message">Deine Notiz</label>
+                  <textarea id="community-message" maxlength="280" placeholder="Eine Beobachtung, eine Erinnerung oder ein kleines Ziel …" required></textarea>
                   <div class="composer-footer">
-                    <label class="share-progress"><input id="share-progress" type="checkbox"><span>Mein heutiges Trinkziel teilen</span></label>
-                    <div class="composer-submit"><span id="community-char-count">0/280</span><button class="button-primary" type="submit">Beitrag teilen <span>↑</span></button></div>
+                    <label class="share-progress"><input id="share-progress" type="checkbox"><span>Heutigen Fortschritt anhängen</span></label>
+                    <div class="composer-submit"><span id="community-char-count">0/280</span><button class="button-primary" type="submit">Notiz speichern </button></div>
                   </div>
                 </form>
               </section>
-              <div class="feed-heading"><div><div class="eyebrow muted">DEIN COMMUNITY-FEED</div><h2>Ein bisschen Inspiration</h2></div><span class="feed-count">Beiträge &amp; Ideen</span></div>
+              <div class="feed-heading"><div><div class="eyebrow muted">DEIN COMMUNITY-FEED</div><h2>Gespeicherte Notizen</h2></div><span class="feed-count">Beiträge &amp; Ideen</span></div>
               <div class="community-feed" id="community-feed" aria-live="polite"></div>
             </div>
             <aside class="card community-note">
               <div class="community-note-icon">⌂</div>
               <div class="eyebrow muted">GUT ZU WISSEN</div>
-              <h2>Dein Bereich bleibt privat.</h2>
-              <p>Beiträge und Reaktionen werden nur in diesem Browser gespeichert. Sie sind noch nicht öffentlich und werden nicht mit anderen Personen synchronisiert.</p>
+              <h2>Nur auf diesem Gerät.</h2>
+              <p>Deine Notizen bleiben in diesem Browser. Es gibt kein öffentliches Profil und keine Veröffentlichung.</p>
               <div class="privacy-chip"><span>●</span> Nur auf diesem Gerät</div>
               <div class="community-note-divider"></div>
               <div class="note-tip"><span>✳</span><p>Ein nettes Wort kann jemandem den Tag verschönern. Teile deine Fortschritte ganz ohne Druck.</p></div>
@@ -230,36 +280,36 @@
 
     <dialog class="modal" id="goal-modal">
       <form method="dialog" class="modal-content" id="goal-form">
-        <button class="modal-close" aria-label="Schließen">×</button><div class="modal-icon">↗</div><div class="eyebrow muted">DEIN TÄGLICHES ZIEL</div><h2>Lege dein Trinkziel fest</h2><p>Wähle eine Menge, die sich für dich richtig anfühlt. Du kannst sie jederzeit ändern.</p>
+        <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="modal-icon">↗</div><div class="eyebrow muted">DEIN TÄGLICHES ZIEL</div><h2>Lege dein Trinkziel fest</h2><p>Lege dein persönliches Tagesziel fest. Du kannst es jederzeit ändern.</p>
         <label class="field-label" for="goal-input">Tagesziel <span>Milliliter</span></label>
         <div class="input-wrap"><input id="goal-input" type="number" min="250" max="6000" step="50" value="2000" required><span>ml</span></div>
-        <button class="button-primary" id="save-goal" value="save">Ziel speichern <span>→</span></button>
+        <button class="button-primary" id="save-goal" value="save">Ziel speichern </button>
       </form>
     </dialog>
 
     <dialog class="modal" id="custom-modal">
       <form method="dialog" class="modal-content" id="custom-form">
-        <button class="modal-close" aria-label="Schließen">×</button><div class="modal-icon peach-icon">＋</div><div class="eyebrow muted">EINEN SCHLUCK EINTRAGEN</div><h2>Wie viel hast du getrunken?</h2><p>Jede Menge zählt. Trag sie ein – wir kümmern uns um den Rest.</p>
+        <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="modal-icon peach-icon">＋</div><div class="eyebrow muted">EINEN SCHLUCK EINTRAGEN</div><h2>Wie viel hast du getrunken?</h2><p>Gib die getrunkene Menge in Millilitern ein.</p>
         <label class="field-label" for="custom-input">Getrunkene Menge <span>Milliliter</span></label>
         <div class="input-wrap"><input id="custom-input" type="number" min="1" max="3000" step="1" placeholder="z. B. 200" required><span>ml</span></div>
-        <button class="button-primary" id="save-custom" value="save">Zum Tag hinzufügen <span>→</span></button>
+        <button class="button-primary" id="save-custom" value="save">Zum Tag hinzufügen </button>
       </form>
     </dialog>
 
     <dialog class="modal" id="settings-modal">
       <form method="dialog" class="modal-content settings-content">
-        <button class="modal-close" aria-label="Schließen">×</button><div class="eyebrow muted">MACH ES ZU DEINEM</div><h2>Deine Einstellungen</h2><p>Eine sanfte Routine, die zu dir passt.</p>
+        <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="eyebrow muted">MACH ES ZU DEINEM</div><h2>Deine Einstellungen</h2><p>Ziele, Erinnerungen und Darstellung.</p>
         <div class="setting-row"><div><strong>Trinkerinnerungen</strong><span>Eine Erinnerung im Browser, solange Rhea geöffnet ist</span></div><label class="switch"><input id="reminder-toggle" type="checkbox" aria-label="Trinkerinnerungen aktivieren"><span class="switch-slider"></span></label></div>
         <div class="setting-row"><div><strong>Erinnerungsintervall</strong><span>Wie oft sollen wir dich erinnern?</span></div><select id="reminder-frequency"><option value="60">Jede Stunde</option><option value="90">Alle 90 Minuten</option><option value="120">Alle 2 Stunden</option></select></div>
         <div class="setting-row"><div><strong>Blumenbegleiterin</strong><span>Poppy wächst mit deinem Trinkfortschritt</span></div><label class="switch"><input id="flower-toggle" type="checkbox" aria-label="Blumenbegleiterin aktivieren" checked><span class="switch-slider"></span></label></div>
-        <div class="setting-row"><div><strong>Community</strong><span>Deine Beiträge bleiben auf diesem Gerät.</span></div><span class="local-setting-label">LOKAL</span></div>
-        <div class="settings-actions"><button class="button-secondary" type="button" id="reset-data">Meine Daten zurücksetzen</button><button class="button-primary" id="save-settings" value="save">Fertig <span>→</span></button></div>
+        <div class="setting-row"><div><strong>Notizen</strong><span>Werden lokal in diesem Browser gespeichert.</span></div><span class="local-setting-label">LOKAL</span></div>
+        <div class="settings-actions"><button class="button-secondary" type="button" id="reset-data">Meine Daten zurücksetzen</button><button class="button-primary" id="save-settings" value="save">Fertig </button></div>
       </form>
     </dialog>
 
     <dialog class="modal" id="info-modal">
       <form method="dialog" class="modal-content">
-        <button class="modal-close" aria-label="Schließen">×</button><div class="modal-icon">✿</div><div class="eyebrow muted">EINE KLEINE ERINNERUNG</div><h2>So wächst Poppy</h2><p>Poppy zeigt spielerisch, wie es um deine tägliche Flüssigkeitszufuhr steht – ganz ohne Bewertung. Wenn du Getränke einträgst, blüht sie nach und nach auf. Erreichst du dein persönliches Tagesziel, ist sie in voller Blüte. Jeder neue Tag ist ein Neuanfang.</p><div class="info-callout">Dein Tagesziel dient nur zur Orientierung. Der Flüssigkeitsbedarf ist bei jedem Menschen anders.</div><button class="button-primary" value="close">Alles klar <span>→</span></button>
+        <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="modal-icon">✿</div><div class="eyebrow muted">EINE KLEINE ERINNERUNG</div><h2>So wächst Poppy</h2><p>Poppy zeigt spielerisch, wie es um deine tägliche Flüssigkeitszufuhr steht – ganz ohne Bewertung. Wenn du Getränke einträgst, blüht sie nach und nach auf. Erreichst du dein persönliches Tagesziel, ist sie in voller Blüte. Jeder neue Tag ist ein Neuanfang.</p><div class="info-callout">Dein Tagesziel dient nur zur Orientierung. Der Flüssigkeitsbedarf ist bei jedem Menschen anders.</div><button class="button-primary" value="close">Alles klar </button>
       </form>
     </dialog>
 
@@ -267,6 +317,5 @@
     <script src="assets/js/app.js"></script>
     <script src="assets/js/legal-consent.js"></script>
     <script src="assets/js/ble/rhea-ble.bundle.js"></script>
-    <script src="assets/js/ble/ui.js"></script>
   </body>
 </html>

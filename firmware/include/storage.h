@@ -1,0 +1,36 @@
+#pragma once
+#include "processing.h"
+
+namespace rhea {
+constexpr size_t EventCapacity = 32;
+struct PersistentData {
+  uint32_t version = 1, hardwareRevision = 0, generation = 0;
+  char deviceId[13]{};
+  Calibration calibration{};
+  UserSettings settings{};
+  BottleEvent events[EventCapacity]{};
+  uint32_t nextEventId = 1;
+  uint32_t progressDay = 0, confirmedTodayMl = 0;
+  uint8_t eventCount = 0;
+  bool eventGap = false;
+  uint32_t checksum = 0;
+};
+uint32_t storageChecksum(const PersistentData& data);
+bool validPersistentData(const PersistentData& data, const char* deviceId, uint32_t hardwareRevision);
+class Storage {
+ public:
+  bool begin(const char* deviceId);
+  const PersistentData& data() const { return data_; }
+  bool calibration(const Calibration& value);
+  bool settings(const UserSettings& value);
+  bool append(BottleEvent& event);
+  bool acknowledge(uint32_t id);
+  bool progress(uint32_t day, uint32_t totalMl);
+  bool ready() const { return ready_; }
+  bool recoveredInvalidData() const { return invalid_; }
+ private:
+  bool commit(PersistentData& candidate);
+  PersistentData data_{};
+  bool ready_ = false, invalid_ = false;
+};
+} // namespace rhea

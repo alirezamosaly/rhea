@@ -1,0 +1,83 @@
+#include "runtime.h"
+#include "hardware.h"
+#include "transport.h"
+#include "storage.h"
+#include "Arduino.h"
+#include "Preferences.h"
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <stdexcept>
+
+namespace fake {
+rhea::ble::CommandHandler command = nullptr;
+std::vector<std::string> messages;
+unsigned volume = 0;
+bool sensor = true, connected = true;
+}
+namespace rhea { namespace hardware {
+void begin() {}
+bool sensorReady() { return fake::sensor; }
+bool motionReady() { return false; }
+MotionState motion(uint32_t) { return MotionState{}; }
+SensorFrame sample(uint32_t now) {
+  SensorFrame f{}; f.available=fake::sensor; f.timestampMs=now;
+  for (size_t i=0;i<Channels;++i) { f.baseline[i]=800; f.filtered[i]=uint16_t(800-fake::volume/10); }
+  return f;
+}
+void light(const UserSettings&, LightEffect, uint32_t) {}
+} namespace ble {
+bool begin(CommandHandler command, StatusHandler) { fake::command=command; return true; }
+void service(uint32_t) {}
+void emit(const char* line) { fake::messages.push_back(line); }
+bool subscribed() { return fake::connected; }
+bool connected() { return fake::connected; }
+void raw(const SensorFrame&) {}
+void acceleration(const char*) {}
+} }
+void check(bool value) { if (!value) throw std::runtime_error("runtime check failed"); }
+bool has(const std::string& value) { return std::find(fake::messages.begin(),fake::messages.end(),value)!=fake::messages.end(); }
+void command(const char* text, const char* response) {
+  fake::messages.clear(); fake::command(text); check(has(response));
+}
+void run(unsigned cycles=80) { for (unsigned i=0;i<cycles;++i) { fake::now+=100; rhea::tick(); } }
+int main() {
+  rhea::begin();
+  command("PING","PONG");
+  command("LED RGB 255 0 0","OK LED RGB");
+  command("LED OFF","OK LED OFF");
+  command("LED BRIGHT 30","OK LED BRIGHT");
+  command("STATUS","LED STATE OFF");
+  for (const char* invalid : {"LED RGB 256 0 0", "LED RGB -1 0 0", "LED BRIGHT 999"}) command(invalid,"ERR RANGE 0..255");
+  for (const char* invalid : {"LED RGB 1 2 3 extra", "LED RGB 999999999999999999999 2 3", "PROGRESS 999999999999 0", "ACK -0000001", "HALLO"}) command(invalid,"ERR COMMAND");
+  command("RAW INTERVAL 99","ERR RAW INTERVAL");
+  command("CAL SAVE","ERR CAL MODEL");
+  command("CAL START","OK CAL START");
+  command("CAL POINT 200","ERR CAL ORDER");
+  for (unsigned ml : {0,200,400,600,800,1000}) {
+    fake::volume=ml;
+    const std::string cmd="CAL POINT "+std::to_string(ml);
+    command(cmd.c_str(),"OK CAL POINT"); run(); check(has(cmd));
+  }
+  command("CAL SAVE","OK CAL SAVE"); run();
+  rhea::Storage inspect; check(inspect.begin("123456789ABC")); check(inspect.data().calibration.count==6);
+  command("CAL START","OK CAL START"); command("CAL ABORT","OK CAL ABORT"); command("CAL STATUS","CAL READY"); run();
+  fake::volume=600; run();
+  check(inspect.begin("123456789ABC") && inspect.data().eventCount==1);
+  check(inspect.data().events[0].kind==rhea::EventKind::Removal && inspect.data().events[0].epochSeconds==0);
+  check(has("T,00000001,00000000"));
+  command("ACK 00000001","OK ACK"); command("ACK 00000001","OK ACK"); command("ACK 0000DEAD","ERR ACK");
+  fake::connected=false; fake::volume=1000; run();
+  check(inspect.begin("123456789ABC") && inspect.data().eventCount==1 && inspect.data().events[0].kind==rhea::EventKind::Refill);
+  fake::connected=true; run(); check(has("E,00000002,R,400"));
+  command("ACK 00000002","OK ACK");
+  fake::sensor=false; run(2); fake::volume=0; fake::sensor=true; run();
+  check(inspect.begin("123456789ABC") && inspect.data().eventCount==0);
+  command("STATUS","WARN VERIFY SENSOR"); command("CAL VERIFY","OK CAL VERIFY");
+  command("TIME 1796068800","OK TIME"); command("ZONE 60","OK ZONE");
+  command("GOAL 2000","OK GOAL"); command("PROGRESS 20787 2100","OK PROGRESS");
+  command("QUIET 1320 480","OK QUIET"); command("REMINDER 60","OK REMINDER");
+  for (const auto& line : fake::messages) check(line.size()<=20);
+  std::cout << "PASS runtime: commands, guided calibration, preservation on abort, offline events, ACK replay, sensor recovery and settings\n";
+}

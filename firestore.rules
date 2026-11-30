@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function statsPath() { return /databases/$(database)/documents/rheaInterestStats/public; }
+    function ownPath() { return /databases/$(database)/documents/rheaInterestEntries/$(request.auth.uid); }
+    function validStats(data) {
+      return data.keys().hasAll(['count', 'schemaVersion', 'updatedAt'])
+        && data.keys().hasOnly(['count', 'schemaVersion', 'updatedAt'])
+        && data.schemaVersion == 1 && data.count is int
+        && data.count >= 0 && data.count <= 9007199254740991
+        && data.updatedAt is timestamp;
+    }
+    function addedOwnEntry() {
+      return !exists(ownPath()) && existsAfter(ownPath())
+        && getAfter(ownPath()).data.keys().hasAll(['createdAt', 'schemaVersion'])
+        && getAfter(ownPath()).data.keys().hasOnly(['createdAt', 'schemaVersion'])
+        && getAfter(ownPath()).data.schemaVersion == 1
+        && getAfter(ownPath()).data.createdAt == request.time;
+    }
+    function removedOwnEntry() { return exists(ownPath()) && !existsAfter(ownPath()); }
+
+    match /rheaInterestStats/public {
+      allow get: if true;
+      allow list, create, delete: if false;
+      allow update: if signedIn()
+        && validStats(resource.data) && validStats(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && ((request.resource.data.count == resource.data.count + 1 && addedOwnEntry())
+          || (request.resource.data.count == resource.data.count - 1 && removedOwnEntry()));
+    }
+    match /rheaInterestEntries/{uid} {
+      // Only a direct read of one's own document; never expose an entry list.
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, update: if false;
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasAll(['createdAt', 'schemaVersion'])
+        && request.resource.data.keys().hasOnly(['createdAt', 'schemaVersion'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.createdAt == request.time
+        && validStats(get(statsPath()).data)
+        && validStats(getAfter(statsPath()).data)
+        && getAfter(statsPath()).data.count == get(statsPath()).data.count + 1
+        && getAfter(statsPath()).data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid
+        && validStats(get(statsPath()).data)
+        && validStats(getAfter(statsPath()).data)
+        && getAfter(statsPath()).data.count == get(statsPath()).data.count - 1
+        && getAfter(statsPath()).data.updatedAt == request.time;
+    }
+    // Local baseline only. The owner must merge the two narrow matches above
+    // with existing production rules, and audit broader overlapping allow rules.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

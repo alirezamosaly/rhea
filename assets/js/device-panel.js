@@ -1,0 +1,248 @@
+import { createDeviceStore, eventKey } from './device-store.js';
+import { createRecorder, download, toCsv, MAX_SAMPLES } from './diagnostics.js';
+
+export function calibrationPoints(text) {
+  if (!/^\d+(,\s*\d+)+$/.test(text.trim())) throw new Error('Messpunkte durch Kommas trennen, z. B. 0,200,400,600,800,1000.');
+  const points = text.split(',').map(Number);
+  if (points.length < 2 || points.length > 12 || points[0] !== 0 || points.at(-1) !== 1000 || points.some((point, index) => !Number.isInteger(point) || index && point <= points[index-1])) {
+    throw new Error('2 bis 12 aufsteigende Messpunkte von 0 bis 1.000 ml wählen.');
+  }
+  return points;
+}
+const QUALITY = { ESTIMATED: 'Kalibrierte Schätzung · experimentell', UNSTABLE: 'Messung instabil', UNKNOWN: 'Messung nicht eindeutig', SENSOR_ERROR: 'Sensorfehler', CAL_REQUIRED: 'Kalibrierung erforderlich' };
+const POSES = ['Lage unbekannt', 'Aufrecht', 'Geneigt', 'Horizontal', 'Umgedreht', 'In Bewegung'];
+
+export function createDevicePanel({ ble, send }) {
+  const $ = id => document.getElementById(id);
+  const recorder = createRecorder();
+  const store = createDeviceStore(localStorage);
+  let deviceId = null, version = null, draft = null, capturing = false, capturingIndex = 0;
+  let currentVolume = null, currentQuality = 'UNKNOWN', pose = 0, frameMs = null, calibration = 'Unbekannt';
+  let lastMessageAt = 0, tableTimer = null, captureMetadata = null;
+  let acceleration = null;
+  let model = 'ANALOG';
+  const raw = Array(12).fill(null), incoming = new Map(), acknowledging = new Set();
+  function note(text) { $('sensor-note').textContent = text; }
+  function instruction() {
+    $('calibration-instruction').textContent = !draft ? `Kalibrierstatus: ${calibration}.` : capturing
+      ? 'Mehrere Messzyklen werden geprüft. Flasche ruhig und aufrecht stehen lassen …'
+      : draft.index >= draft.points.length ? 'Alle Messpunkte erfasst. Jetzt prüfen und speichern.'
+      : `Schritt ${draft.index+1}/${draft.points.length}: Insgesamt ${draft.points[draft.index]} ml in der Flasche bereitstellen und bestätigen.`;
+  }
+  function draftKey() { return `rhea-calibration-draft-${deviceId}`; }
+  function saveDraft() {
+    if (!deviceId) return;
+    try {
+      if (draft) localStorage.setItem(draftKey(), JSON.stringify(draft));
+      else localStorage.removeItem(draftKey());
+    } catch { note('Kalibrierentwurf konnte lokal nicht gespeichert werden. Die Aufnahme in der Flasche bleibt aktiv.'); }
+  }
+  function loadDraft() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey()));
+      if (saved && calibrationPoints(saved.points.join(',')).length === saved.points.length && Number.isInteger(saved.index) && saved.index >= 0 && saved.index <= saved.points.length) draft = saved;
+    } catch { note('Lokaler Kalibrierentwurf ist nicht verfügbar. Geräte-Status laden oder neu starten.'); }
+  }
+  function counts() { $('raw-count').textContent = `${recorder.count.toLocaleString('de-DE')} / ${MAX_SAMPLES.toLocaleString('de-DE')} Messwerte · Aufnahme ${recorder.active ? 'aktiv' : 'aus'}`; }
+  function drawTable() {
+    $('raw-table').replaceChildren(...raw.map((sample, channel) => {
+      const row = document.createElement('tr');
+      for (const [index, value] of [channel, sample?.filtered ?? '–', sample?.baseline ?? '–', sample?.delta ?? '–', sample ? sample.touched ? 'Ja' : 'Nein' : '–'].entries()) {
+        const cell = document.createElement('td'); cell.textContent = String(value);
+        if (index === 3 && sample) { cell.dataset.delta = ''; cell.style.setProperty('--signal', `${Math.min(100, Math.abs(sample.delta))}%`); }
+        row.append(cell);
+      }
+      return row;
+    }));
+  }
+  function datetimeLocal(date) { return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0, 16); }
+  function renderEvents() {
+    let events;
+    try { events = store.load(); } catch (error) { note(error.message); return; }
+    const shown = events.filter(event => !deviceId || event.deviceId === deviceId).slice(-30).reverse();
+    $('device-events').replaceChildren(...shown.map(event => {
+      const row = document.createElement('article'); row.className = 'device-event';
+      const title = document.createElement('strong');
+      title.textContent = `${event.amountMl} ml · ${event.kind === 'refill' ? 'Nachfüllung' : 'Wasserentnahme'} · ${event.id}`;
+      const detail = document.createElement('p');
+      const state = { pending: 'Bitte bestätigen', drink: 'Als getrunken bestätigt', discarded: 'Als ausgeschüttet / verworfen markiert', refill: 'Nachfüllung · kein Trinkfortschritt' }[event.resolution] || 'Bitte bestätigen';
+      detail.textContent = `${state} · ${event.epochSeconds ? new Date(event.epochSeconds*1000).toLocaleString('de-DE') : 'Gerätezeit unbekannt'} · ${event.deviceId}`;
+      row.append(title, detail);
+      if (event.kind !== 'removal' || event.resolution !== 'pending') return row;
+      const fields = document.createElement('div'); fields.className = 'device-fields';
+      const amountLabel = document.createElement('label'); amountLabel.textContent = 'Tatsächlich getrunken (ml)';
+      const amount = document.createElement('input'); amount.type = 'number'; amount.min = '1'; amount.max = '1000'; amount.value = event.amountMl; amount.required = true; amountLabel.append(amount);
+      const timeLabel = document.createElement('label'); timeLabel.textContent = 'Tatsächlicher Zeitpunkt';
+      const time = document.createElement('input'); time.type = 'datetime-local'; time.required = true;
+      if (event.epochSeconds) time.value = datetimeLocal(new Date(event.epochSeconds*1000)); timeLabel.append(time);
+      fields.append(amountLabel, timeLabel); row.append(fields);
+      const actions = document.createElement('div'); actions.className = 'device-actions';
+      const confirm = document.createElement('button'); confirm.type = 'button'; confirm.className = 'button-primary'; confirm.textContent = 'Als getrunken bestätigen';
+      confirm.addEventListener('click', () => {
+        if (!amount.reportValidity() || !time.reportValidity()) return;
+        try {
+          window.RheaHydration.confirmEvent(event, new Date(time.value).toISOString(), Number(amount.value));
+          store.resolve(event.deviceId, event.id, 'drink'); renderEvents();
+          if (ble.isConnected() && Math.abs(Date.now()-new Date(time.value).getTime()) < 60000) {
+            void send(`DRANK ${Number(amount.value)}`).catch(error => note(error.message));
+          }
+        } catch (error) { note(error.message); }
+      });
+      const discard = document.createElement('button'); discard.type = 'button'; discard.className = 'button-secondary'; discard.textContent = 'Ausgeschüttet / verwerfen';
+      discard.addEventListener('click', () => { try { store.resolve(event.deviceId, event.id, 'discarded'); renderEvents(); } catch (error) { note(error.message); } });
+      actions.append(confirm, discard); row.append(actions); return row;
+    }));
+    if (!shown.length) $('device-events').textContent = 'Noch keine Flaschenereignisse gespeichert.';
+    if (shown.some(event => event.resolution === 'pending')) $('device-events').closest('details').open = true;
+  }
+  async function acceptEvent(id) {
+    const event = incoming.get(id);
+    if (!deviceId || !event?.kind || !Object.hasOwn(event, 'epochSeconds') || acknowledging.has(id)) return;
+    acknowledging.add(id);
+    try {
+      // Persist before ACK. Storage failure leaves the firmware record untouched.
+      store.put({ ...event, deviceId }); renderEvents();
+      await send(`ACK ${id}`);
+      incoming.delete(id);
+    } catch (error) { note(error.message); }
+    finally { acknowledging.delete(id); }
+  }
+  function handle(message) {
+    lastMessageAt = Date.now();
+    if (message.type === 'device-id') {
+      if (deviceId !== message.id) {
+        currentVolume = null; currentQuality = 'UNKNOWN';
+        $('sensor-volume').textContent = 'Unbekannt';
+        $('sensor-quality').textContent = 'Warte auf Gerätemessung';
+      }
+      deviceId = message.id; $('sensor-device').textContent = deviceId;
+      loadDraft(); instruction(); renderEvents();
+      for (const id of incoming.keys()) void acceptEvent(id);
+    } else if (message.text === 'PROTO 1.1') { version = '1.1'; }
+    else if (message.type === 'frame') frameMs = message.timestampMs;
+    else if (message.type === 'raw') {
+      raw[message.channel] = message;
+      const sample = {
+        receivedAt: new Date().toISOString(), deviceId, session: captureMetadata?.session ?? '',
+        knownVolumeMl: captureMetadata?.knownVolumeMl ?? null, experiment: captureMetadata?.experiment ?? '',
+        frameMs, channel: message.channel, filtered: message.filtered, baseline: message.baseline,
+        delta: message.delta, touched: Number(message.touched), estimatedVolumeMl: currentVolume?.volumeMl ?? null,
+        quality: currentQuality, volumeStale: currentVolume?.stale ?? true, pose: POSES[pose], uprightConfirmed: captureMetadata?.uprightConfirmed ?? false, calibration, model,
+        systemState: draft || capturing || ['CAL CAPTURING','CAL DRAFT'].includes(calibration) ? 'CALIBRATING' : currentQuality === 'SENSOR_ERROR' ? 'ERROR' : 'MEASURING',
+        accelerationXmg: acceleration?.x ?? null, accelerationYmg: acceleration?.y ?? null, accelerationZmg: acceleration?.z ?? null,
+      };
+      if (!recorder.add(sample)) { note('Messwertlimit erreicht. Aufnahme gestoppt; bitte CSV exportieren.'); void send('RAW OFF').catch(error => note(error.message)); }
+      if (!tableTimer) tableTimer = setTimeout(() => { tableTimer = null; drawTable(); counts(); }, 250);
+    } else if (message.type === 'volume') {
+      currentVolume = message;
+      $('sensor-volume').textContent = message.volumeMl === null ? 'Unbekannt' : `ca. ${Math.round(message.volumeMl/10)*10} ml${message.stale ? ' · veraltet' : ''}`;
+      $('sensor-volume').title = message.volumeMl === null ? '' : `Modellauflösung: ±${message.uncertaintyMl} ml; keine bestätigte Messgenauigkeit`;
+    } else if (message.type === 'quality') {
+      currentQuality = message.quality; $('sensor-quality').textContent = QUALITY[message.quality];
+    } else if (message.type === 'acceleration') acceleration = message;
+    else if (/^POSE [0-5]$/.test(message.text)) { pose = Number(message.text.slice(5)); $('sensor-pose').textContent = POSES[pose]; }
+    else if (/^REMINDER \d+$/.test(message.text)) $('device-reminder').value = message.text.slice(9);
+    else if (/^MODEL (ANALOG|BINARY|COMBINED)$/.test(message.text)) { model = message.text.slice(6); $('sensor-model').value = model; }
+    else if (/^QUIET \d+ \d+$/.test(message.text)) {
+      const format = minute => `${String(Math.floor(minute/60)).padStart(2,'0')}:${String(minute%60).padStart(2,'0')}`;
+      const [, start, end] = message.text.split(' ').map(Number);
+      $('device-quiet-start').value = format(start); $('device-quiet-end').value = format(end);
+    }
+    else if (message.type === 'calibration') {
+      if (!message.text.startsWith('CAL POINTS ')) calibration = message.text;
+      if (message.text === 'CAL REQUIRED' || message.text === 'CAL READY') { draft = null; capturing = false; }
+      if (message.text === 'CAL CAPTURING') capturing = true;
+      if (message.text === 'CAL DRAFT') capturing = false;
+      const count = /^CAL POINTS (\d+)$/.exec(message.text);
+      if (count && draft) { draft.index = Math.min(Number(count[1]), draft.points.length); saveDraft(); }
+      instruction();
+    } else if (message.type === 'calibration-point' && draft) {
+      const index = draft.points.indexOf(message.volumeMl);
+      if (index >= 0) { draft.index = index+1; capturing = false; saveDraft(); instruction(); }
+    } else if (message.type === 'bottle-event' || message.type === 'event-time') {
+      incoming.set(message.id, { ...incoming.get(message.id), ...(message.type === 'bottle-event' ? { id: message.id, kind: message.kind, amountMl: message.amountMl } : { epochSeconds: message.epochSeconds }) });
+      // Reject an unbounded stream of partial records; the real device sends one at a time.
+      if (incoming.size > 64) { incoming.clear(); note('Zu viele unvollständige Ereignisse. Bitte erneut verbinden.'); return; }
+      void acceptEvent(message.id);
+    } else if (message.type === 'firmware-error') {
+      if (message.text.startsWith('ERR CAL')) { capturing = false; instruction(); }
+      note(message.text);
+    } else if (message.text === 'WARN VERIFY SENSOR') note('Sensorverbindung wurde unterbrochen. Flasche aufrecht abstellen, stabilisieren lassen und Sensorprüfung bestätigen.');
+    else if (message.text === 'WARN EVENT GAP') note('Der Ereignispuffer war vollständig belegt. Es können Wasserentnahmen fehlen; den Verlauf anhand deiner Aufzeichnungen prüfen.');
+  }
+  function bind(id, action) {
+    $(id).addEventListener('click', () => { Promise.resolve().then(action).catch(error => note(error.message)); });
+  }
+  function extended() {
+    if (!deviceId || version !== '1.1') throw new Error('Diese Funktion benötigt die erweiterte Firmware mit Protokoll 1.1 und eine bestätigte Geräte-ID.');
+  }
+  bind('calibration-start', async () => {
+    extended(); const points = calibrationPoints($('calibration-points').value);
+    await send('CAL START'); draft = { points, index: 0 }; capturing = false; calibration = 'CAL DRAFT'; saveDraft(); instruction();
+  });
+  bind('calibration-resume', async () => { extended(); loadDraft(); await send('CAL STATUS'); instruction(); });
+  bind('calibration-capture', async () => {
+    extended();
+    if (!draft || capturing || draft.index >= draft.points.length) throw new Error('Kalibrierung starten oder den laufenden Messpunkt abwarten.');
+    capturingIndex = draft.index; capturing = true; instruction();
+    try { await send(`CAL POINT ${draft.points[capturingIndex]}`); } catch (error) { capturing = false; instruction(); throw error; }
+  });
+  bind('calibration-repeat', async () => {
+    extended(); if (!draft || capturing || !draft.index) throw new Error('Es liegt noch kein wiederholbarer Messpunkt vor.');
+    capturingIndex = draft.index-1; capturing = true; instruction();
+    try { await send(`CAL POINT ${draft.points[capturingIndex]}`); } catch (error) { capturing = false; instruction(); throw error; }
+  });
+  bind('calibration-save', async () => {
+    extended(); if (!draft || capturing || draft.index !== draft.points.length) throw new Error('Zuerst alle Messpunkte erfassen.');
+    await send('CAL SAVE'); draft = null; capturing = false; saveDraft(); calibration = 'Gespeichert'; instruction(); note('Kalibrierung gespeichert. Unabhängige Messreihe zur Überprüfung durchführen.');
+  });
+  bind('calibration-abort', async () => { extended(); await send('CAL ABORT'); draft = null; capturing = false; calibration = 'Unbekannt'; saveDraft(); instruction(); await send('CAL STATUS'); });
+  bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });
+  bind('raw-start', async () => {
+    if (!deviceId) throw new Error('Zuerst die Geräte-ID der Flasche laden.');
+    const interval = $('raw-interval'); if (!interval.reportValidity()) return;
+    const known = $('raw-known-volume'); if (!known.reportValidity()) return;
+    if (recorder.count >= MAX_SAMPLES) throw new Error('Zuerst die vorhandene Messreihe exportieren und leeren.');
+    await ble.subscribeRaw(); await send(`RAW INTERVAL ${Number(interval.value)}`);
+    captureMetadata = { session: $('raw-session').value, knownVolumeMl: known.value === '' ? null : Number(known.value), experiment: $('raw-kind').value, uprightConfirmed: $('raw-upright').checked };
+    await send('RAW ON'); recorder.start(); counts();
+  });
+  bind('raw-stop', async () => { recorder.stop(); counts(); await send('RAW OFF'); });
+  bind('raw-export', () => { if (!recorder.count) throw new Error('Noch keine Messwerte vorhanden.'); download('rhea-messreihe.csv', recorder.csv()); });
+  bind('raw-clear', () => { if (recorder.active) throw new Error('Aufzeichnung zuerst stoppen.'); if (recorder.count && !window.confirm('Aufgezeichnete Messwerte aus dem Arbeitsspeicher löschen? Zuerst CSV exportieren.')) return; recorder.clear(); counts(); });
+  bind('sensor-diagnostics', () => send('DIAG'));
+  bind('sensor-model-send', async () => { extended(); await send(`MODEL ${$('sensor-model').value}`); model = $('sensor-model').value; note('Experimentelles Messmodell übernommen. Ergebnisse mit einer unabhängigen Messreihe vergleichen.'); });
+  bind('device-events-export', () => download('rhea-flaschenereignisse.csv', toCsv(store.load())));
+  bind('device-settings-send', async () => {
+    extended(); const interval = $('device-reminder'); if (!interval.reportValidity()) return;
+    const minutes = value => { const [h,m] = value.split(':').map(Number); if (!Number.isInteger(h) || !Number.isInteger(m)) throw new Error('Ruhezeit auswählen.'); return h*60+m; };
+    await send(`GOAL ${window.RheaHydration.snapshot().goal}`);
+    await send(`QUIET ${minutes($('device-quiet-start').value)} ${minutes($('device-quiet-end').value)}`);
+    await send(`REMINDER ${Number(interval.value)}`); note('Tagesziel und Erinnerungen wurden von der Flasche bestätigt.');
+  });
+  async function syncTime() {
+    if (version !== '1.1') return;
+    await send(`TIME ${Math.floor(Date.now()/1000)}`);
+    await send(`ZONE ${-new Date().getTimezoneOffset()}`);
+    const { totalMl } = window.RheaHydration.snapshot();
+    const day = Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/86400000);
+    await send(`PROGRESS ${day} ${Math.min(100000, Math.round(totalMl))}`);
+  }
+  window.addEventListener('rhea-hydration-change', () => { if (ble.isConnected()) void syncTime().catch(error => note(error.message)); });
+  setInterval(() => {
+    if (lastMessageAt && Date.now()-lastMessageAt > 6000 && currentVolume?.volumeMl !== null) {
+      $('sensor-volume').textContent = currentVolume ? `ca. ${Math.round(currentVolume.volumeMl/10)*10} ml · veraltet` : 'Unbekannt';
+    }
+  }, 2000);
+  drawTable(); counts(); renderEvents(); instruction();
+  return {
+    handle,
+    async connected() { await send('STATUS'); await send('PING'); await syncTime(); },
+    disconnected() {
+      recorder.stop(); counts(); deviceId = null; version = null; frameMs = null; lastMessageAt = 0;
+      incoming.clear(); acknowledging.clear(); raw.fill(null); drawTable();
+      $('sensor-volume').textContent = currentVolume?.volumeMl != null ? `ca. ${Math.round(currentVolume.volumeMl/10)*10} ml · veraltet` : 'Unbekannt';
+      $('sensor-quality').textContent = 'Verbindung getrennt · letzter bekannter Wert';
+    },
+  };
+}

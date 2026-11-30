@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createDeviceStore } from '../assets/js/device-store.js';
+import { migrateHydration, mergeBottleDrink, dayTotal, todayKey, daysBetween } from '../assets/js/hydration.js';
+import { createRecorder, toCsv, MAX_SAMPLES } from '../assets/js/diagnostics.js';
+import { calibrationPoints } from '../assets/js/device-panel.js';
+const event = { deviceId: 'ABCDEF123456', id: '00000001', kind: 'removal', amountMl: 200, epochSeconds: null };
+function memory() { const data=new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value) }; }
+
+test('event synchronization is idempotent and device-specific', () => {
+  const store=createDeviceStore(memory());
+  store.put(event); store.put(event); store.put({...event, deviceId:'ABCDEF123457'});
+  assert.equal(store.load().length,2);
+  assert.throws(() => store.put({...event, amountMl:300}), /Widersprüchliche/);
+  store.resolve(event.deviceId,event.id,'discarded');
+  assert.equal(store.load()[0].resolution,'discarded');
+});
+test('storage failure never confirms an event and corrupted storage is preserved', () => {
+  const store=createDeviceStore({ getItem:()=>null, setItem:()=>{throw new Error('quota');} });
+  assert.throws(()=>store.put(event),/quota/);
+  const corrupt=createDeviceStore({getItem:()=>'{broken',setItem:()=>assert.fail()});
+  assert.throws(()=>corrupt.load());
+});
+test('unknown time needs an explicit choice; refill and duplicate events never book drinks', () => {
+  const data={drinks:[],processedDeviceEvents:[]};
+  assert.throws(()=>mergeBottleDrink(data,event,null,200),/Zeitpunkt/);
+  assert.throws(()=>mergeBottleDrink(data,{...event,kind:'refill'},new Date(),200));
+  const once=mergeBottleDrink(data,event,new Date().toISOString(),180);
+  assert.equal(once.drinks[0].amount,180);
+  assert.equal(mergeBottleDrink(once,event,new Date(),180),once);
+  const undone={...once,drinks:[]};
+  assert.equal(mergeBottleDrink(undone,event,new Date(),180).drinks.length,0);
+});
+test('legacy data migrates without removing records; demo data does not advance goals', () => {
+  const time=new Date().toISOString(), date=todayKey();
+  const saved=migrateHydration({goal:2000,reminderFrequency:'bad',drinks:[{date,time,amount:250,source:'bottle'},{date,time,amount:200,source:'manual'}],earned:['first-sip']});
+  assert.equal(saved.drinks.length,2); assert.equal(saved.drinks[0].source,'demo');
+  assert.equal(dayTotal(saved,date),200); assert.deepEqual(saved.earned,['first-sip']);
+  assert.equal(saved.reminderFrequency,60);
+  assert.equal(daysBetween('2026-03-28','2026-03-30'),2);
+});
+test('calibration steps validate total volume and permit finer experimental spacing', () => {
+  assert.equal(calibrationPoints('0,100,200,300,400,500,600,700,800,900,1000').length,11);
+  for (const text of ['200,1000','0,200,200,1000','0,1001','0,no,1000','0,200']) assert.throws(()=>calibrationPoints(text));
+});
+test('CSV quotes user labels, protects spreadsheet formulas and limits memory', () => {
+  const csv=toCsv([{session:'=HYPERLINK("x")',delta:-12,empty:null}]);
+  assert.match(csv, /'=HYPERLINK/); assert.match(csv, /"-12"/); assert.match(csv, /""/);
+  const recorder=createRecorder(); recorder.start();
+  for (let i=0;i<MAX_SAMPLES;i++) assert.equal(recorder.add({channel:0}),true);
+  assert.equal(recorder.add({channel:0}),false); assert.equal(recorder.active,false); assert.equal(recorder.count,MAX_SAMPLES);
+});

@@ -34,7 +34,7 @@ function platformInfo() {
     if (!("bluetooth" in navigator)) {
       return { platform, supported: false, message: "Browser: Web Bluetooth ist hier nicht verfügbar. Verwende eine unterstützte Chromium-Version oder die native App." };
     }
-    return { platform, supported: true, message: "Browser: Web Bluetooth verfügbar (Chromium; nur im Vordergrund)." };
+    return { platform, supported: true, message: "Bluetooth ist verfügbar. Lass die App während der Verbindung geöffnet." };
   }
 
   if (platform === "android") {
@@ -51,7 +51,7 @@ window.RheaBle = Object.freeze({
   connect: async handlers => {
     const device = await session.connect({
       ...handlers,
-      onValue: value => handlers.onMessage(decodeFirmwareMessage(value)),
+      onValue: value => handlers.onMessage?.(decodeFirmwareMessage(value)),
     });
     if (!session.isConnected()) {
       throw new Error("Bluetooth-Verbindung wurde während des Verbindungsaufbaus getrennt.");
@@ -60,6 +60,7 @@ window.RheaBle = Object.freeze({
   },
   disconnect: () => session.disconnect(),
   subscribeAcceleration: () => session.subscribeAcceleration(),
+  subscribeRaw: () => session.subscribeRaw(),
   writeCommand: command => session.writeCommand(command),
   isConnected: () => session.isConnected(),
 });

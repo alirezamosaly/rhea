@@ -1,22 +1,20 @@
+import { todayKey, dayTotal, daysBetween, migrateHydration, mergeBottleDrink } from './hydration.js';
+
 const STORAGE_KEY = "rhea-hydration-v1";
 const ACHIEVEMENTS = [
-  { id: "first-sip", title: "Der erste Schluck", detail: "Trag dein erstes Getränk ein", icon: "⌁", test: state => state.drinks.length > 0 },
+  { id: "first-sip", title: "Der erste Schluck", detail: "Trag dein erstes Getränk ein", icon: "⌁", test: state => state.drinks.some(drink => drink.source !== 'demo') },
   { id: "goal-getter", title: "Tagesziel geschafft", detail: "Erreiche dein tägliches Trinkziel", icon: "✳", test: state => dayTotal(state, todayKey()) >= state.goal },
   { id: "three-day-flow", title: "Du bist im Flow", detail: "Erreiche dein Trinkziel an 3 Tagen in Folge", icon: "↗", test: state => currentStreak(state) >= 3 },
   { id: "week-of-care", title: "Eine Woche voller Fürsorge", detail: "Erreiche dein Trinkziel an 7 Tagen in Folge", icon: "♥", test: state => currentStreak(state) >= 7 },
 ];
-const COMMUNITY_EXAMPLES = [
-  { id: "example-lena", name: "Lena · Beispiel", initial: "L", tone: "", minutesAgo: 18, likes: 8, message: "Heute gleich morgens ein Glas Wasser getrunken. Ein richtig guter Start in den Tag! 💧" },
-  { id: "example-sam", name: "Sam · Beispiel", initial: "S", tone: "blue", minutesAgo: 115, likes: 12, message: "Meine Trinkflasche ist jetzt immer dabei – kleine Erinnerung, großer Unterschied. 🌿" },
-  { id: "example-mia", name: "Mia · Beispiel", initial: "M", tone: "peach", minutesAgo: 1380, likes: 5, message: "Heute eine neue Trink-Erinnerung ausprobiert. Es tut gut, zwischendurch kurz innezuhalten. ✨" },
-];
+
 
 function freshState() {
-  return { goal: 2000, drinks: [], reminderEnabled: false, reminderFrequency: 60, flowerEnabled: true, earned: [], communityPosts: [], communityLikes: [], lastReminderAt: null };
+  return { goal: 2000, drinks: [], processedDeviceEvents: [], reminderEnabled: false, reminderFrequency: 60, flowerEnabled: true, earned: [], communityPosts: [], communityLikes: [], lastReminderAt: null };
 }
 function loadState() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const saved = migrateHydration(JSON.parse(localStorage.getItem(STORAGE_KEY)));
     if (!saved || typeof saved !== "object") return freshState();
     return {
       ...freshState(),
@@ -49,6 +47,7 @@ function validNumber(value, fallback, min, max) {
   return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
 }
 let state = loadState();
+let lastSavedState = JSON.stringify(state);
 let reminderTimer = null;
 let toastTimer = null;
 const $ = selector => document.querySelector(selector);
@@ -56,18 +55,17 @@ const $$ = selector => [...document.querySelectorAll(selector)];
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const serialized = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, serialized);
+    lastSavedState = serialized;
+    window.dispatchEvent(new CustomEvent('rhea-hydration-change'));
+    return true;
   } catch (error) {
     console.error("Rhea-Daten konnten nicht gespeichert werden.", error);
+    state = JSON.parse(lastSavedState);
     showToast("Änderungen konnten nicht gespeichert werden. Bitte prüfe den Browserspeicher.");
+    return false;
   }
-}
-function todayKey(date = new Date()) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
-}
-function dayTotal(data, key) {
-  return data.drinks.filter(item => item.date === key).reduce((sum, item) => sum + item.amount, 0);
 }
 function formatAmount(amount) {
   return new Intl.NumberFormat("de-DE").format(amount);
@@ -111,9 +109,6 @@ function longestStreak(data = state) {
     previous = date;
   }
   return longest;
-}
-function daysBetween(first, second) {
-  return Math.round((new Date(`${second}T12:00:00`) - new Date(`${first}T12:00:00`)) / 86400000);
 }
 function evaluateAchievements() {
   const earnedNow = ACHIEVEMENTS.filter(item => !state.earned.includes(item.id) && item.test(state));
@@ -159,14 +154,14 @@ function renderTimeline() {
   const items = state.drinks.filter(item => item.date === todayKey()).sort((a, b) => b.time.localeCompare(a.time));
   const timeline = $("#timeline");
   if (!items.length) {
-    timeline.innerHTML = '<div class="empty-timeline"><span>◷</span><p>Dein erster Schluck erscheint hier.</p></div>';
+    timeline.innerHTML = '<div class="empty-timeline"><span>◷</span><p>Noch keine Einträge. Wähle oben eine Menge aus.</p></div>';
     $("#last-drink-text").textContent = "Noch keine Getränke eingetragen";
     $("#undo-drink").hidden = true;
     return;
   }
-  timeline.innerHTML = `<div class="timeline-list">${items.map(item => `<div class="timeline-item"><span class="timeline-glass">⌁</span><span class="timeline-copy"><strong>${escapeHtml(item.source === "bottle" ? "Schluck aus der Trinkflasche" : "Wasser")}</strong><span>${formatTime(item.time)}</span></span><span class="timeline-amount">+${formatAmount(item.amount)} ml</span></div>`).join("")}</div>`;
-  const latest = items[0];
-  $("#last-drink-text").textContent = `Zuletzt getrunken um ${formatTime(latest.time)} Uhr`;
+  timeline.innerHTML = `<div class="timeline-list">${items.map(item => `<div class="timeline-item"><span class="timeline-glass">⌁</span><span class="timeline-copy"><strong>${escapeHtml(item.source === "demo" ? "Demo-Schluck (Testdaten)" : item.source === "sensor-confirmed" ? "Bestätigte Wasserentnahme" : "Wasser")}</strong><span>${formatTime(item.time)}</span></span><span class="timeline-amount">+${formatAmount(item.amount)} ml</span></div>`).join("")}</div>`;
+  const latest = items.find(item => item.source !== 'demo');
+  $("#last-drink-text").textContent = latest ? `Zuletzt getrunken um ${formatTime(latest.time)} Uhr` : 'Nur Testeinträge vorhanden';
   $("#undo-drink").hidden = false;
 }
 function renderPlant(total, percent) {
@@ -180,7 +175,7 @@ function renderPlant(total, percent) {
     poppy.classList.add("happy");
     $("#plant-status-pill").innerHTML = "<span>✿</span> In voller Blüte";
     $("#plant-status").textContent = "Poppy blüht auf!";
-    $("#plant-message").textContent = "Du hast dein Ziel erreicht. Poppy ist stolz auf dich.";
+    $("#plant-message").textContent = "Du hast dein Ziel erreicht. Poppy steht in voller Blüte.";
     $("#plant-mood").textContent = "✿";
   } else if (percent >= 50) {
     poppy.classList.remove("sad");
@@ -208,7 +203,7 @@ function renderPlant(total, percent) {
 function renderStreak() {
   const streak = currentStreak();
   $("#streak-count").textContent = streak;
-  $("#streak-description").textContent = streak ? "Du findest deinen Rhythmus. Weiter so – ganz ohne Druck!" : "Erreiche dein Tagesziel und starte deine Serie. Du schaffst das!";
+  $("#streak-description").textContent = streak ? "Du hast dein Tagesziel an mehreren Tagen erreicht." : "Jeder Tag mit erreichtem Ziel verlängert deine Serie.";
   const today = new Date().getDay();
   const mondayFirstToday = (today + 6) % 7;
   const names = ["M", "D", "M", "D", "F", "S", "S"];
@@ -253,22 +248,17 @@ function relativePostTime(date) {
   return date.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
 }
 function renderCommunity() {
-  const examples = COMMUNITY_EXAMPLES.map(post => ({
-    ...post,
-    createdAt: new Date(Date.now() - post.minutesAgo * 60000).toISOString(),
-    hydration: null,
-    example: true,
-  }));
   const posts = [
-    ...state.communityPosts.map(post => ({ ...post, name: "Jamie Parker", initial: "J", tone: "peach", likes: 0, example: false })),
-    ...examples,
+    ...state.communityPosts.map(post => ({ ...post, name: "Deine Notiz", initial: "R", tone: "peach", likes: 0, example: false })),
+
   ].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  if (!posts.length) { $("#community-feed").innerHTML = '<div class="card empty-timeline"><p>Noch keine Notizen gespeichert.</p></div>'; return; }
   $("#community-feed").innerHTML = posts.map(post => {
     const liked = state.communityLikes.includes(post.id);
     const hydration = post.hydration
       ? `<div class="post-hydration"><span>💧</span> Heute ${formatAmount(post.hydration.amount)} ml getrunken · ${Math.min(100, Math.round(post.hydration.amount / post.hydration.goal * 100))}% des Tagesziels</div>`
       : "";
-    return `<article class="card community-post"><div class="post-header"><span class="post-avatar ${post.tone}">${escapeHtml(post.initial)}</span><div class="post-author"><strong>${escapeHtml(post.name)}</strong><span>${relativePostTime(new Date(post.createdAt))}</span></div>${post.example ? '<span class="post-example">BEISPIEL</span>' : ""}</div><p class="post-copy">${escapeHtml(post.message)}</p>${hydration}<div class="post-actions"><button class="post-like" type="button" data-post-id="${escapeHtml(post.id)}" aria-pressed="${liked}" aria-label="${liked ? "Gefällt mir entfernen" : "Gefällt mir"}"><span>${liked ? "♥" : "♡"}</span><span>${post.likes + (liked ? 1 : 0)} Gefällt mir</span></button><span class="post-local-label">${post.example ? "Inspirationsbeitrag" : "Nur für dich sichtbar"}</span></div></article>`;
+    return `<article class="card community-post"><div class="post-header"><span class="post-avatar">${escapeHtml(post.initial)}</span><div class="post-author"><strong>${escapeHtml(post.name)}</strong><span>${relativePostTime(new Date(post.createdAt))}</span></div></div><p class="post-copy">${escapeHtml(post.message)}</p>${hydration}<div class="post-actions"><button class="post-like" type="button" data-post-id="${escapeHtml(post.id)}" aria-pressed="${liked}">${liked ? "Markierung entfernen" : "Notiz markieren"}</button><span class="post-local-label">Lokal gespeichert</span></div></article>`;
   }).join("");
 }
 function escapeHtml(value) {
@@ -283,7 +273,7 @@ function logDrink(amount, source = "manual") {
   evaluateAchievements();
   saveState();
   render();
-  showToast(`+${formatAmount(Math.round(amount))} ml eingetragen. Gut gemacht!`);
+  showToast(source === 'demo' ? 'Demo-Testeintrag erstellt; dein Tagesziel bleibt unverändert.' : `+${formatAmount(Math.round(amount))} ml gespeichert.`);
 }
 function showToast(message) {
   const toast = $("#toast");
@@ -314,12 +304,16 @@ function configureReminders() {
 $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
   const view = button.dataset.view;
   $$(".nav-item[data-view]").forEach(item => item.classList.toggle("active", item === button));
-  ["today", "insights", "community"].forEach(name => {
+  $$(".nav-item[data-view]").forEach(item => {
+    if (item === button) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
+  ["today", "insights", "device", "community"].forEach(name => {
     const section = $(`#${name}-view`);
     section.hidden = view !== name;
     section.classList.toggle("active", view === name);
   });
-  $("#page-breadcrumb").textContent = { today: "Heute", insights: "Einblicke", community: "Community" }[view];
+  $("#page-breadcrumb").textContent = { today: "Heute", insights: "Verlauf", device: "Flasche", community: "Notizen" }[view];
 }));
 $("#community-message").addEventListener("input", event => {
   $("#community-char-count").textContent = `${event.target.value.length}/280`;
@@ -328,12 +322,12 @@ $("#community-form").addEventListener("submit", event => {
   event.preventDefault();
   const message = $("#community-message").value.trim();
   if (!message) {
-    showToast("Schreib zuerst einen kleinen Beitrag.");
+    showToast("Schreib zuerst eine Notiz.");
     $("#community-message").focus();
     return;
   }
   if (state.communityPosts.length >= 100) {
-    showToast("Du hast das lokale Beitragslimit erreicht.");
+    showToast("Der lokale Notizspeicher ist voll.");
     return;
   }
   const post = {
@@ -348,7 +342,7 @@ $("#community-form").addEventListener("submit", event => {
   $("#community-message").value = "";
   $("#community-char-count").textContent = "0/280";
   $("#share-progress").checked = false;
-  showToast("Dein Beitrag wurde in deinem Browser gespeichert.");
+  showToast("Notiz auf diesem Gerät gespeichert.");
 });
 $("#community-feed").addEventListener("click", event => {
   const button = event.target.closest("[data-post-id]");
@@ -416,14 +410,16 @@ $("#undo-drink").addEventListener("click", () => {
   render();
   showToast("Dein letzter Eintrag wurde entfernt.");
 });
-$("#bottle-sip").addEventListener("click", () => logDrink(250, "bottle"));
+$("#bottle-sip").addEventListener("click", () => logDrink(250, "demo"));
 $("#plant-info").addEventListener("click", () => openDialog("#info-modal"));
 $$(".modal").forEach(dialog => dialog.addEventListener("click", event => {
   if (event.target === dialog) dialog.close();
 }));
+$$(".modal-close").forEach(button => button.addEventListener('click', () => button.closest('dialog').close()));
 window.addEventListener("storage", event => {
   if (event.key !== STORAGE_KEY) return;
   state = loadState();
+  lastSavedState = JSON.stringify(state);
   render();
 });
 document.addEventListener("visibilitychange", () => {
@@ -436,3 +432,22 @@ document.addEventListener("visibilitychange", () => {
 evaluateAchievements();
 render();
 configureReminders();
+
+window.RheaHydration = Object.freeze({
+  snapshot: () => ({ goal: state.goal, totalMl: dayTotal(state, todayKey()) }),
+  confirmEvent(event, time, amount) {
+    // One storage transaction contains both the drink and its deduplication key.
+    // Undoing a drink deliberately retains that key, so retries cannot rebook it.
+    const before = state;
+    const updated = mergeBottleDrink(state, event, time, amount);
+    if (updated === before) return;
+    state = updated;
+    if (!saveState()) { state = before; throw new Error('Trinkmenge konnte nicht gespeichert werden.'); }
+    evaluateAchievements(); render(); showToast(`${amount} ml als getrunken bestätigt.`);
+  },
+});
+
+let renderedDay = todayKey();
+window.setInterval(() => {
+  if (renderedDay !== todayKey()) { renderedDay = todayKey(); render(); }
+}, 30000);

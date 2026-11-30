@@ -1,0 +1,29 @@
+{
+  "name": "rhea",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "node scripts/generate-protocol.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/generate-protocol.mjs --check && node scripts/check-web.mjs",
+    "serve": "node scripts/serve.mjs",
+    "build:emulators": "node scripts/build.mjs --emulators",
+    "emulators": "firebase emulators:start --only auth,firestore,hosting --project demo-rhea-interest --config firebase.emulators.json",
+    "test:firestore": "firebase emulators:exec --only auth,firestore,hosting --project demo-rhea-interest --config firebase.emulators.json \"node --test --test-concurrency=1 tests/firebase/*.test.mjs\""
+  },
+  "dependencies": {
+    "@capacitor/core": "7.0.0",
+    "@capacitor-community/bluetooth-le": "7.0.0",
+    "firebase": "12.19.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "@firebase/rules-unit-testing": "5.0.2",
+    "firebase-tools": "15.37.0"
+  }
+}

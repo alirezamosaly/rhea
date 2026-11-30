@@ -3,69 +3,51 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f8f3">
-    <meta name="description" content="Entdecke die smarte Rhea Trinkflasche. Ein durchdachtes Design für deine tägliche Trinkroutine.">
-    <title>Rhea Shop — die smarte Trinkflasche</title>
+    <meta name="theme-color" content="#35634b">
+    <meta name="description" content="Entdecke die RHEA Smart Bottle: 1 Liter, RGB-Licht und eine App für deinen Trinkverlauf. Produktkonzept in Entwicklung.">
+    <title>RHEA Smart Bottle — Das Produktkonzept</title>
+    <link rel="stylesheet" href="assets/css/foundation.css">
     <link rel="stylesheet" href="assets/css/product.css">
+    <link rel="stylesheet" href="assets/css/interest.css">
   </head>
   <body>
-    <div class="shop-notice"><span>RHEA SHOP · PRODUKT-KONZEPT</span><span>Aktueller Preis: 50,00 €.</span></div>
-    <header class="site-header shop-header">
-      <a class="wordmark" href="index.html" aria-label="Rhea Startseite"><img src="assets/images/logos/rhea-logo-transparent.png" alt="Rhea"></a>
-      <nav class="main-nav" aria-label="Hauptnavigation"><a href="index.html#idee">Die Idee</a><a href="index.html#so-gehts">So funktioniert's</a><a class="nav-current" href="shop.html" aria-current="page">Shop</a></nav>
-      <div class="header-actions"><a class="quiet-link app-link" href="app.html">App ansehen <span aria-hidden="true">↗</span></a><button class="cart-button" type="button" data-open-cart aria-label="Warenkorb öffnen"><span aria-hidden="true">▱</span><span>Warenkorb</span><b data-cart-count>0</b></button></div>
+    <header class="site-header">
+      <a class="wordmark" href="index.html" aria-label="RHEA Startseite"><img src="assets/images/logos/rhea-logo-transparent.png" alt="RHEA"></a>
+      <nav class="main-nav" aria-label="Hauptnavigation"><a href="shop.html" aria-current="page">Flasche</a><a href="app.html">App</a><a href="index.html#projekt">Das Projekt</a></nav>
+      <div class="header-actions"><button class="cart-button" type="button" data-open-cart aria-label="Demo-Warenkorb öffnen">Warenkorb <b data-cart-count>0</b></button><details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Navigation"><a href="shop.html" aria-current="page">Flasche</a><a href="app.html">App</a><a href="index.html#projekt">Das Projekt</a><a href="legal.html">Kontakt &amp; Datenschutz</a></nav></details></div>
     </header>
-
+    <div class="shop-notice">Produktkonzept · Noch nicht im Verkauf. Der Warenkorb ist eine Demo.</div>
     <main class="shop-main section-wrap">
-      <div class="breadcrumbs"><a href="index.html">Startseite</a><span>/</span><strong>Rhea Smart Bottle</strong></div>
-      <section class="product-layout">
-        <div class="gallery">
-          <div class="gallery-main"><span class="gallery-tag"><span class="live-dot"></span> DIE RHEA SMART BOTTLE</span><img src="assets/images/neue%20bilder/WhatsApp%20Image%202026-11-25%20at%2015.30.53.jpeg" alt="Zwei Rhea-Flaschen mit violettem Lichtring"></div>
-          <div class="gallery-caption"><span>RHEA / 01</span><span>Schwarz. Klar. Dein Rhythmus.</span></div>
+      <nav class="breadcrumbs" aria-label="Brotkrumennavigation"><a href="index.html">Startseite</a><span aria-hidden="true">/</span><strong>RHEA Smart Bottle</strong></nav>
+      <section class="product-layout" aria-labelledby="product-title">
+        <div class="gallery"><figure class="gallery-main"><img id="product-gallery-image" src="assets/images/products/rhea-bottle-black-main.png" alt="RHEA Smart Bottle in Schwarz mit farbigem Lichtring"></figure><div class="gallery-thumbnails" aria-label="Produktansichten">
+          <button class="gallery-thumbnail" type="button" data-gallery-src="assets/images/products/rhea-bottle-black-main.png" data-gallery-alt="RHEA Smart Bottle in Schwarz mit farbigem Lichtring" aria-label="Frontansicht anzeigen" aria-pressed="true"><img src="assets/images/products/rhea-bottle-black-main.png" alt="" loading="lazy"></button>
+          <button class="gallery-thumbnail" type="button" data-gallery-src="assets/images/design/rhea-design-overviews.png" data-gallery-alt="RHEA-Designstudien mit mehreren Detailansichten" aria-label="Detailansichten anzeigen" aria-pressed="false"><img src="assets/images/design/rhea-design-overviews.png" alt="" loading="lazy"></button>
+          <button class="gallery-thumbnail" type="button" data-gallery-src="assets/images/renders/rhea-bottle-lifestyle-clean.png" data-gallery-alt="Schwarze RHEA-Flasche aus einer seitlichen Perspektive" aria-label="Weitere Perspektive anzeigen" aria-pressed="false"><img src="assets/images/renders/rhea-bottle-lifestyle-clean.png" alt="" loading="lazy"></button>
+        </div><p class="gallery-caption">Designstudien. Form, Materialien und Ausstattung können sich noch ändern.</p></div>
+        <div class="product-details"><div class="eyebrow">1 Liter · Lichtsignal · App</div><h1 id="product-title">RHEA<br>Smart Bottle</h1><p class="product-lead">Eine smarte Trinkflasche für deinen Schreibtisch. Mit konfigurierbaren Erinnerungen und einer App für deinen Trinkverlauf.</p><div class="product-price"><strong>50,00 €</strong><span>Unverbindlicher Konzeptpreis</span></div><div class="product-rule"></div><div class="option-heading"><strong>Designvariante</strong><span>In Entwicklung</span></div><button class="color-option" type="button" aria-pressed="true"><span class="color-swatch" aria-hidden="true"></span><span>Midnight Black</span><span class="option-check" aria-hidden="true">✓</span></button>
+          <div class="purchase-row"><div class="quantity-control"><button type="button" data-quantity-step="-1" aria-label="Anzahl verringern">−</button><input id="quantity" type="number" min="1" max="9" value="1" inputmode="numeric" aria-label="Anzahl"><button type="button" data-quantity-step="1" aria-label="Anzahl erhöhen">+</button></div><button class="button button-green add-cart-button" type="button" data-add-cart>Im Demo-Warenkorb testen</button></div>
+          <section class="interest-card interest-card-compact" id="interesse" data-interest-panel aria-labelledby="interest-heading">
+            <h2 id="interest-heading">Gefällt dir die Idee?</h2><p>Zeig dein Interesse – unverbindlich und jederzeit zurücknehmbar.</p>
+            <p class="interest-count"><strong data-interest-total aria-label="Anzahl aktiver Interessenbekundungen">—</strong><span>aktive Interessenbekundungen</span></p>
+            <small data-interest-stale hidden>Letzter bekannter Stand · Verbindung unterbrochen</small>
+            <p class="interest-test" data-interest-emulator hidden>Lokaler Test · Dieser Stand gehört nicht zum produktiven Zähler.</p>
+            <label class="interest-consent"><input type="checkbox" data-interest-consent disabled><span>Ich willige für diese Funktion in eine gespeicherte anonyme Kennung und die Verarbeitung durch Firebase (Google) ein. <a href="legal.html#produktinteresse">Datenschutz und Widerruf</a></span></label>
+            <button class="button button-green" type="button" data-interest disabled aria-pressed="false" aria-describedby="interest-status">Interesse bekunden</button>
+            <p class="interest-status" id="interest-status" data-interest-status role="status" aria-live="polite">Die Interessenfunktion wird noch eingerichtet.</p>
+            <div class="interest-tools"><button type="button" data-interest-retry hidden>Erneut versuchen</button><button type="button" data-interest-forget hidden>Einwilligung widerrufen &amp; Kennung löschen</button></div>
+            <noscript><p>Für den Live-Zähler ist JavaScript erforderlich.</p></noscript>
+          </section>
+          <div class="product-perks"><div><strong>RGB-Trinkerinnerungen</strong><small>Intervall, Ruhezeiten und Licht individuell einstellen.</small></div><div><strong>Trinkverlauf in der App</strong><small>Einträge, persönliche Ziele und Wochenübersicht.</small></div><div><strong>Abnehmbares Elektronikmodul</strong><small>Flasche und Elektronik sind getrennt konzipiert.</small></div></div><p class="prototype-note">RHEA ist ein Prototyp. Hier werden keine Bestellungen entgegengenommen und keine Zahlungen ausgelöst.</p>
         </div>
-        <section class="product-details" aria-labelledby="product-title">
-          <div class="eyebrow"><span class="eyebrow-mark">✳</span> DEIN NEUER ALLTAGSBEGLEITER</div>
-          <h1 id="product-title">Rhea<br><span>Smart Bottle</span></h1>
-          <p class="product-lead">Ein bewusster Schluck, genau im richtigen Moment. Rhea verbindet eine smarte Trinkflasche mit einer App, die dich dabei unterstützt, deine eigene Routine zu finden.</p>
-          <div class="product-price"><strong>50,00 €</strong><span>inkl. MwSt.</span></div>
-          <div class="product-rule"></div>
-          <div class="option-heading"><strong>Farbe</strong><span>1 Variante</span></div>
-          <button class="color-option" type="button" aria-pressed="true"><span class="color-swatch"></span><span>Midnight Black</span><span class="option-check" aria-hidden="true">✓</span></button>
-          <div class="purchase-row">
-            <label class="quantity-control"><span class="sr-only">Anzahl</span><button type="button" data-quantity-step="-1" aria-label="Anzahl verringern">−</button><input id="quantity" type="number" min="1" max="9" value="1" inputmode="numeric" aria-label="Anzahl"><button type="button" data-quantity-step="1" aria-label="Anzahl erhöhen">+</button></label>
-            <button class="button button-green add-cart-button" type="button" data-add-cart>In den Warenkorb <span aria-hidden="true">→</span></button>
-          </div>
-          <button class="interest-shop-button interest-button" type="button" data-interest><span class="interest-label">Ich bin interessiert</span><span class="interest-button-count" data-interest-count aria-label="Interessen auf diesem Gerät">0</span><span aria-hidden="true">♡</span></button>
-          <p class="shop-interest-count"><strong data-interest-count>0</strong> Vormerkungen auf diesem Gerät <span>·</span> <a href="index.html">Interesse teilen</a></p>
-          <div class="product-perks">
-            <div><span class="perk-icon">✳</span><span><strong>Sanfte Erinnerungen</strong><small>Ein leuchtender Impuls für deine Routine.</small></span></div>
-            <div><span class="perk-icon">↗</span><span><strong>Mit der Rhea-App</strong><small>Deine Einblicke auf einen Blick.</small></span></div>
-            <div><span class="perk-icon">♡</span><span><strong>In deinem Rhythmus</strong><small>Fortschritt ohne Druck und Bewertung.</small></span></div>
-          </div>
-          <p class="prototype-note"><strong>Shop-Vorschau:</strong> Dieser Warenkorb ist ein Prototyp. Es werden keine echten Bestellungen oder Zahlungen ausgelöst.</p>
-        </section>
       </section>
-
-      <section class="product-story">
-        <div class="product-story-image"><img src="assets/images/neue%20bilder/WhatsApp%20Image%202026-11-25%20at%2015.36.20.jpeg" alt="Rhea-Flasche schwebend in einer violetten Lichtszene" loading="lazy"><span>RHEA · EIN DESIGN FÜR JEDEN TAG</span></div>
-        <div class="product-story-copy"><div class="eyebrow"><span class="eyebrow-mark">DAS KONZEPT</span></div><h2>Technologie,<br><span>die sich gut anfühlt.</span></h2><p>Klare Formen, ein ruhiger Look und ein Licht, das auf sich aufmerksam macht, ohne laut zu sein. Rhea soll dich an etwas Einfaches erinnern: kurz innehalten und trinken.</p><a class="text-link" href="index.html#so-gehts">Die Rhea Idee entdecken <span aria-hidden="true">↗</span></a></div>
-      </section>
+      <section class="product-story"><div class="product-story-copy"><div class="eyebrow">Aktueller Entwicklungsstand</div><h2>Wir testen, was im Alltag funktioniert.</h2><p>Die App kannst du bereits ausprobieren. Die kapazitive Füllstandsmessung und die Hardware werden noch experimentell geprüft. Die Abbildungen zeigen verschiedene Entwürfe, keine fertige Serienausführung.</p><a class="text-link" href="index.html#projekt">Mehr über das Projekt</a></div></section>
     </main>
-
-    <footer class="site-footer"><a class="footer-brand" href="index.html"><img src="assets/images/logos/rhea-logo-transparent.png" alt="Rhea"></a><span>Ein Schluck nach dem anderen.</span><div><a href="index.html">Startseite</a><a href="app.html">App-Demo</a><a href="legal.html">Impressum &amp; Datenschutz</a></div><small>© 2026 Rhea · Projektarbeit an der THM</small></footer>
-    <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title">
-      <form method="dialog" class="cart-content">
-        <button class="cart-close" type="button" data-close-cart aria-label="Warenkorb schließen">×</button>
-        <div class="eyebrow"><span class="eyebrow-mark">DEIN RHEA SHOP</span></div>
-        <h2 id="cart-title">Dein Warenkorb</h2>
-        <div class="cart-item"><img src="assets/images/neue%20bilder/WhatsApp%20Image%202026-11-25%20at%2015.33.46.jpeg" alt=""><div><strong>Rhea Smart Bottle</strong><span>Midnight Black · <span data-cart-quantity>1</span> Stück</span></div><strong data-cart-total>50,00 €</strong></div>
-        <div class="cart-total"><span>Zwischensumme</span><strong data-cart-total>50,00 €</strong></div>
-        <p class="cart-demo-note">Dies ist eine Shop-Vorschau. Der Checkout nimmt keine Bestellung entgegen und es wird nichts berechnet.</p>
-        <button class="button button-green cart-checkout" type="button" data-demo-checkout>Zur Demo-Kasse <span aria-hidden="true">→</span></button>
-      </form>
-    </dialog>
+    <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title"><form method="dialog" class="cart-content"><button class="cart-close" type="button" data-close-cart aria-label="Warenkorb schließen">×</button><div class="eyebrow">Shop-Demo</div><h2 id="cart-title">Dein Demo-Warenkorb</h2><div class="cart-item"><img src="assets/images/products/rhea-bottle-black-main.png" alt=""><div><strong>RHEA Smart Bottle</strong><span>Midnight Black · <span data-cart-quantity>1</span> Stück</span></div><strong data-cart-total>50,00 €</strong></div><div class="cart-total"><span>Beispielsumme</span><strong data-cart-total>50,00 €</strong></div><p class="cart-demo-note">Dieser Warenkorb dient nur zum Ausprobieren. Es wird nichts bestellt oder berechnet.</p><button class="button button-green cart-checkout" type="button" data-demo-checkout>Demo abschließen</button></form></dialog>
+    <footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="RHEA Startseite"><img src="assets/images/logos/rhea-logo-transparent.png" alt="RHEA"></a><span>Wasser gehört dazu.</span><div><a href="shop.html">Flasche</a><a href="app.html">App</a><a href="rhea-hero.html">Designstudien</a><a href="legal.html">Kontakt &amp; Datenschutz</a></div><small>© 2026 RHEA · Studentisches Entwicklungsprojekt an der THM</small></footer>
     <div class="product-toast" id="product-toast" role="status" aria-live="polite"></div>
     <script src="assets/js/product.js"></script>
+    <script type="module" src="assets/js/interest/ui.js"></script>
     <script src="assets/js/legal-consent.js"></script>
   </body>
 </html>

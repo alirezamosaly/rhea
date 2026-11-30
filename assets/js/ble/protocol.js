@@ -1,17 +1,5 @@
-export const BLE_PROTOCOL = Object.freeze({
-  version: "1.0",
-  firmwareLabel: "RHEA TEST V3",
-  serviceUuid: "baea0001-4f67-4f64-9b8d-773e7c341001",
-  eventUuid: "baea0002-4f67-4f64-9b8d-773e7c341001",
-  commandUuid: "baea0003-4f67-4f64-9b8d-773e7c341001",
-  accelerationUuid: "baea0004-4f67-4f64-9b8d-773e7c341001",
-  eventProperties: Object.freeze(["read", "notify"]),
-  commandProperties: Object.freeze(["write"]),
-  accelerationProperties: Object.freeze(["read", "notify"]),
-  touchChannelCount: 12,
-  maxMessageBytes: 20,
-  accelerationUnit: "mg",
-});
+import { BLE_PROTOCOL } from "./constants.js";
+export { BLE_PROTOCOL } from "./constants.js";
 
 const TOUCH_EVENT = /^(1[01]|[0-9]) (touched|released)$/;
 const ACCELERATION_EVENT = /^A,(-?\d+),(-?\d+),(-?\d+)$/;
@@ -43,6 +31,48 @@ export function parseFirmwareMessage(text) {
   if (!/^[\x20-\x7e]+$/.test(text)) {
     return { type: "invalid", error: "Das RHEA-Protokoll verwendet druckbares ASCII ohne Zeilenende." };
   }
+
+  const id = /^ID ([0-9A-F]{12})$/i.exec(text);
+  if (id) return { type: "device-id", id: id[1].toUpperCase(), text };
+  const frame = /^F,([0-9A-F]{8})$/i.exec(text);
+  if (frame) return { type: "frame", timestampMs: parseInt(frame[1], 16), text };
+  const raw = /^R,(\d{1,2}),(\d{1,4}),(\d{1,4}),([01])$/.exec(text);
+  if (raw) {
+    const [channel, filtered, baseline, touched] = raw.slice(1).map(Number);
+    if (channel < BLE_PROTOCOL.touchChannelCount && filtered <= 1023 && baseline <= 1020) {
+      return { type: "raw", channel, filtered, baseline, delta: baseline-filtered, touched: Boolean(touched), text };
+    }
+    return { type: "invalid", error: "Rohwerte außerhalb des MPR121-Messbereichs." };
+  }
+  const volume = /^V,(\d{1,4}),(\d{1,4}),([01])$/.exec(text);
+  if (volume && Number(volume[1]) <= 1000 && Number(volume[2]) <= 1000) {
+    return { type: "volume", volumeMl: Number(volume[1]), uncertaintyMl: Number(volume[2]), stale: volume[3] === "1", text };
+  }
+  if (text === "V UNKNOWN") return { type: "volume", volumeMl: null, stale: true, text };
+  const quality = /^Q (ESTIMATED|UNSTABLE|UNKNOWN|SENSOR_ERROR|CAL_REQUIRED)$/.exec(text);
+  if (quality) return { type: "quality", quality: quality[1], text };
+  const event = /^E,([0-9A-F]{8}),([UR]),(\d{1,4})$/i.exec(text);
+  if (event && parseInt(event[1], 16) > 0 && Number(event[3]) > 0 && Number(event[3]) <= 1000) {
+    return { type: "bottle-event", id: event[1].toUpperCase(), kind: event[2].toUpperCase() === "U" ? "removal" : "refill", amountMl: Number(event[3]), text };
+  }
+  const time = /^T,([0-9A-F]{8}),([0-9A-F]{8})$/i.exec(text);
+  if (time && parseInt(time[1], 16) > 0) {
+    const seconds = parseInt(time[2], 16);
+    if (!seconds || seconds >= 1577836800 && seconds <= 4102444800) {
+      return { type: "event-time", id: time[1].toUpperCase(), epochSeconds: seconds || null, text };
+    }
+  }
+  const point = /^CAL POINT (\d{1,4})$/.exec(text);
+  if (point && Number(point[1]) <= 1000) return { type: "calibration-point", volumeMl: Number(point[1]), text };
+  if (/^(CAL (READY|REQUIRED|CAPTURING|DRAFT)|CAL POINTS \d{1,2})$/.test(text)) return { type: "calibration", text };
+  if (/^OK (CAL (START|POINT|ABORT|SAVE|RESET|VERIFY)|RAW (ON|OFF|\d+)|TIME|ZONE|GOAL|REMINDER|QUIET|PROGRESS|DRANK|ACK|SYNC|SAMPLE|MODEL)$/.test(text)) {
+    return { type: "command-response", text };
+  }
+  if (/^ERR [A-Z0-9 .]+$/.test(text)) return { type: "firmware-error", text };
+  if (/^MODEL (ANALOG|BINARY|COMBINED)$/.test(text)) return { type: 'status', text };
+  if (/^LAYOUT (WARN|NO WARNING)$/.test(text)) return { type: 'status', text };
+  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
+  if (/^(R,|F,|V,|E,|T,|ID |Q |CAL POINT )/.test(text)) return { type: "invalid", error: "Ungültiges Datenpaket.", text };
 
   const touch = TOUCH_EVENT.exec(text);
   if (touch) {
@@ -81,10 +111,10 @@ export function parseFirmwareMessage(text) {
   }
 
   if (text === "PONG") return { type: "pong", text };
-  if (/^OK LED (OFF|RGB|BRIGHT)$/.test(text)) return { type: "command-response", text };
+  if (/^OK LED (OFF|RGB|BRIGHT|AUTO)$/.test(text)) return { type: "command-response", text };
   if (KNOWN_ERROR.test(text)) return { type: "firmware-error", text };
   if (text === "RHEA TEST V3") return { type: "firmware", text };
-  if (/^(MPR READY|MPR ERROR|LED HARDWARE ON|LED DRY RUN|MMA (OFF|READY|ERROR)|LED STATE (ON|OFF))$/.test(text)) {
+  if (/^(MPR READY|MPR ERROR|LED HARDWARE ON|LED DRY RUN|MMA (OFF|READY|ERROR)|LED STATE (ON|OFF)|LED AUTO (ON|OFF))$/.test(text)) {
     return { type: "status", text };
   }
   if (/^(LED COUNT \d+|RGB \d+ \d+ \d+|BRIGHT \d+)$/.test(text)) {

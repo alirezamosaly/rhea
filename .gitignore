@@ -1,2 +1,12 @@
 .firebase/
 firebase-debug.log
+firestore-debug.log
+ui-debug.log
+node_modules/
+dist/
+.tools/
+.cache/
+__pycache__/
+*.pyc
+tests/.build/
+assets/js/ble/rhea-ble.bundle.js

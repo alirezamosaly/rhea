@@ -1,0 +1,14 @@
+{
+  "version": "1.1",
+  "firmwareLabel": "RHEA TEST V3",
+  "serviceUuid": "baea0001-4f67-4f64-9b8d-773e7c341001",
+  "eventUuid": "baea0002-4f67-4f64-9b8d-773e7c341001",
+  "commandUuid": "baea0003-4f67-4f64-9b8d-773e7c341001",
+  "accelerationUuid": "baea0004-4f67-4f64-9b8d-773e7c341001",
+  "rawUuid": "baea0005-4f67-4f64-9b8d-773e7c341001",
+  "touchChannelCount": 12,
+  "maxMessageBytes": 20,
+  "maxCommandBytes": 39,
+  "capacityMl": 1000,
+  "accelerationUnit": "mg"
+}

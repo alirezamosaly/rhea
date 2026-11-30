@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createBleSession } from '../assets/js/ble/session.js';
+import { BLE_PROTOCOL } from '../assets/js/ble/protocol.js';
+function client() {
+  const callbacks=new Map(), stopped=[], writes=[];
+  let dropped;
+  return { callbacks, stopped, writes,
+    requestDevice: async () => ({ deviceId:'bottle', name:'RHEA' }),
+    connect: async (id, callback) => { dropped=()=>callback(id); },
+    disconnect: async () => {},
+    startNotifications: async (id, service, uuid, callback) => callbacks.set(uuid,callback),
+    stopNotifications: async (id,service,uuid) => { stopped.push(uuid); callbacks.delete(uuid); },
+    write: async (...args) => { writes.push(args); },
+    drop: () => dropped(),
+  };
+}
+test('raw/acceleration subscriptions are optional, shared and removed on disconnect', async () => {
+  const c=client(), session=createBleSession(c);
+  await session.connect(); assert.equal(c.callbacks.size,1);
+  await Promise.all([session.subscribeRaw(),session.subscribeRaw(),session.subscribeAcceleration()]);
+  assert.equal(c.callbacks.size,3);
+  await session.writeCommand('PING'); assert.equal(new TextDecoder().decode(c.writes[0][3]),'PING');
+  await assert.rejects(session.writeCommand('A'.repeat(40)));
+  await session.disconnect(); assert.equal(c.callbacks.size,0); assert.equal(session.isConnected(),false);
+  assert.equal(c.stopped.length,3);
+});
+test('unexpected disconnect and reconnect ignore callbacks from the old session', async () => {
+  const c=client(), session=createBleSession(c); let received=0, disconnects=0;
+  await session.connect({ onValue:()=>received++, onDisconnect:()=>disconnects++ });
+  const old=c.callbacks.get(BLE_PROTOCOL.eventUuid);
+  c.drop(); assert.equal(disconnects,1); assert.equal(session.isConnected(),false);
+  await session.connect({ onValue:()=>received++ });
+  old(new DataView(new ArrayBuffer(1))); assert.equal(received,0);
+  c.callbacks.get(BLE_PROTOCOL.eventUuid)(new DataView(new ArrayBuffer(1))); assert.equal(received,1);
+  await session.disconnect();
+});
+test('cancellation while choosing a device never creates a late connection', async () => {
+  const c=client(); let select, connections=0;
+  c.requestDevice=()=>new Promise(resolve=>{select=resolve;}); c.connect=async()=>connections++;
+  const session=createBleSession(c), pending=session.connect();
+  await new Promise(resolve=>setTimeout(resolve,1)); await session.disconnect();
+  select({deviceId:'bottle'}); await assert.rejects(pending,/getrennt/);
+  assert.equal(connections,0); assert.equal(session.isConnected(),false);
+});
+test('disconnect during notification setup cleans up the late listener', async () => {
+  const c=client(); let complete;
+  c.startNotifications=()=>new Promise(resolve=>{complete=resolve;});
+  const session=createBleSession(c), pending=session.connect();
+  await new Promise(resolve=>setTimeout(resolve,1));
+  const stopping=session.disconnect(); complete();
+  await assert.rejects(pending,/getrennt/); await stopping;
+  assert.equal(c.stopped.includes(BLE_PROTOCOL.eventUuid),true);
+});

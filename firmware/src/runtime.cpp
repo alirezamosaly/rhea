@@ -1,0 +1,310 @@
+#include "runtime.h"
+#include "hardware.h"
+#include "transport.h"
+#include "storage.h"
+#include "config.h"
+#include <Arduino.h>
+#include <cstring>
+#include <cstdio>
+#include <cstdlib>
+#include <cerrno>
+#include <cmath>
+
+namespace rhea {
+namespace {
+Storage storage;
+ProcessingConfig config;
+SignalProcessor processor;
+CalibrationCapture capture;
+Calibration draft{};
+EventDetector detector;
+Reminder reminder;
+LightArbiter lights;
+Measurement measurement{};
+Estimate estimate{}, lastGood{};
+MotionState motion{};
+Model activeModel = Model::Analog;
+char deviceId[13]{};
+uint16_t touchMask = 0, capturingVolume = 0;
+bool rawCapture = false, calibrating = false, capturing = false, verifyRequired = false;
+bool previousAvailability = false, pendingEvent = false;
+BottleEvent unsavedEvent{};
+uint32_t rawIntervalMs = RAW_CAPTURE_INTERVAL_MS, captureStarted = 0;
+uint64_t uptimeMs = 0, clockBaseMs = 0;
+uint32_t clockBaseEpoch = 0, lastTick = 0;
+
+uint32_t epochNow() {
+  return clockBaseEpoch ? clockBaseEpoch+uint32_t((uptimeMs-clockBaseMs)/1000) : 0;
+}
+void emitNumber(const char* label, unsigned long value) {
+  char line[21]; snprintf(line, sizeof(line), "%s %lu", label, value); ble::emit(line);
+}
+void reportVolume() {
+  char packet[21];
+  const Estimate& shown = estimate.available ? estimate : lastGood;
+  if (shown.available) {
+    snprintf(packet, sizeof(packet), "V,%u,%u,%u", unsigned(lroundf(shown.volumeMl)),
+      unsigned(lroundf(shown.uncertaintyMl)), estimate.available && !calibrating && !verifyRequired ? 0U : 1U);
+    ble::emit(packet);
+  } else ble::emit("V UNKNOWN");
+  snprintf(packet, sizeof(packet), "Q %s", qualityName(estimate.quality)); ble::emit(packet);
+}
+void reportCalibration() {
+  if (calibrating) ble::emit(capturing ? "CAL CAPTURING" : "CAL DRAFT");
+  else ble::emit(validateCalibration(storage.data().calibration, config) ? "CAL READY" : "CAL REQUIRED");
+  emitNumber("CAL POINTS", calibrating ? draft.count : storage.data().calibration.count);
+}
+void reportState() {
+  char line[21]; snprintf(line, sizeof(line), "STATE 0x%03X", touchMask); ble::emit(line);
+}
+void reportStatus() {
+  ble::emit(protocol::firmwareLabel); ble::emit("PROTO 1.1");
+  ble::emit(activeModel == Model::Analog ? "MODEL ANALOG" : activeModel == Model::Binary ? "MODEL BINARY" : "MODEL COMBINED");
+  char line[21]; snprintf(line, sizeof(line), "ID %s", deviceId); ble::emit(line);
+  ble::emit(hardware::sensorReady() ? "MPR READY" : "MPR ERROR");
+  ble::emit(ENABLE_LED_RING ? "LED HARDWARE ON" : "LED DRY RUN");
+  ble::emit(ENABLE_MMA8451 ? (hardware::motionReady() ? "MMA READY" : "MMA ERROR") : "MMA OFF");
+  emitNumber("LED COUNT", LED_COUNT);
+  const auto& s = storage.data().settings;
+  snprintf(line, sizeof(line), "RGB %u %u %u", s.red, s.green, s.blue); ble::emit(line);
+  emitNumber("BRIGHT", s.brightness); ble::emit(s.ledOn ? "LED STATE ON" : "LED STATE OFF");
+  ble::emit(s.automaticLights ? "LED AUTO ON" : "LED AUTO OFF");
+  emitNumber("LED LIMIT", LED_BRIGHTNESS_LIMIT);
+  snprintf(line, sizeof(line), "RAW %s %lu", rawCapture ? "ON" : "OFF", (unsigned long)rawIntervalMs); ble::emit(line);
+  ble::emit(storage.ready() ? "STORE READY" : "ERR STORAGE");
+  if (storage.recoveredInvalidData()) ble::emit("WARN STORE RECOVERY");
+  emitNumber("EVENTS", storage.data().eventCount);
+  if (storage.data().eventGap) ble::emit("WARN EVENT GAP");
+  emitNumber("GOAL", s.goalMl); emitNumber("REMINDER", s.reminderMinutes);
+  snprintf(line, sizeof(line), "QUIET %u %u", s.quietStart, s.quietEnd); ble::emit(line);
+  ble::emit(clockBaseEpoch ? "TIME SYNCED" : "TIME UNKNOWN");
+  if (verifyRequired) ble::emit("WARN VERIFY SENSOR");
+  reportCalibration(); reportVolume(); reportState();
+}
+bool number(const char* s, const char* prefix, long& result, long min, long max, int base = 10) {
+  const size_t n = strlen(prefix);
+  if (strncmp(s, prefix, n)) return false;
+  const char* start = s+n;
+  if (!*start || *start == ' ' || *start == '+') return false;
+  errno = 0; char* end = nullptr; const long value = strtol(start, &end, base);
+  if (errno || *end || value < min || value > max) return false;
+  result = value; return true;
+}
+bool numbers(const char* s, const char* prefix, long* values, size_t count) {
+  const size_t n = strlen(prefix);
+  if (strncmp(s, prefix, n)) return false;
+  s += n;
+  for (size_t i = 0; i < count; ++i) {
+    if (!*s || *s == '+') return false;
+    errno = 0; char* end = nullptr; const long value = strtol(s, &end, 10);
+    if (errno || end == s) return false;
+    values[i] = value;
+    if (i+1 == count) return !*end;
+    if (*end != ' ') return false;
+    s = end; while (*s == ' ') ++s;
+  }
+  return false;
+}
+bool saveSettings(const UserSettings& s, const char* reply) {
+  if (!storage.settings(s)) { ble::emit("ERR STORAGE"); return false; }
+  ble::emit(reply); return true;
+}
+void abortCalibration(const char* response) {
+  calibrating = capturing = false; draft = Calibration{}; detector.reset(); processor.reset();
+  lights.cancel(LightEffect::Calibration); ble::emit(response);
+}
+void handleCommand(const char* s) {
+  long value = 0;
+  if (!strcmp(s, "PING")) { ble::emit("PONG"); return; }
+  if (!strcmp(s, "STATUS")) { reportStatus(); return; }
+  if (!strcmp(s, "STATE")) { reportState(); return; }
+  if (!strcmp(s, "VOLUME")) { reportVolume(); return; }
+  if (!strcmp(s, "CAL STATUS")) { reportCalibration(); return; }
+  if (!strcmp(s, "MODEL ANALOG") || !strcmp(s, "MODEL BINARY") || !strcmp(s, "MODEL COMBINED")) {
+#if !RHEA_EXPERIMENTAL_MODELS
+    if (strcmp(s, "MODEL ANALOG")) { ble::emit("ERR MODEL DISABLED"); return; }
+#endif
+    activeModel = !strcmp(s, "MODEL ANALOG") ? Model::Analog : !strcmp(s, "MODEL BINARY") ? Model::Binary : Model::Combined;
+    detector.reset(); lastGood = Estimate{}; ble::emit("OK MODEL"); return;
+  }
+  if (!strcmp(s, "DIAG")) {
+    emitNumber("HEAP", ESP.getFreeHeap()); emitNumber("MINHEAP", ESP.getMinFreeHeap());
+    emitNumber("UPTIME", uint32_t(uptimeMs/1000));
+    ble::emit(measurement.layoutWarning ? "LAYOUT WARN" : "LAYOUT NO WARNING");
+    reportStatus(); return;
+  }
+  if (!strcmp(s, "RAW OFF")) { rawCapture = false; ble::emit("OK RAW OFF"); return; }
+  if (!strcmp(s, "RAW ON")) {
+    if (!hardware::sensorReady()) { ble::emit("ERR MPR NOT READY"); return; }
+    rawCapture = true; ble::emit("OK RAW ON"); return;
+  }
+  if (number(s, "RAW INTERVAL ", value, 100, 60000)) {
+    rawIntervalMs = value; emitNumber("OK RAW", value); return;
+  }
+  if (number(s, "SAMPLE ", value, 50, 1000)) {
+    config.sampleIntervalMs = value; processor.reset(); detector.reset(); ble::emit("OK SAMPLE"); return;
+  }
+  if (!strcmp(s, "CAL START")) {
+    if (pendingEvent) { ble::emit("ERR EVENT BUFFER"); return; }
+    draft = Calibration{}; draft.enabledMask = config.enabledMask;
+    calibrating = true; capturing = false; detector.reset(); ble::emit("OK CAL START"); return;
+  }
+  if (!strcmp(s, "CAL ABORT")) { abortCalibration("OK CAL ABORT"); return; }
+  if (!strcmp(s, "CAL RESET")) {
+    if (!storage.calibration(Calibration{})) { ble::emit("ERR STORAGE"); return; }
+    lastGood = Estimate{}; abortCalibration("OK CAL RESET"); return;
+  }
+  if (!strcmp(s, "CAL VERIFY")) {
+    if (!estimate.available) { ble::emit("ERR CAL QUALITY"); return; }
+    verifyRequired = false; detector.reset(); ble::emit("OK CAL VERIFY"); return;
+  }
+  if (number(s, "CAL POINT ", value, 0, protocol::capacityMl)) {
+    if (!calibrating || capturing) { ble::emit("ERR CAL STATE"); return; }
+    if (draft.count && value == draft.points[draft.count-1].volumeMl) --draft.count;
+    if ((!draft.count && value != 0) || draft.count >= MaxCalibrationPoints ||
+        (draft.count && value <= draft.points[draft.count-1].volumeMl)) { ble::emit("ERR CAL ORDER"); return; }
+    capturingVolume = uint16_t(value); capture.start(capturingVolume); captureStarted = millis(); capturing = true;
+    ble::emit("OK CAL POINT"); return;
+  }
+  if (!strcmp(s, "CAL SAVE")) {
+    if (!calibrating || capturing || !validateCalibration(draft, config)) { ble::emit("ERR CAL MODEL"); return; }
+    if (!storage.calibration(draft)) { ble::emit("ERR STORAGE"); return; }
+    verifyRequired = false; lastGood = Estimate{}; abortCalibration("OK CAL SAVE");
+    lights.request(LightEffect::Event, millis(), 2000); return;
+  }
+  if (!strncmp(s, "TIME ", 5) && strlen(s) == 15 && strspn(s+5, "0123456789") == 10) {
+    errno = 0; const unsigned long epoch = strtoul(s+5, nullptr, 10);
+    if (!errno && epoch >= 1577836800UL && epoch <= 4102444800UL) {
+      clockBaseEpoch = uint32_t(epoch); clockBaseMs = uptimeMs; ble::emit("OK TIME"); return;
+    }
+  }
+  UserSettings settings = storage.data().settings;
+  if (number(s, "ZONE ", value, -840, 840)) {
+    if (settings.utcOffsetMinutes == value) ble::emit("OK ZONE");
+    else { settings.utcOffsetMinutes = int16_t(value); saveSettings(settings, "OK ZONE"); } return;
+  }
+  if (number(s, "GOAL ", value, 250, 6000)) { settings.goalMl = uint16_t(value); saveSettings(settings, "OK GOAL"); return; }
+  if (number(s, "REMINDER ", value, 0, 1440)) {
+    settings.reminderMinutes = uint16_t(value); if (saveSettings(settings, "OK REMINDER")) reminder.drank(millis()); return;
+  }
+  if (number(s, "DRANK ", value, 1, 1000)) { reminder.drank(millis()); ble::emit("OK DRANK"); return; }
+  if (!strncmp(s, "ACK ", 4) && strlen(s) == 12 && strspn(s+4, "0123456789ABCDEFabcdef") == 8) {
+    const uint32_t id = strtoul(s+4, nullptr, 16);
+    ble::emit(storage.acknowledge(id) ? "OK ACK" : "ERR ACK"); return;
+  }
+  if (!strcmp(s, "SYNC")) { emitNumber("EVENTS", storage.data().eventCount); ble::emit("OK SYNC"); return; }
+  long values[3]{};
+  if (numbers(s, "PROGRESS ", values, 2) && values[0] >= 18000 && values[0] <= 50000 && values[1] >= 0 && values[1] <= 100000) {
+    const bool goalNewlyReached = uint32_t(values[1]) >= settings.goalMl &&
+      (storage.data().progressDay != uint32_t(values[0]) || storage.data().confirmedTodayMl < settings.goalMl);
+    if (!storage.progress(values[0], values[1])) { ble::emit("ERR STORAGE"); return; }
+    if (goalNewlyReached) lights.request(LightEffect::Event, millis(), 5000);
+    ble::emit("OK PROGRESS"); return;
+  }
+  if (!strcmp(s, "LED OFF")) {
+    settings.ledOn = false; settings.automaticLights = false;
+    if (saveSettings(settings, "OK LED OFF") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
+  }
+  if (!strcmp(s, "LED AUTO")) {
+    settings.ledOn = false; settings.automaticLights = true;
+    if (saveSettings(settings, "OK LED AUTO") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
+  }
+  if (number(s, "LED BRIGHT ", value, 0, 255)) {
+    settings.brightness = uint8_t(value); if (saveSettings(settings, "OK LED BRIGHT") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
+  }
+  if (numbers(s, "LED RGB ", values, 3)) {
+    for (long channel : values) if (channel < 0 || channel > 255) { ble::emit("ERR RANGE 0..255"); return; }
+    settings.red=uint8_t(values[0]); settings.green=uint8_t(values[1]); settings.blue=uint8_t(values[2]); settings.ledOn=true; settings.automaticLights=false;
+    if (saveSettings(settings, "OK LED RGB") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
+  }
+  if (numbers(s, "QUIET ", values, 2) && values[0] >= 0 && values[0] < 1440 && values[1] >= 0 && values[1] < 1440) {
+    settings.quietStart=uint16_t(values[0]); settings.quietEnd=uint16_t(values[1]); saveSettings(settings, "OK QUIET"); return;
+  }
+  if (!strncmp(s, "LED BRIGHT ", 11)) ble::emit("ERR RANGE 0..255");
+  else if (!strncmp(s, "RAW INTERVAL ", 13)) ble::emit("ERR RAW INTERVAL");
+  else ble::emit("ERR COMMAND");
+}
+void sample(uint32_t now) {
+  const SensorFrame frame = hardware::sample(now);
+  if (previousAvailability && !frame.available) {
+    verifyRequired = true; ble::emit("MPR ERROR"); detector.reset();
+    if (capturing) { capturing = false; ble::emit("ERR CAL SENSOR"); }
+  }
+  if (!previousAvailability && frame.available) ble::emit("MPR READY");
+  previousAvailability = frame.available;
+  if (frame.available) {
+    for (size_t i = 0; i < Channels; ++i) if ((frame.touchMask ^ touchMask) & (1U << i)) {
+      char line[21]; snprintf(line, sizeof(line), "%u %s", unsigned(i), frame.touchMask & (1U << i) ? "touched" : "released"); ble::emit(line);
+    }
+    touchMask = frame.touchMask;
+  }
+  measurement = processor.update(frame, config);
+  if (calibrating) {
+    detector.reset(); lights.request(LightEffect::Calibration, now, 300);
+    estimate = Estimate{}; estimate.quality = Quality::Unstable;
+    if (!capturing) return;
+    if (uint32_t(now-captureStarted) > 30000) { capturing = false; ble::emit("ERR CAL UNSTABLE"); return; }
+    if (!measurement.stable || (motion.orientation != Orientation::Unknown && motion.orientation != Orientation::Upright)) {
+      capture.start(capturingVolume); return;
+    }
+    if (capture.add(measurement, config)) {
+      CalibrationPoint point;
+      if (capture.finish(point, config)) {
+        draft.points[draft.count++] = point; capturing = false; emitNumber("CAL POINT", point.volumeMl);
+      }
+    }
+    return;
+  }
+  estimate = estimateVolume(measurement, storage.data().calibration, config, motion.orientation, activeModel);
+  if (estimate.available) lastGood = estimate;
+  if (!verifyRequired && !pendingEvent && storage.ready()) {
+    BottleEvent event;
+    if (detector.update(estimate, now, config, event)) {
+      event.epochSeconds = epochNow();
+      if (!storage.append(event)) { unsavedEvent = event; pendingEvent = true; ble::emit("ERR EVENT BUFFER"); }
+      else lights.request(LightEffect::Event, now, 1500);
+    }
+  }
+}
+void synchronizeEvents(uint32_t now) {
+  static uint32_t last = 0;
+  if (!ble::subscribed() || !storage.data().eventCount || uint32_t(now-last) < 2000) return;
+  last = now;
+  const auto& event = storage.data().events[0];
+  char line[21]; snprintf(line, sizeof(line), "E,%08lX,%c,%u", (unsigned long)event.id,
+    event.kind == EventKind::Removal ? 'U' : 'R', event.amountMl); ble::emit(line);
+  snprintf(line, sizeof(line), "T,%08lX,%08lX", (unsigned long)event.id, (unsigned long)event.epochSeconds); ble::emit(line);
+}
+} // namespace
+void begin() {
+  Serial.begin(115200);
+  const uint64_t mac = ESP.getEfuseMac();
+  snprintf(deviceId, sizeof(deviceId), "%04X%08X", unsigned((mac>>32)&0xffff), unsigned(mac&0xffffffff));
+  storage.begin(deviceId); hardware::begin(); ble::begin(handleCommand, reportStatus);
+  lastTick = millis();
+}
+void tick() {
+  const uint32_t now = millis(); uptimeMs += uint32_t(now-lastTick); lastTick = now;
+  ble::service(now); motion = hardware::motion(now);
+  static uint32_t lastSample = 0, lastRaw = 0, lastReport = 0, lastSaveRetry = 0;
+  if (uint32_t(now-lastSample) >= config.sampleIntervalMs) { lastSample = now; sample(now); }
+  if (rawCapture && measurement.valid && uint32_t(now-lastRaw) >= rawIntervalMs) { lastRaw = now; ble::raw(measurement.raw); }
+  if (ble::subscribed() && uint32_t(now-lastReport) >= 2000) {
+    lastReport = now; reportVolume(); emitNumber("POSE", unsigned(motion.orientation));
+  }
+  if (pendingEvent && uint32_t(now-lastSaveRetry) >= 2000) {
+    lastSaveRetry = now;
+    if (storage.append(unsavedEvent)) { pendingEvent = false; detector.reset(); }
+    else ble::emit("ERR EVENT BUFFER");
+  }
+  synchronizeEvents(now);
+  const auto& s = storage.data().settings;
+  const uint32_t epoch = epochNow();
+  const uint32_t day = epoch ? uint32_t((int64_t(epoch)+s.utcOffsetMinutes*60)/86400) : 0;
+  const bool goalReached = epoch && storage.data().progressDay == day && storage.data().confirmedTodayMl >= s.goalMl;
+  const bool suppress = calibrating || !estimate.available || verifyRequired || pendingEvent || estimate.volumeMl <= config.minimumChangeMl;
+  if (reminder.due(now, epoch, s, suppress, goalReached)) lights.request(LightEffect::Reminder, now, 5000);
+  if (!storage.ready() || !hardware::sensorReady() || pendingEvent) lights.request(LightEffect::Error, now, 300);
+  hardware::light(s, lights.active(now), now);
+}
+} // namespace rhea

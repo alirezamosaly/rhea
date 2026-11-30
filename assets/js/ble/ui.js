@@ -1,3 +1,6 @@
+import { createCommandQueue } from './commands.js';
+import { createDevicePanel } from '../device-panel.js';
+
 (() => {
   const ble = window.RheaBle;
   if (!ble) {
@@ -14,7 +17,8 @@
   let connected = false;
   let busy = false;
   let disconnectCount = 0;
-  let pendingResponse = null;
+  const commands = createCommandQueue(ble);
+  const panel = createDevicePanel({ ble, send: command => sendCommand(command) });
   let ledHardware = "unknown";
   let lastLedAcknowledgement = null;
 
@@ -86,22 +90,10 @@
     return message;
   }
 
-  function settlePending(message) {
-    if (!pendingResponse) return false;
-    const matches = pendingResponse.expected === "PONG"
-      ? message.type === "pong"
-      : message.type === "command-response" || message.type === "firmware-error" &&
-        message.text !== "ERR EVENT OVERFLOW";
-    if (!matches) return false;
-
-    const pending = pendingResponse;
-    pendingResponse = null;
-    window.clearTimeout(pending.timer);
-    pending.resolve(message);
-    return true;
-  }
-
   function handleFirmwareMessage(message) {
+    commands.handle(message);
+    panel.handle(message);
+    if (message.type === "raw" || message.type === "frame") return;
     if (message.type === "invalid") {
       addLog("Flasche", `Ungültige Nachricht: ${message.error}`, "error");
       return;
@@ -142,7 +134,7 @@
       $("#ble-acceleration-values").textContent = `x ${message.x}, y ${message.y}, z ${message.z} ${message.unit} (Gravitation enthalten)`;
     }
 
-    if (message.type === "command-response") {
+    if (message.type === "command-response" && message.text.startsWith("OK LED ")) {
       lastLedAcknowledgement = message.text;
       if (ledHardware === "dry-run") {
         $("#ble-led-hardware").textContent = `${message.text} · LED DRY RUN – Ring deaktiviert; Befehle werden nur intern geprüft.`;
@@ -151,7 +143,7 @@
       }
     }
 
-    settlePending(message);
+
   }
 
   function setBusy(value) {
@@ -159,43 +151,20 @@
     updateButtons();
   }
 
-  async function sendCommand(command, expected = "LED") {
-    if (!connected || pendingResponse) return;
+  async function sendCommand(command) {
     setBusy(true);
-    if (expected !== "PONG") lastLedAcknowledgement = null;
     addLog("App →", command);
-    setStatus("Befehl übertragen; warte auf die Firmwarebestätigung …", "pending");
-
     try {
-      const response = new Promise((resolve, reject) => {
-        const timer = window.setTimeout(() => {
-          if (!pendingResponse) return;
-          pendingResponse = null;
-          reject(new Error("Antwort-Timeout: Der BLE-Write wurde übertragen, aber die Firmware hat innerhalb von 5 Sekunden nicht geantwortet."));
-        }, 5000);
-        pendingResponse = { expected, resolve, reject, timer };
-      });
-      await ble.writeCommand(command);
-      addLog("App", "BLE-Write abgeschlossen; das bestätigt noch nicht die Befehlsausführung.");
-      const acknowledgement = await response;
-      const dryRun = ledHardware === "dry-run" && expected !== "PONG"
-        ? " · LED DRY RUN (Ring deaktiviert)"
-        : "";
-      const failed = acknowledgement.type === "firmware-error";
-      setStatus(`Firmwarebestätigung: ${acknowledgement.text}${dryRun}`, failed ? "error" : "success");
-      addLog("App", `Firmwarebestätigung: ${acknowledgement.text}${dryRun}`, failed ? "error" : "success");
+      const acknowledgement = await commands.send(command);
+      setStatus(`Firmwarebestätigung: ${acknowledgement.text}`, "success");
+      return acknowledgement;
     } catch (error) {
-      const message = describeError(error);
-      setStatus(message, "error");
-      addLog("App", message, "error");
-    } finally {
-      if (pendingResponse) {
-        window.clearTimeout(pendingResponse.timer);
-        pendingResponse = null;
-      }
-      setBusy(false);
-    }
+      setStatus(describeError(error), "error");
+      addLog("App", describeError(error), "error");
+      throw error;
+    } finally { setBusy(false); }
   }
+  function userCommand(command) { void sendCommand(command).catch(() => {}); }
 
   async function connect() {
     if (busy || connected) return;
@@ -210,11 +179,8 @@
         onDisconnect: () => {
           connected = false;
           disconnectCount++;
-          if (pendingResponse) {
-            window.clearTimeout(pendingResponse.timer);
-            pendingResponse.reject(new Error("Die Bluetooth-Verbindung wurde während des Befehls getrennt."));
-            pendingResponse = null;
-          }
+          commands.disconnect();
+          panel.disconnected();
           setStatus("Getrennt. Verbinde erneut, um den aktuellen Sensorzustand zu synchronisieren.", "error");
           $("#ble-touch-sync").textContent = "Letzter bekannter Zustand – nach Wiederverbindung synchronisieren";
           addLog("App", "Bluetooth-Verbindung getrennt.", "error");
@@ -228,6 +194,7 @@
         throw new Error("Bluetooth-Verbindung wurde während des Verbindungsaufbaus getrennt.");
       }
       connected = true;
+      await panel.connected();
       setStatus(`Verbunden mit ${device.name || "RHEA"}; Notifications aktiv.`, "success");
       $("#ble-touch-sync").textContent = "Warte auf aktuelle Zustandsmaske …";
       addLog("App", `Verbunden mit ${device.name || "RHEA"}; Touch-Notifications aktiviert.`, "success");
@@ -244,6 +211,8 @@
     if (!connected || busy) return;
     setBusy(true);
     try {
+      commands.disconnect();
+      panel.disconnected();
       await ble.disconnect();
       connected = false;
       setStatus("Getrennt.", "");
@@ -260,21 +229,22 @@
 
   connectButton.addEventListener("click", connect);
   disconnectButton.addEventListener("click", disconnect);
-  pingButton.addEventListener("click", () => sendCommand("PING", "PONG"));
+  pingButton.addEventListener("click", () => userCommand("PING"));
   $("#ble-led-apply").addEventListener("click", () => {
     const color = $("#ble-led-color").value;
     const [red, green, blue] = color.match(/[0-9a-f]{2}/gi).map(value => Number.parseInt(value, 16));
-    void sendCommand(`LED RGB ${red} ${green} ${blue}`);
+    userCommand(`LED RGB ${red} ${green} ${blue}`);
   });
   $("#ble-led-brightness-apply").addEventListener("click", () => {
-    void sendCommand(`LED BRIGHT ${Number($("#ble-led-brightness").value)}`);
+    userCommand(`LED BRIGHT ${Number($("#ble-led-brightness").value)}`);
   });
   $("#ble-led-brightness").addEventListener("input", event => {
     $("#ble-brightness-value").textContent = event.currentTarget.value;
   });
   $("#ble-led-off").addEventListener("click", () => {
-    void sendCommand("LED OFF");
+    userCommand("LED OFF");
   });
+  $("#ble-led-auto").addEventListener("click", () => userCommand('LED AUTO'));
 
   renderChannels();
   const platform = ble.platformInfo();

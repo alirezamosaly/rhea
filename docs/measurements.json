@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "sourceFiles": 36,
+  "sourceLines": 4636,
+  "sourceBytes": 279805,
+  "trackedAndNewBytes": 5652798,
+  "projectBytes": 268181861,
+  "webBuildBytes": 5388388,
+  "bundleBytes": 54477,
+  "appOwnBuildBytes": 100509,
+  "websiteOwnBuildBytes": 71336,
+  "sharedImageBytes": 5178540,
+  "dependencyBytes": 11732852,
+  "javascriptDirectDependencies": 3,
+  "javascriptLockEntries": 30,
+  "directories": {
+    "pio": 152857082,
+    "git": 5335906,
+    "tools": 85119640,
+    "cache": 9684,
+    "dist": 5388388
+  },
+  "firmware": {
+    "seeed_xiao_esp32s3": {
+      "staticRamBytes": 48172,
+      "flashBytes": 947097
+    },
+    "all_features": {
+      "staticRamBytes": 48364,
+      "flashBytes": 960081
+    }
+  }
+}
