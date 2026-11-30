@@ -66,7 +66,7 @@
                 </div>
                 <div class="bottle-mockup" role="img" aria-label="Digitale Darstellung der Rhea Smartflasche">
                   <span class="bottle-water-level" id="bottle-water-level" aria-hidden="true"></span>
-                  <img src="assets/images/products/rhea-bottle-black-detail.png" alt="">
+                  <img src="assets/images/neue%20bilder/WhatsApp%20Image%202026-11-25%20at%2015.42.26.jpeg" alt="">
                 </div>
                 <div class="progress-copy">
                   <div class="progress-percent"><strong id="progress-percent">0%</strong><span>deines Tagesziels</span></div>
@@ -141,8 +141,49 @@
           </section>
           <div class="insights-bottom">
             <section class="card achievements-card"><div class="card-heading"><div><div class="eyebrow muted">KLEINE ERFOLGE</div><h2>Deine Erfolge</h2></div><span class="achievement-count" id="achievement-count">0 erreicht</span></div><div id="achievements-list" class="achievements-list"></div></section>
-            <section class="card device-card"><div class="device-icon">◉</div><div><div class="eyebrow muted">DEINE SMARTE TRINKFLASCHE</div><h2 id="device-title">Flaschen-Demomodus</h2><p id="device-description">Tippe auf „Schluck eintragen“, um 250 ml hinzuzufügen.</p></div><button class="button-secondary" id="bottle-sip">Schluck eintragen <span>＋</span></button><span class="demo-label">DEMO</span></section>
+            <section class="card device-card"><div class="device-icon">◉</div><div><div class="eyebrow muted">MANUELLER TESTEINTRAG</div><h2 id="device-title">Flaschen-Demomodus</h2><p id="device-description">Dieser Test fügt manuell 250 ml hinzu und stammt nicht vom Sensor.</p></div><button class="button-secondary" id="bottle-sip">Demo-Schluck eintragen <span>＋</span></button><span class="demo-label">TESTDATEN</span></section>
           </div>
+          <section class="card ble-card" aria-labelledby="ble-heading">
+            <div class="card-heading ble-card-heading">
+              <div><div class="eyebrow muted">RHEA BLUETOOTH · PROTOKOLL 1.0</div><h2 id="ble-heading">Flasche verbinden &amp; prüfen</h2></div>
+              <span class="ble-connection-badge">Vordergrundbetrieb</span>
+            </div>
+            <p class="ble-platform-support" id="ble-platform-support"></p>
+            <div class="ble-connection-row">
+              <div class="ble-connection-status" id="ble-connection-status" role="status" aria-live="polite">Nicht verbunden.</div>
+              <div class="ble-connection-actions">
+                <button class="button-primary" id="ble-connect" type="button">Mit RHEA verbinden</button>
+                <button class="button-secondary" id="ble-disconnect" type="button" disabled>Trennen</button>
+              </div>
+            </div>
+            <div class="ble-device-summary">
+              <span id="ble-touch-mask">STATE ---</span>
+              <span id="ble-touch-sync">Noch keine Zustandsmaske empfangen</span>
+            </div>
+            <div class="ble-test-row">
+              <div><h3>12 Touchkanäle</h3><p>Sensor-Rohzustände, keine ml-Schätzung.</p></div>
+              <button class="button-secondary" id="ble-ping" type="button" disabled>PING senden</button>
+            </div>
+            <div class="ble-touch-grid" id="ble-touch-grid" aria-label="Zustand der zwölf MPR121-Kanäle"></div>
+            <div class="ble-hardware-status warning" id="ble-led-hardware">LED-Hardwarestatus wird von der Firmware erwartet.</div>
+            <div class="ble-acceleration">
+              <strong id="ble-acceleration-status">Beschleunigung: Status wird erwartet.</strong>
+              <span id="ble-acceleration-values">Keine Beschleunigungswerte empfangen.</span>
+            </div>
+            <div class="ble-controls">
+              <label for="ble-led-color">LED-Farbe</label>
+              <input id="ble-led-color" type="color" value="#60866e" aria-label="LED-Farbe">
+              <button class="button-secondary" id="ble-led-apply" type="button" data-ble-command disabled>Farbe senden</button>
+              <label for="ble-led-brightness">Helligkeit <output id="ble-brightness-value">30</output>/255</label>
+              <input id="ble-led-brightness" type="range" min="0" max="255" value="30" aria-label="LED-Helligkeit">
+              <button class="button-secondary" id="ble-led-brightness-apply" type="button" data-ble-command disabled>Helligkeit senden</button>
+              <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
+            </div>
+            <ol class="ble-event-log" id="ble-event-log" aria-label="BLE-Ereignisprotokoll" aria-live="polite">
+              <li><span>Warte auf Verbindung und Firmwaremeldungen.</span></li>
+            </ol>
+            <p class="ble-data-note">Touchdaten sind echte Sensormeldungen. Manuelle Demo-Einträge sind Testdaten. Aus Touchzuständen wird kein Trinkvolumen abgeleitet.</p>
+          </section>
           <div class="privacy-note"><span>⌂</span> Deine Trinkdaten bleiben auf diesem Gerät. Rhea ist kein Medizinprodukt – dein Trinkziel dient nur zur Orientierung und ist kein medizinischer Rat.</div>
         </section>
 
@@ -225,5 +266,7 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/js/app.js"></script>
     <script src="assets/js/legal-consent.js"></script>
+    <script src="assets/js/ble/rhea-ble.bundle.js"></script>
+    <script src="assets/js/ble/ui.js"></script>
   </body>
 </html>
