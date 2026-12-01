@@ -31,6 +31,7 @@ await build({
     'assets/js/app': 'assets/js/app.js',
     'assets/js/product': 'assets/js/product.js',
     'assets/js/legal-consent': 'assets/js/legal-consent.js',
+    'assets/js/theme': 'assets/js/theme.js',
     'assets/js/ble/rhea-ble.bundle': 'assets/js/ble/index.js',
   },
   bundle: true, minify: true, format: 'iife', target: 'es2022', outdir: 'dist', legalComments: 'eof',

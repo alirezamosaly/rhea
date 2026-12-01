@@ -3,24 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#35634b">
 <title>RHEA · 3D-Ansicht</title>
+<script>
+try {
+  if (localStorage.getItem("rhea-color-mode") === "dark") document.documentElement.dataset.theme = "dark";
+} catch (error) {
+  console.warn("Die gespeicherte Farbauswahl konnte nicht geladen werden.", error);
+}
+</script>
 <style>
 * { box-sizing: border-box }
+html { color-scheme: light }
+html[data-theme="dark"] { color-scheme: dark }
 body { margin: 0; background: #e7eaf5; color: #17213a; font: 16px system-ui, sans-serif }
+html[data-theme="dark"] body, html[data-theme="dark"] .viewer, html[data-theme="dark"] .controls { background: #141b17; color: #e4ece6 }
 .viewer { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: 340px; height: 100svh; overflow: hidden; background: #e7eaf5 }
 canvas { display: block; width: 100%; height: 100%; min-height: 0; cursor: grab; touch-action: pan-y }
 [hidden] { display: none !important }
 canvas:active { cursor: grabbing }
 .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; padding: 12px 12px 18px; gap: 8px; background: #e7eaf5 }
 button { font: inherit; font-size:14px; color: inherit; cursor: pointer; border: 1px solid #aeb8d0; border-radius: 100px; background: #f9faff; padding: 8px 14px; min-height: 44px }
+html[data-theme="dark"] button { border-color: #526357; background: #202c25; color: #e4ece6 }
+.theme-toggle { position: absolute; z-index: 1; top: 12px; right: 12px }
 button[aria-pressed="true"] { color: white; border-color: #293650; background: #293650 }
+html[data-theme="dark"] button[aria-pressed="true"] { border-color: #a5d2b2; background: #365341; color: #fff }
 button:focus-visible, canvas:focus-visible { outline: 2px solid #3e57bb; outline-offset: -3px }
 #guide { color: #40506e; margin: 0; padding: 0 6px; text-align: center; font-size: 13px }
 #status { align-self: center; justify-self: center; padding: 20px; text-align: center }
+html[data-theme="dark"] #guide { color: #a9b7ac }
 </style>
 </head>
 <body>
 <main class="viewer" aria-label="Interaktive RHEA-Produktansicht">
+  <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Zum Dunkelmodus wechseln"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dunkelmodus</span></button>
   <canvas tabindex="0" aria-label="RHEA-Flasche in 3D" aria-describedby="guide"></canvas>
   <p id="status" hidden></p>
   <div class="controls">
@@ -35,6 +51,32 @@ button:focus-visible, canvas:focus-visible { outline: 2px solid #3e57bb; outline
 <script type="module">
 const canvas = document.querySelector("canvas");
 const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+const themeToggle = document.querySelector("[data-theme-toggle]");
+let redraw = () => {};
+themeToggle.addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+});
+function setTheme(theme, persist = false) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#141b17" : "#35634b";
+  themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+  themeToggle.setAttribute("aria-label", `Zum ${theme === "dark" ? "Hellmodus" : "Dunkelmodus"} wechseln`);
+  themeToggle.title = themeToggle.getAttribute("aria-label");
+  themeToggle.querySelector(".theme-toggle-icon").textContent = theme === "dark" ? "☀" : "☾";
+  themeToggle.querySelector(".theme-toggle-label").textContent = theme === "dark" ? "Hellmodus" : "Dunkelmodus";
+  if (persist) {
+    try {
+      localStorage.setItem("rhea-color-mode", theme);
+    } catch (error) {
+      console.warn("Die Farbauswahl konnte nicht gespeichert werden.", error);
+    }
+  }
+  redraw();
+}
+window.addEventListener("storage", event => {
+  if (event.key === "rhea-color-mode") setTheme(event.newValue === "dark" ? "dark" : "light");
+});
+setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 const initial = { yaw: 0.18, pitch: 0.11, zoom: 1 };
 const view = { ...initial };
 let white = location.hash === '#white';
@@ -50,6 +92,7 @@ precision highp float;
 uniform vec2 size;
 uniform vec3 orbit;
 uniform bool whiteTrim;
+uniform bool darkMode;
 uniform sampler2D lettering;
 const float farHit = 1e5;
 const float pi = 3.14159265359;
@@ -112,7 +155,9 @@ vec3 rgbGlow(float angle) {
 vec3 backdrop(vec2 uv) {
   float light = exp(-1.5*dot(uv-vec2(.13,.21),uv-vec2(.13,.21)));
   float grain = (fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
-  return mix(vec3(.63,.68,.80),vec3(.91,.93,.98),light)+grain;
+  vec3 darkBase = mix(vec3(.055,.075,.065),vec3(.12,.16,.13),light);
+  vec3 lightBase = mix(vec3(.63,.68,.80),vec3(.91,.93,.98),light);
+  return (darkMode ? darkBase : lightBase)+grain;
 }
 
 void main() {
@@ -225,6 +270,7 @@ function start() {
   const size = gl.getUniformLocation(program, "size");
   const orbit = gl.getUniformLocation(program, "orbit");
   const variant = gl.getUniformLocation(program, "whiteTrim");
+  const darkMode = gl.getUniformLocation(program, "darkMode");
   return function draw() {
     const { width, height } = canvas.getBoundingClientRect();
     const scale = Math.min(window.devicePixelRatio || 1, 1.5, 1440 / width, 1050 / height);
@@ -236,6 +282,7 @@ function start() {
     gl.uniform2f(size, canvas.width, canvas.height);
     gl.uniform3f(orbit, view.yaw, view.pitch, view.zoom);
     gl.uniform1i(variant, Number(white));
+    gl.uniform1i(darkMode, Number(document.documentElement.dataset.theme === "dark"));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 }
@@ -250,6 +297,7 @@ try {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(draw);
   }
+  redraw = update;
   const colors = [document.querySelector("#black"), document.querySelector("#white")];
   function chooseColor(index) {
     white = index === 1;

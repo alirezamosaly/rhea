@@ -7,10 +7,15 @@
   --muted: #59665f;
   --green: #35634b;
   --green-dark: #244a37;
+  --green-action: var(--green);
+  --green-action-hover: var(--green-dark);
   --green-pale: #edf3ee;
   --line: #dfe6e1;
   --paper: #fff;
   --page: #f5f7f5;
+  --surface-control: #fff;
+  --surface-subtle: #f2f5f2;
+  --field-border: #bdcbc1;
   --coral: #b26450;
   --gold: #997336;
   --text-xs: .8125rem;
@@ -21,6 +26,24 @@
   font-size: 100%;
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e4ece6;
+  --muted: #a9b7ac;
+  --green: #83b493;
+  --green-dark: #a5d2b2;
+  --green-action: #376b4a;
+  --green-action-hover: #294d37;
+  --green-pale: #26392e;
+  --line: #3b4a40;
+  --paper: #1f2b24;
+  --page: #141b17;
+  --surface-control: #202c25;
+  --surface-subtle: #25342b;
+  --field-border: #526357;
+  --coral: #e3967d;
+  --gold: #d6b46d;
 }
 * { box-sizing: border-box; }
 body { margin: 0; color: var(--ink); background: var(--page); }
@@ -38,7 +61,7 @@ p { text-wrap: pretty; }
 :focus-visible { outline: 3px solid #6a937b; outline-offset: 3px; }
 input, select, textarea { min-width: 0; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea {
-  border: 1px solid #bdcbc1; border-radius: .5rem; background: #fff; padding: .7rem .8rem; font-size: 1rem;
+  border: 1px solid var(--field-border); border-radius: .5rem; background: var(--surface-control); padding: .7rem .8rem; font-size: 1rem;
 }
 select { appearance: none; padding-right: 2.5rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2359665f' stroke-width='1.5'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E"); background-position: right .65rem center; background-repeat: no-repeat; }
 input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--green); }
@@ -54,6 +77,24 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; vertical-align: midd
 .cookie-banner-actions a { font-size: var(--text-sm); }
 .cookie-banner-actions > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cookie-banner button { min-height: 2.75rem; padding: .6rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; font-size: var(--text-sm); font-weight: 600; }
-.cookie-banner .button-green { background: var(--green); border-color: var(--green); color: white; }
+.cookie-banner .button-green { background: var(--green-action); border-color: var(--green-action); color: white; }
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface-control); color: var(--ink); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.theme-toggle:hover { background: var(--surface-subtle); }
+.theme-toggle-icon { font-size: 1.1rem; line-height: 1; }
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] .cookie-banner,
+html[data-theme="dark"] .cookie-banner button { background-color: var(--surface-control); color: var(--ink); }
+html[data-theme="dark"] .cookie-banner .button-green { background: var(--green-action); border-color: var(--green-action); color: #102017; }
+html[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23a9b7ac' stroke-width='1.5'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E"); }
 @media (max-width: 600px) { .cookie-banner { right: 1rem; bottom: 1rem; } }
+@media (max-width: 760px) {
+  .theme-toggle { width: 2.75rem; padding-inline: .5rem; }
+  .theme-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+}
+html[data-theme="dark"] .wordmark img,
+html[data-theme="dark"] .footer-brand img,
+html[data-theme="dark"] .brand-logo,
+html[data-theme="dark"] .mobile-brand-logo { filter: brightness(0) invert(1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition-duration: .01ms !important; } }
