@@ -16,12 +16,38 @@
 | `assets/js/hydration.js` | Migration, Datum, Trinkfortschritt und idempotente Bestätigung |
 | `assets/js/diagnostics.js` | Begrenzter Recorder und CSV-Schutz/Escaping |
 | `assets/js/app.js` | Oberfläche, lokales Notizbuch, Statistiken und Gamification |
+| `assets/js/interest/` | Getrennte UI, Zustandslogik, Konfiguration, Firebase-Adapter und atomare Interessen-Transaktion |
+| `assets/js/product*.js` | Produktvarianten, Galerie, lokaler Demo-Warenkorb und Einbettung des 3D-Viewers |
+| `assets/images/website-paket/` | Freigegebene WebP-Medien und eigenständiger WebGL-Viewer; nur Laufzeitassets werden kopiert |
 | `shared/protocol.json` | Maßgebliche UUIDs, Größen, Protokollversion und Kanalzahl |
 | `scripts/` | Reproduzierbarer Build, Prüfung, Vorschau, Metriken und CSV-Analyse |
 
 Ein Repository und dieselben statischen URLs bleiben bestehen. Das Verschieben
 aller Dateien in neue Web-Projekte hätte keinen funktionalen Nutzen. Bestehende
-Produktseiten, Styles und Bilder werden gemeinsam ausgeliefert.
+Produktseiten und Styles bleiben erhalten. Die benötigten freigegebenen Bilder
+werden einmal ausgeliefert; ältere Quellbilder werden nicht gelöscht.
+
+## Web-Umgebungen und Cloud-Grenze
+
+Der Build definiert ausdrücklich `production`, `preview` oder `emulator`.
+Die statische Auslieferung braucht keinen laufenden Node-Server. Produktive
+Firebase-Werte stammen aus der bestehenden registrierten Web-App; die Funktion
+bleibt bis zur Freigabe ausgeschaltet. Preview hat keinen Backendzugriff,
+Emulator-Builds verbinden ausschließlich das lokale Demo-Projekt. Reguläre
+App-/Sensor-/Hydrationsdaten bleiben unabhängig davon lokal.
+
+Eine Interessenbekundung verknüpft ihren eigenen UID-Eintrag atomar mit der Summe.
+Die Rules prüfen beide Richtungen. Öffentliche Liste oder fremde Einträge sind
+nicht lesbar. Ein bloßer Besuch erstellt kein Konto. Die benannte Interessen-
+Instanz verändert keine anderen App-Sitzungen; nicht anonyme Konten werden nicht
+gelöscht. Der detaillierte Einrichtungs-/Release-/Rollback-Ablauf bleibt zentral
+in [FIREBASE_SETUP.md](../FIREBASE_SETUP.md), der aktuelle Anforderungsstatus in
+[DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+
+Die 3D-Ansicht wird nach Klick in einem nur für Skripte freigegebenen iframe
+geladen. Nachrichten zur Farbwahl werden dem eigenen iframe zugeordnet und auf
+bekannte Varianten begrenzt. Schließen entlädt den Kontext. WebGL-Ausfälle ändern
+weder Produktdaten noch die übrige Website.
 
 ## Sensorverarbeitung und Qualität
 

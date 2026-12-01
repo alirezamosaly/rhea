@@ -16,7 +16,7 @@
   banner.setAttribute("aria-label", "Hinweis zu Cookies und lokalen Daten");
   banner.innerHTML = `
     <strong>Cookies &amp; lokale Daten</strong>
-    <p>Wir setzen keine Analyse- oder Werbecookies ein. App-Daten bleiben lokal in diesem Browser. Deine Auswahl speichert nur, ob du optionale Cookies erlaubst oder ablehnst; solche Cookies werden derzeit nicht verwendet.</p>
+    <p>Wir setzen keine Analyse- oder Werbecookies ein. App-Daten bleiben lokal in diesem Browser. Dieser Hinweis speichert nur deine Auswahl. Die freiwillige Interessenfunktion hat eine separate Einwilligung.</p>
     <div class="cookie-banner-actions">
       <a href="legal.html">Mehr Informationen</a>
       <div>

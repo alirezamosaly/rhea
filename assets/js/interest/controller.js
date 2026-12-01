@@ -31,7 +31,9 @@ export function createInterestController({ config, createBackend, consentStore, 
     state.ready = false; state.tone = ''; state.unavailable = config.mode === 'disabled';
     if (state.unavailable) {
       state.count = null;
-      state.message = config.reason === 'local-production-blocked'
+      state.message = config.reason === 'preview'
+        ? 'Vorschau: Die Interessenfunktion ist deaktiviert. Es werden keine produktiven Daten verändert.'
+        : config.reason === 'local-production-blocked'
         ? 'Die lokale Vorschau verbindet sich nicht mit dem produktiven Zähler. Für Tests bitte den Emulator verwenden.'
         : 'Die Interessenfunktion wird noch eingerichtet. Die Website und App kannst du bereits nutzen.';
       emit(); return;
@@ -50,6 +52,8 @@ export function createInterestController({ config, createBackend, consentStore, 
       stopCount = backend.subscribeCount(snapshot => {
         if (!running || token !== generation) return;
         if (snapshot.fromCache) {
+          countReady = false; updateReady();
+          if (state.count === null && !failed && !state.pending) state.message = 'Noch kein bestätigter Zählerstand. Prüfe die Verbindung oder versuche es erneut.';
           state.stale = state.count !== null; emit(); return;
         }
         if (!snapshot.exists) { error(new Error('interest/missing-counter')); return; }

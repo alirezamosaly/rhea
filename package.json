@@ -4,17 +4,25 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.16.0 || ^24.0.0"
   },
   "scripts": {
     "generate": "node scripts/generate-protocol.mjs",
     "build": "node scripts/build.mjs",
+    "pretest": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "node scripts/generate-protocol.mjs --check && node scripts/check-web.mjs",
     "serve": "node scripts/serve.mjs",
+    "dev": "npm run emulators",
+    "preview": "node scripts/serve.mjs",
+    "build:preview": "node scripts/build.mjs --preview",
+    "prepare:preview": "node scripts/prepare-preview.mjs",
+    "audit:firebase": "node scripts/firebase-audit.mjs",
     "build:emulators": "node scripts/build.mjs --emulators",
+    "preemulators": "node scripts/build.mjs --emulators",
     "emulators": "firebase emulators:start --only auth,firestore,hosting --project demo-rhea-interest --config firebase.emulators.json",
-    "test:firestore": "firebase emulators:exec --only auth,firestore,hosting --project demo-rhea-interest --config firebase.emulators.json \"node --test --test-concurrency=1 tests/firebase/*.test.mjs\""
+    "pretest:firestore": "node scripts/build.mjs --emulators",
+    "test:firestore": "firebase emulators:exec --only auth,firestore,hosting --project demo-rhea-interest --config firebase.emulators.json \"node scripts/test-firebase.mjs\""
   },
   "dependencies": {
     "@capacitor/core": "7.0.0",

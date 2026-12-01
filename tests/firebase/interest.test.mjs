@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { initializeApp, deleteApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, signInAnonymously, deleteUser } from 'firebase/auth';
+import { initializeApp, deleteApp, getApp } from 'firebase/app';
+import { getAuth, connectAuthEmulator, signInAnonymously, deleteUser, linkWithCredential, EmailAuthProvider } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
 import { setOwnInterest } from '../../assets/js/interest/transaction.js';
+import { createFirebaseBackend } from '../../assets/js/interest/firebase-adapter.js';
 
 const projectId = 'demo-rhea-interest';
 const stats = db => doc(db, 'rheaInterestStats/public');
@@ -58,13 +59,15 @@ test('real transaction: opt-in, repeat, withdrawal, repeat withdrawal and renewe
 });
 test('atomic concurrency: different UIDs count exactly once; same UID requests deduplicate', async () => {
   const uids = ['one','two','three','four'];
-  await Promise.all(uids.map(uid => setOwnInterest(userDb(uid), uid, true)));
+  await Promise.all(uids.map(uid => setOwnInterest(userDb(uid), uid, true).catch(error => { throw new Error(`Concurrent opt-in ${uid}: ${error.message}`); })));
   assert.equal(await count(), uids.length);
   await Promise.all([setOwnInterest(userDb('same'), 'same', true), setOwnInterest(userDb('same'), 'same', true)]);
   assert.equal(await count(), uids.length+1);
   await Promise.all(uids.map(uid => setOwnInterest(userDb(uid), uid, false)));
   assert.equal(await count(), 1);
   await env.withSecurityRulesDisabled(async ctx => assert.equal((await getDocs(collection(ctx.firestore(), 'rheaInterestEntries'))).size, 1));
+  await Promise.all([setOwnInterest(userDb('same'), 'same', false), setOwnInterest(userDb('same'), 'same', false)]);
+  assert.equal(await count(), 0);
 });
 test('counter and entries cannot be changed independently, anonymously, or on another UID', async () => {
   const db = userDb('alice'), publicDb = env.unauthenticatedContext().firestore();
@@ -110,5 +113,17 @@ test('actual anonymous Authentication emulator identity writes and withdraws wit
     const { user } = await signInAnonymously(auth); assert.equal(user.isAnonymous, true);
     await setOwnInterest(db, user.uid, true); assert.equal(await count(), 1);
     await setOwnInterest(db, user.uid, false); assert.equal(await count(), 0); await deleteUser(user);
+  } finally { await deleteApp(app); }
+});
+test('interest adapter never deletes an existing non-anonymous account', async () => {
+  const backend = await createFirebaseBackend({ mode: 'emulator', firebase: { projectId, apiKey: 'demo-only-key', appId: 'demo-only-app' } });
+  await backend.session(true);
+  const app = getApp('rhea-interest-emulator'), auth = getAuth(app);
+  try {
+    await linkWithCredential(auth.currentUser, EmailAuthProvider.credential('local-adapter-test@example.test', 'local-test-password-only'));
+    assert.equal(auth.currentUser.isAnonymous, false);
+    await assert.rejects(backend.deleteIdentity(), /nonanonymous-session/);
+    assert.ok(auth.currentUser, 'existing account stays signed in');
+    await deleteUser(auth.currentUser);
   } finally { await deleteApp(app); }
 });

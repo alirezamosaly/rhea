@@ -7,7 +7,7 @@ Die vorhandenen Produktbilder bleiben erhalten.
 
 ## Lokal starten
 
-Voraussetzungen: Node.js 22 oder neuer, npm. Keine Framework-Migration, kein Serverkonto.
+Voraussetzungen: Node.js 22.16+ innerhalb 22.x oder Node 24.x, npm. Keine Framework-Migration, kein Serverkonto.
 
 ```sh
 npm ci
@@ -35,6 +35,16 @@ bereitgestellte, ignorierte portable Node-Laufzeit verwenden:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-web.ps1 -Action build
+```
+
+Die Windows-Helfer wählen eine unterstützte Node-Version. Das aktuell installierte
+Node 26 wird von `superstatic@10.0.0` aus der Firebase-Toolchain noch nicht unterstützt;
+die vorhandene portable 22.16.0-Laufzeit dient deshalb als lokaler Fallback.
+Keine Systeminstallation wird verändert. Für npm mit dieser Laufzeit:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-npm.ps1 ci
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-npm.ps1 test
 ```
 
 ## Firmware und Simulation
@@ -101,3 +111,57 @@ Unbekannte oder instabile Messungen sind niemals automatisch „0 ml“.
 - [Hardware- und Messversuche](docs/EXPERIMENTS.md)
 - [Abschlussbericht und offene Punkte](docs/IMPLEMENTATION_REPORT.md)
 - [Lizenzen und Herkunft](docs/THIRD_PARTY.md)
+- [Firebase-Interessenfunktion: Einrichtung und Übergabe](FIREBASE_SETUP.md)
+- [Aktueller Anforderungsabgleich und offene Aufgaben](docs/DEVELOPMENT_STATUS.md)
+
+## Öffentliche Interessenfunktion
+
+Die bestehende Startseite und die Produktseite teilen einen Firestore-Zähler.
+Ein Interesse entsteht erst nach separater Einwilligung und Klick. Eintrag und
+Summe werden atomar aktualisiert; Rücknahme und Löschung der anonymen Kennung
+sind möglich. Die App speichert weiterhin lokal und lädt kein Firebase dafür.
+Die öffentlichen Werte der bestehenden Web-App wurden über die angemeldete CLI
+abgerufen; die Funktion bleibt bis zur freigegebenen Cloud-Einrichtung in
+[config.js](assets/js/interest/config.js) ausgeschaltet. Es wurde nichts
+veröffentlicht. Die Anleitung enthält den tatsächlichen Cloud-Stand, Datenschutzprüfung, URL-Tabelle,
+Kontingente und Rückweg. Keine produktiven Testdaten erzeugen.
+
+```sh
+# Zusätzlich Java 21+ erforderlich; ausschließlich demo-rhea-interest:
+npm run test:firestore
+npm run emulators
+```
+
+Unter Windows alternativ: `powershell -NoProfile -ExecutionPolicy Bypass -File
+scripts/run-firebase.ps1 -Action test`. Die Emulatoren laufen auf Loopback und
+verwenden eine eigene Konfiguration. Der Testlauf stellt den normalen Build
+wieder her; ein Hosting-Predeploy-Check verweigert Emulator-Builds.
+
+## Produktbilder und Logos
+
+Die Shop-Galerie bietet Schwarz und Weiß mit synchroner Farbauswahl und getrennten
+Stückzahlen im Demo-Warenkorb. Ältere gespeicherte Gesamtstückzahlen bleiben als
+schwarze Variante erhalten. Sämtliche Produktbilder kommen jetzt aus
+[website-paket/bilder](assets/images/website-paket/bilder). Alte Quelldateien bleiben
+erhalten, werden aber nicht ausgeliefert. Die 3D-Ansicht im Shop lädt erst nach
+Klick, unterstützt Schwarz/Weiß, Maus, Touch und Tastatur und braucht keine
+externen Bibliotheken. Beim Schließen wird der iframe entladen. Modell und
+Abbildungen sind Designstudien, keine technische Validierung.
+
+Die vorhandene grüne transparente Wortmarke bleibt die ruhige Hauptmarke in
+Header, Footer und App. Die neue Datei `LOGO(Transparent-SCHRIFT).png` ist dazu
+bytegleich; eine zweite Einbindung derselben Grafik ist unnötig. Vorschläge:
+
+| Asset im Logo-Verzeichnis | Passender Einsatz |
+|---|---|
+| Transparente grüne Wortmarke | Navigation auf hellen Flächen, mit Abstand zu Bedienelementen |
+| Schwarze transparente Wortmarke | Sehr helle, sachliche Produkt-/Dokumentansichten |
+| Weiße transparente Wortmarke | Dunkler Markenbereich; den vorhandenen weichen Rand/Schleier vorher auf dem Zielhintergrund prüfen |
+| Transparente Bildmarke | Größerer Abschnitt zur Marke und ihrem Namen; die feinen Details brauchen ausreichend Platz |
+| Bildmarke bzw. Wortmarke mit Creme-Hintergrund | Eigenständige Markenkarte auf gleichfarbiger Fläche, sonst entsteht ein sichtbares Rechteck |
+| Quadratisches Gesamtlogo | Große „Über RHEA“- oder Projektkarte, Präsentationen und Social-Vorschau |
+
+Für ein kleines Favicon oder Navigationssymbol ist die detailreiche Illustration
+ungeeignet. Dafür sollte später ein vereinfachtes, freigegebenes Signet entworfen
+werden. Die Varianten wurden analysiert; zusätzliche Bildmarken wurden noch nicht
+als Dekoration in die Oberfläche verteilt.

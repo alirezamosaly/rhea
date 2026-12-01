@@ -1,5 +1,8 @@
 # Umsetzung des Entwicklungsplans
 
+Historischer Ablauf vom 30.11.2026. Aktueller Anforderungsabgleich und Prüfstand:
+[DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
+
 ## Ausgangslage am 30.11.2026
 
 Ein Git-Repository mit statischen HTML/CSS/JS-Seiten und PlatformIO-Firmware.

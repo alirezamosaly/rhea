@@ -5,13 +5,22 @@ import { resolve, sep } from 'node:path';
 import './generate-protocol.mjs';
 const root = new URL('../', import.meta.url);
 const output = new URL('dist/', root);
-const emulators = process.argv.includes('--emulators');
+if (process.argv.includes('--emulators') && process.argv.includes('--preview')) throw new Error('Choose exactly one build mode');
+const mode = process.argv.includes('--emulators') ? 'emulator' : process.argv.includes('--preview') ? 'preview' : 'production';
 await mkdir(output, { recursive: true });
 // Copy an explicit allowlist; firmware, test data and development tools never ship.
 for (const name of ['index.html', 'app.html', 'shop.html', 'rhea-hero.html', 'legal.html', '404.html']) {
   await cp(new URL(name, root), new URL(name, output));
 }
-await cp(new URL('assets/images/', root), new URL('assets/images/', output), { recursive: true });
+// Only the approved product package and the logo currently used by the pages ship.
+// Clean generated images so superseded assets / internal package notes cannot linger.
+const imageDirectory = resolve(fileURLToPath(new URL('assets/images/', output)));
+if (!imageDirectory.startsWith(resolve(fileURLToPath(output)) + sep)) throw new Error('Invalid image output path');
+await rm(imageDirectory, { recursive: true, force: true });
+await mkdir(new URL('assets/images/logos/', output), { recursive: true });
+await cp(new URL('assets/images/logos/rhea-logo-transparent.png', root), new URL('assets/images/logos/rhea-logo-transparent.png', output));
+await cp(new URL('assets/images/website-paket/bilder/', root), new URL('assets/images/website-paket/bilder/', output), { recursive: true });
+await cp(new URL('assets/images/website-paket/RHEA-3D.html', root), new URL('RHEA-3D.html', output));
 await mkdir(new URL('assets/css/', output), { recursive: true });
 for (const name of await readdir(new URL('assets/css/', root))) {
   const result = await transform(await readFile(new URL(`assets/css/${name}`, root), 'utf8'), { loader: 'css', minify: true });
@@ -35,14 +44,15 @@ await build({
   entryPoints: { 'assets/js/interest/ui': 'assets/js/interest/ui.js' },
   bundle: true, minify: true, format: 'esm', splitting: true, target: 'es2022',
   outdir: 'dist', chunkNames: 'assets/js/interest-chunks/[name]-[hash]', legalComments: 'eof',
-  define: { __RHEA_EMULATORS__: String(emulators) },
+  define: { __RHEA_BUILD_MODE__: JSON.stringify(mode) },
 });
-await writeFile(new URL('interest-build.json', output), JSON.stringify({ mode: emulators ? 'emulator' : 'production' }) + '\n');
+await writeFile(new URL('interest-build.json', output), JSON.stringify({ mode }) + '\n');
 const licenses = [];
 for (const [name, path] of [
   ['Capacitor Core', 'node_modules/@capacitor/core/LICENSE'],
   ['Capacitor Community Bluetooth LE', 'node_modules/@capacitor-community/bluetooth-le/LICENSE'],
   ['tslib', 'node_modules/tslib/LICENSE.txt'],
+  ['Firebase JavaScript SDK (Apache-2.0 / protobuf BSD-3-Clause)', 'docs/licenses/FIREBASE_LICENSE.txt'],
 ]) licenses.push(`${name}\n${await readFile(new URL(path, root), 'utf8')}`);
 await writeFile(new URL('THIRD_PARTY_LICENSES.txt', output), licenses.join('\n\n'));
 async function size(directory) {

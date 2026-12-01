@@ -5,7 +5,7 @@ const panels = [...document.querySelectorAll('[data-interest-panel]')];
 if (panels.length) {
   const config = resolveInterestConfig(INTEREST_CONFIG, {
     hostname: location.hostname, protocol: location.protocol,
-    emulatorBuild: typeof __RHEA_EMULATORS__ !== 'undefined' && __RHEA_EMULATORS__,
+    buildMode: typeof __RHEA_BUILD_MODE__ === 'undefined' ? 'production' : __RHEA_BUILD_MODE__,
   });
   const key = `rhea-interest-consent-v1:${config.firebase?.projectId || 'disabled'}`;
   const consentStore = {

@@ -117,9 +117,16 @@
     {
       "label": "Firebase deploy",
       "type": "shell",
-      "command": "npx",
+      "command": "powershell",
       "args": [
-        "firebase-tools",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "scripts/run-npm.ps1",
+        "exec",
+        "--",
+        "firebase",
         "deploy",
         "--only",
         "hosting",

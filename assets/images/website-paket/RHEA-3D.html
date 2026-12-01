@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RHEA · 3D-Ansicht</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #e7eaf5; color: #17213a; font: 16px system-ui, sans-serif }
+.viewer { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: 340px; height: 100svh; overflow: hidden; background: #e7eaf5 }
+canvas { display: block; width: 100%; height: 100%; min-height: 0; cursor: grab; touch-action: pan-y }
+[hidden] { display: none !important }
+canvas:active { cursor: grabbing }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; padding: 12px 12px 18px; gap: 8px; background: #e7eaf5 }
+button { font: inherit; font-size:14px; color: inherit; cursor: pointer; border: 1px solid #aeb8d0; border-radius: 100px; background: #f9faff; padding: 8px 14px; min-height: 44px }
+button[aria-pressed="true"] { color: white; border-color: #293650; background: #293650 }
+button:focus-visible, canvas:focus-visible { outline: 2px solid #3e57bb; outline-offset: -3px }
+#guide { color: #40506e; margin: 0; padding: 0 6px; text-align: center; font-size: 13px }
+#status { align-self: center; justify-self: center; padding: 20px; text-align: center }
+</style>
+</head>
+<body>
+<main class="viewer" aria-label="Interaktive RHEA-Produktansicht">
+  <canvas tabindex="0" aria-label="RHEA-Flasche in 3D" aria-describedby="guide"></canvas>
+  <p id="status" hidden></p>
+  <div class="controls">
+    <button id="black" type="button" aria-pressed="true">Schwarz</button>
+    <button id="white" type="button" aria-pressed="false">Weiß</button>
+    <button id="zoom-out" type="button" aria-label="Verkleinern">−</button>
+    <button id="zoom-in" type="button" aria-label="Vergrößern">+</button>
+    <button id="reset" type="button">Ansicht zurücksetzen</button>
+    <p id="guide">Ziehen oder Pfeiltasten zum Drehen · + / − zum Zoomen</p>
+  </div>
+</main>
+<script type="module">
+const canvas = document.querySelector("canvas");
+const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+const initial = { yaw: 0.18, pitch: 0.11, zoom: 1 };
+const view = { ...initial };
+let white = location.hash === '#white';
+let frame = 0;
+
+const vertex = `
+attribute vec2 position;
+void main() { gl_Position = vec4(position, 0.0, 1.0); }
+`;
+
+const fragment = `
+precision highp float;
+uniform vec2 size;
+uniform vec3 orbit;
+uniform bool whiteTrim;
+uniform sampler2D lettering;
+const float farHit = 1e5;
+const float pi = 3.14159265359;
+
+// x is the distance, yzw is the outward normal.
+vec4 nearer(vec4 a, vec4 b) { return a.x < b.x ? a : b; }
+
+vec4 disk(vec3 o, vec3 d, float y, float radius, float signY) {
+  if (abs(d.y) < 0.0001) return vec4(farHit,0.,0.,0.);
+  float t = (y-o.y)/d.y;
+  vec2 p = o.xz + t*d.xz;
+  if (t <= 0.001 || dot(p,p) > radius*radius) return vec4(farHit,0.,0.,0.);
+  return vec4(t,0.,signY,0.);
+}
+
+vec4 wall(vec3 o, vec3 d, vec4 profile) {
+  float slope = (profile.w-profile.z)/(profile.y-profile.x);
+  float q = profile.z + slope*(o.y-profile.x);
+  float m = slope*d.y;
+  float a = dot(d.xz,d.xz)-m*m;
+  float b = dot(o.xz,d.xz)-q*m;
+  float c = dot(o.xz,o.xz)-q*q;
+  float delta = b*b-a*c;
+  if (delta < 0. || abs(a) < 0.00001) return vec4(farHit,0.,0.,0.);
+  float root = sqrt(delta);
+  vec2 roots = vec2((-b-root)/a,(-b+root)/a);
+  float t = farHit;
+  for (int i=0; i<2; i++) {
+    float x = roots[i], y = o.y + d.y*x;
+    if (x > 0.001 && y >= profile.x && y <= profile.y) t=min(t,x);
+  }
+  vec3 p = o + d*t;
+  return vec4(t,normalize(vec3(p.x,-length(p.xz)*slope,p.z)));
+}
+
+vec4 closedPart(vec3 o, vec3 d, vec4 profile) {
+  vec4 hit = wall(o,d,profile);
+  hit = nearer(hit,disk(o,d,profile.x,profile.z,-1.));
+  return nearer(hit,disk(o,d,profile.y,profile.w,1.));
+}
+
+vec4 shell(vec3 o, vec3 d) {
+  vec4 h = wall(o,d,vec4(-1.04,-1.01,.413,.425));
+  h = nearer(h,wall(o,d,vec4(-1.01,.72,.425,.425)));
+  h = nearer(h,wall(o,d,vec4(.72,.76,.425,.413)));
+  h = nearer(h,wall(o,d,vec4(.76,1.025,.413,.241)));
+  h = nearer(h,wall(o,d,vec4(1.025,1.07,.241,.205)));
+  h = nearer(h,wall(o,d,vec4(1.07,1.145,.205,.205)));
+  h = nearer(h,wall(o,d,vec4(1.081,1.092,.208,.228)));
+  h = nearer(h,wall(o,d,vec4(1.092,1.103,.228,.208)));
+  h = nearer(h,wall(o,d,vec4(1.122,1.132,.208,.224)));
+  return nearer(h,wall(o,d,vec4(1.132,1.144,.224,.208)));
+}
+
+vec3 rgbGlow(float angle) {
+  vec3 offsets = vec3(0.,2./3.,1./3.);
+  return mix(vec3(.15),clamp(abs(fract(angle/(2.*pi)+offsets)*6.-3.)-1.,0.,1.),.92);
+}
+
+vec3 backdrop(vec2 uv) {
+  float light = exp(-1.5*dot(uv-vec2(.13,.21),uv-vec2(.13,.21)));
+  float grain = (fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
+  return mix(vec3(.63,.68,.80),vec3(.91,.93,.98),light)+grain;
+}
+
+void main() {
+  vec2 uv = (2.*gl_FragCoord.xy-size)/size.y;
+  float yaw=orbit.x, elevation=orbit.y;
+  vec3 eye = 5.2*vec3(sin(yaw)*cos(elevation),sin(elevation),cos(yaw)*cos(elevation));
+  vec3 f = -normalize(eye);
+  vec3 right = normalize(cross(f,vec3(0.,1.,0.)));
+  vec3 up = cross(right,f);
+  vec3 d = normalize(f*2.85*orbit.z+right*uv.x+up*uv.y);
+  vec3 o = eye+vec3(0.,.015,0.);
+  vec3 color = backdrop(uv);
+  if (d.y < -.001) {
+    vec3 floorPoint = o+d*((-1.304-o.y)/d.y);
+    float shadow = exp(-4.4*dot(floorPoint.xz,floorPoint.xz));
+    color = mix(color,vec3(.33,.38,.50),shadow*.41);
+    float reflection = exp(-5.*length(floorPoint.xz))*smoothstep(.15,.43,length(floorPoint.xz));
+    color += rgbGlow(2.*atan(floorPoint.x,floorPoint.z)+2.05)*reflection*.28;
+  }
+  vec4 base = closedPart(o,d,vec4(-1.273,-1.074,.425,.425));
+  base = nearer(base,closedPart(o,d,vec4(-1.30,-1.273,.404,.425)));
+  base = nearer(base,closedPart(o,d,vec4(-1.074,-1.049,.425,.414)));
+  vec4 cap = closedPart(o,d,vec4(1.158,1.280,.238,.238));
+  cap = nearer(cap,closedPart(o,d,vec4(1.145,1.158,.229,.238)));
+  cap = nearer(cap,closedPart(o,d,vec4(1.280,1.30,.238,.221)));
+  vec4 trim = nearer(base,cap);
+  vec4 glass = shell(o,d);
+  if (trim.x < glass.x) {
+    vec3 p = o+d*trim.x, n=trim.yzw;
+    vec3 key = normalize(vec3(-.6,.9,.65));
+    float light = .53+.34*max(0.,dot(n,key))+.15*max(0.,dot(n,normalize(vec3(.8,.3,-1.))));
+    float edge = pow(1.-abs(dot(n,d)),2.5);
+    float grain = fract(sin(dot(floor(p*320.),vec3(16.1,83.8,53.7)))*4375.15);
+    vec3 paint = whiteTrim ? vec3(.97,.969,.95) : vec3(.095,.106,.133);
+    color = paint*light + edge*vec3(.14,.16,.19) + (grain-.5)*.021;
+  } else if (glass.x < farHit) {
+    vec3 p = o+d*glass.x, n = glass.yzw;
+    float angle = atan(p.x,p.z);
+    float edge = pow(1.-abs(dot(n,d)),2.5);
+    float face = max(0.,dot(n,-d));
+    vec4 liquid = closedPart(o,d,vec4(-1.031,.315,.395,.395));
+    float rim = liquid.y > .5 ? 1. : 0.;
+    color = backdrop(uv+n.xz*.08);
+    if (liquid.x < farHit) {
+      color = mix(color,vec3(.63,.73,.85),.23 + rim*.14);
+      color -= vec3(.11,.12,.15) * exp(-abs(p.y-.315)*185.);
+      color += vec3(.33,.40,.48) * exp(-abs(p.y-.323)*205.);
+    }
+    float streak = pow(max(0.,dot(n,normalize(vec3(-.58,.12,.82)))),38.);
+    streak += .36*pow(max(0.,dot(n,normalize(vec3(.92,.10,.53)))),58.);
+    color = mix(color,vec3(.27,.34,.50),edge*.56);
+    color += vec3(.25,.28,.34)*streak;
+    vec3 tint = rgbGlow(2.*angle+2.05);
+    float band = exp(-abs(p.y+1.020)*115.);
+    float washed = exp(-(p.y+1.03)*6.)*.29;
+    float sideGlow = pow(1.-face,3.) * (.28+exp(-(p.y+1.03)*1.5)*.48);
+    color = mix(color,tint,clamp(band*.92+washed+sideGlow,0.,.98));
+    color += band*vec3(.30,.29,.26);
+    float stripAngle = abs(abs(angle)-2.15);
+    float sensor = (1.-smoothstep(.013,.029,stripAngle))*smoothstep(-.86,-.82,p.y)*(1.-smoothstep(.55,.59,p.y));
+    color = mix(color,vec3(.52,.56,.63),sensor*.30);
+    vec2 letters = vec2(angle/1.49+.5,(p.y-.17)/.195+.5);
+    if (all(greaterThan(letters,vec2(0.))) && all(lessThan(letters,vec2(1.)))) {
+      color = mix(color,vec3(.99,.99,1.),texture2D(lettering,letters).a*.87);
+    }
+  }
+  gl_FragColor = vec4(clamp(color,0.,1.),1.);
+}
+`;
+
+function buildShader(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(shader));
+  }
+  return shader;
+}
+
+function start() {
+  if (!gl) throw new Error("WebGL ist nicht verfügbar");
+  const program = gl.createProgram();
+  gl.attachShader(program, buildShader(gl.VERTEX_SHADER, vertex));
+  gl.attachShader(program, buildShader(gl.FRAGMENT_SHADER, fragment));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(program));
+  }
+  gl.useProgram(program);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const position = gl.getAttribLocation(program, "position");
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  const letters = document.createElement("canvas");
+  letters.width = 512;
+  letters.height = 128;
+  const ink = letters.getContext("2d");
+  ink.font = '104px Georgia, serif';
+  ink.textAlign = "center";
+  ink.textBaseline = "middle";
+  ink.fillStyle = "white";
+  ink.fillText("RHEA", 256, 65, 495);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  const size = gl.getUniformLocation(program, "size");
+  const orbit = gl.getUniformLocation(program, "orbit");
+  const variant = gl.getUniformLocation(program, "whiteTrim");
+  return function draw() {
+    const { width, height } = canvas.getBoundingClientRect();
+    const scale = Math.min(window.devicePixelRatio || 1, 1.5, 1440 / width, 1050 / height);
+    const targetWidth = Math.max(1, Math.round(width * scale));
+    const targetHeight = Math.max(1, Math.round(height * scale));
+    if (canvas.width !== targetWidth) canvas.width = targetWidth;
+    if (canvas.height !== targetHeight) canvas.height = targetHeight;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(size, canvas.width, canvas.height);
+    gl.uniform3f(orbit, view.yaw, view.pitch, view.zoom);
+    gl.uniform1i(variant, Number(white));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+try {
+  const draw = start();
+  function update() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(draw);
+  }
+  const colors = [document.querySelector("#black"), document.querySelector("#white")];
+  function chooseColor(index) {
+    white = index === 1;
+    colors.forEach((item, current) => item.setAttribute("aria-pressed", String(current === index)));
+    update();
+  }
+  colors.forEach((button, index) => {
+    button.addEventListener("click", () => {
+      chooseColor(index);
+      if (parent !== window) parent.postMessage({ type: 'rhea-viewer-variant', variant: white ? 'white' : 'black' }, '*');
+    });
+  });
+  window.addEventListener('hashchange', () => chooseColor(location.hash === '#white' ? 1 : 0));
+  chooseColor(white ? 1 : 0);
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault(); cancelAnimationFrame(frame); canvas.hidden = true;
+    document.querySelector('.controls').hidden = true;
+    const status = document.querySelector('#status');
+    status.textContent = 'Die 3D-Ansicht wurde unterbrochen. Schließe und öffne sie erneut.';
+    status.hidden = false;
+  });
+  for (const [id, amount] of [["#zoom-out", -.1], ["#zoom-in", .1]]) {
+    document.querySelector(id).addEventListener("click", () => {
+      view.zoom = clamp(view.zoom + amount, .68, 1.27);
+      update();
+    });
+  }
+  document.querySelector("#reset").addEventListener("click", () => {
+    Object.assign(view, initial);
+    update();
+  });
+  let pointer = null;
+  canvas.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (pointer?.id !== event.pointerId) return;
+    view.yaw -= (event.clientX - pointer.x) * .012;
+    view.pitch = clamp(view.pitch + (event.clientY - pointer.y) * .009, -.72, .82);
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    update();
+  });
+  canvas.addEventListener("lostpointercapture", () => { pointer = null; });
+  canvas.addEventListener("keydown", (event) => {
+    const changes = {
+      ArrowLeft: ["yaw", .13], ArrowRight: ["yaw", -.13],
+      ArrowUp: ["pitch", .11], ArrowDown: ["pitch", -.11],
+      "+": ["zoom", .10], "=": ["zoom", .10], "-": ["zoom", -.10]
+    };
+    if (!changes[event.key]) return;
+    event.preventDefault();
+    const [axis, amount] = changes[event.key];
+    view[axis] += amount;
+    view.pitch = clamp(view.pitch, -.72, .82);
+    view.zoom = clamp(view.zoom, .68, 1.27);
+    update();
+  });
+  new ResizeObserver(update).observe(canvas);
+  update();
+} catch (error) {
+  console.error(error);
+  canvas.hidden = true;
+  document.querySelector(".controls").hidden = true;
+  const status = document.querySelector("#status");
+  status.textContent = "Die 3D-Ansicht benötigt einen Browser mit aktiviertem WebGL.";
+  status.hidden = false;
+}
+</script>
+</body>
+</html>

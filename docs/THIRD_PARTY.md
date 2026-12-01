@@ -28,3 +28,9 @@ vorhandene rechtliche Bundle-Kommentare. Die vollständigen Paketlizenzen bleibe
 in den installierten Abhängigkeiten; die Web-Auslieferung enthält eine zusätzlich
 aus diesen Paketen kopierte Lizenzdatei. Produktbilder stammen unverändert aus
 dem vorhandenen Repository beziehungsweise den vom Benutzer bereitgestellten Vorlagen.
+
+Die modulare Firebase-JavaScript-Bibliothek 12.19.0 wird ausschließlich für die
+optionale Interessenfunktion gebündelt. Die Apache-2.0-Lizenz und die enthaltene
+protobuf-BSD-3-Clause-Lizenz stehen in [FIREBASE_LICENSE.txt](licenses/FIREBASE_LICENSE.txt)
+und werden in die ausgelieferte Lizenzdatei übernommen. Quelle ist das
+[offizielle Firebase-SDK-Repository](https://github.com/firebase/firebase-js-sdk/blob/main/LICENSE).

@@ -9,14 +9,23 @@ test('configuration: production is opt-in; local tests cannot target production'
   assert.equal(resolveInterestConfig(INTEREST_CONFIG, { hostname: 'drink-rhea.info', protocol: 'https:' }).mode, 'disabled');
   for (const hostname of ['127.0.0.1', 'localhost', '[::1]']) {
     assert.equal(resolveInterestConfig(production, { hostname, protocol: 'http:' }).mode, 'disabled');
-    const config = resolveInterestConfig(production, { hostname, protocol: 'http:', emulatorBuild: true });
+    const config = resolveInterestConfig(production, { hostname, protocol: 'http:', buildMode: 'emulator' });
     assert.equal(config.mode, 'emulator'); assert.equal(config.firebase.projectId, 'demo-rhea-interest');
   }
-  assert.equal(resolveInterestConfig(production, { hostname: 'drink-rhea.info', protocol: 'https:', emulatorBuild: true }).mode, 'disabled');
+  assert.equal(resolveInterestConfig(production, { hostname: 'drink-rhea.info', protocol: 'https:', buildMode: 'emulator' }).mode, 'disabled');
   assert.equal(resolveInterestConfig(production, { hostname: 'drink-rhea.info', protocol: 'https:' }).mode, 'production');
   for (const firebase of [{ ...production.firebase, apiKey: '' }, { ...production.firebase, appId: '<APP_ID>' }, { ...production.firebase, projectId: 'other' }]) {
     assert.equal(resolveInterestConfig({ ...production, firebase }, { hostname: 'drink-rhea.info', protocol: 'https:' }).mode, 'disabled');
   }
+});
+test('explicit preview mode and unapproved hosts cannot use production Firebase', () => {
+  for (const hostname of ['drink-rhea.info','rhea-119bb--review-abcd.web.app','localhost']) {
+    assert.equal(resolveInterestConfig(production, { hostname, protocol: 'https:', buildMode: 'preview' }).mode, 'disabled');
+  }
+  for (const hostname of ['rhea-119bb--review-abcd.web.app', 'unrelated.example']) {
+    assert.equal(resolveInterestConfig(production, { hostname, protocol: 'https:', buildMode: 'production' }).mode, 'disabled');
+  }
+  assert.equal(resolveInterestConfig(production, { hostname: 'drink-rhea.info', protocol: 'https:', buildMode: 'invalid' }).mode, 'disabled');
 });
 test('model: one active entry per UID, idempotent desired states and valid counts', () => {
   assert.deepEqual(interestChange({ active: false, count: 9 }, true), { active: true, count: 10, changed: true });
@@ -83,6 +92,9 @@ test('missing configuration and offline startup never load SDK or invent zero', 
 test('cache, listener failure and offline transitions disable writes; retry reconnects', async () => {
   const f = fixture(); await f.controller.start(); f.count(99, { fromCache: true });
   assert.equal(f.controller.snapshot().count, null);
+  f.count(3); f.count(99, { fromCache: true });
+  assert.equal(f.controller.snapshot().ready, false, 'cached aggregate disables writes even if the OS still reports online');
+  assert.equal(f.controller.snapshot().count, 3);
   f.count(3); f.controller.setOnline(false); f.controller.check(true); await f.controller.toggle();
   assert.equal(f.controller.snapshot().stale, true); assert.ok(!f.calls.includes('write:true'));
   f.controller.setOnline(true); await tick(); f.count(4);
@@ -106,6 +118,7 @@ test('auth/provider, permissions and storage errors are visible without success'
   }
   const f = fixture({ storageFails: true }); await f.controller.start(); f.count(); f.controller.check(true); await f.controller.toggle();
   assert.ok(!f.calls.includes('session:true')); assert.equal(f.controller.snapshot().tone, 'error');
+  assert.match(f.controller.snapshot().message, /Browsereinstellungen/);
 });
 test('App Check is gated by feature consent; activation itself creates no auth and no interest', async () => {
   const f = fixture({ config: { mode: 'production', appCheckSiteKey: 'public-site-key' } });

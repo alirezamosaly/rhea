@@ -1,6 +1,8 @@
 # RHEA: Umsetzungs- und Prüfbericht
 
-Stand: 30.11.2026. Grundlage: [Entwicklungsplan](../RHEA_DEVELOPMENT_PLAN.md).
+Stand: 30.11.2026. Grundlage: [Entwicklungsplan](../Development%20plan/RHEA_DEVELOPMENT_PLAN.md).
+Historischer Messstand. Den aktuellen Abgleich einschließlich Firebase-Zugriff,
+Bildpaket und Umgebungen enthält [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md).
 Die technisch umsetzbaren Arbeiten wurden in den vorhandenen Projektdateien
 durchgeführt. Es erfolgten kein Hardware-Upload, kein Deployment und keine
 Änderung der Git-Historie. Der bereits vom Benutzer gestagte Entwicklungsplan

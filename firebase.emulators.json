@@ -3,8 +3,7 @@
     "public": "dist",
     "cleanUrls": true,
     "trailingSlash": false,
-    "redirects": [{ "source": "/index", "destination": "/", "type": 301 }],
-    "rewrites": [{ "source": "**", "destination": "/404.html" }]
+    "redirects": [{ "source": "/index", "destination": "/", "type": 301 }]
   },
   "firestore": { "rules": "firestore.rules" },
   "emulators": {
