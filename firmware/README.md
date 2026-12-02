@@ -12,7 +12,7 @@ Kein Upload wurde durchgeführt. Default: beide optionalen Komponenten aus.
 ## Bestehende Verkabelung
 
 - MPR121: 3,3 V, gemeinsame Masse, Adresse 0x5A (ADD an GND).
-- SDA: D4/GPIO5, SCL: D5/GPIO6. IRQ weiterhin unbenutzt.
+- SDA: D7/GPIO?, SCL: D8/GPIO?. IRQ weiterhin unbenutzt.
 - Optionaler WS2812: D1, GRB, 800 kHz, 24 LEDs; alternativ LED_COUNT=12.
 - Optionaler MMA8451: gleicher I2C-Bus, Adresse 0x1D, Bereich +/-2 g.
 - USB-Serial: 115200 Baud; kein Warten auf einen geöffneten Monitor.

@@ -16,8 +16,8 @@
 #define RAW_CAPTURE_INTERVAL_MS 1000
 
 #define MPR_ADDRESS 0x5A
-#define I2C_SDA_PIN D4
-#define I2C_SCL_PIN D5
+#define I2C_SDA_PIN D7
+#define I2C_SCL_PIN D8
 #define LED_BRIGHTNESS_LIMIT 64
 // Bump after changing electrodes, wiring or the calibration representation.
 #define HARDWARE_REVISION 1
