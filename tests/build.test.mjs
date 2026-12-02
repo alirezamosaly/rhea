@@ -10,6 +10,25 @@ test('built static output is complete, excludes internal package notes and old i
   const viewer = await readFile('dist/RHEA-3D.html', 'utf8');
   assert.doesNotMatch(viewer, /(?:src|href)=["']https?:/);
 });
+test('Google Analytics is a separate consent-gated production module', async () => {
+  const consent = await readFile('dist/assets/js/legal-consent.js', 'utf8');
+  const analytics = await readFile('dist/assets/js/analytics.js', 'utf8');
+  assert.match(consent, /import\("\.\/analytics\.js"\)/);
+  assert.doesNotMatch(consent, /G-ER4XPDKHV7|googletagmanager\.com/);
+  assert.match(analytics, /G-ER4XPDKHV7/);
+  assert.match(analytics, /drink-rhea\.info/);
+  for (const page of ['index.html','app.html','shop.html','rhea-hero.html','legal.html']) {
+    assert.match(await readFile(`dist/${page}`, 'utf8'), /<script type="module" src="assets\/js\/legal-consent\.js"><\/script>/);
+  }
+});
+test('interest counter explains what is counted and where consented entries are stored', async () => {
+  for (const page of ['index.html','shop.html']) {
+    const html = await readFile(`dist/${page}`, 'utf8');
+    assert.match(html, /aktive Interessenbekundungen, nicht Seitenaufrufe oder bloße Klicks/);
+    assert.match(html, /Cloud Firestore \(Google, Region eur3\)/);
+    assert.match(html, /Wenn du dein Interesse zurücknimmst, sinkt die Summe/);
+  }
+});
 test('build mode guards and production chunks do not contain project emulator configuration', async () => {
   const marker = JSON.parse(await readFile('dist/interest-build.json', 'utf8'));
   assert.ok(['emulator','preview','production'].includes(marker.mode));

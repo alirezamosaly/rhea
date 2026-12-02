@@ -6,6 +6,7 @@
 .interest-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; margin: 0 0 1.25rem; }
 .interest-count strong { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
 .interest-count span { color: var(--muted); font-size: var(--text-sm); }
+.interest-data-note { margin: 0 0 1.25rem; color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
 .interest-consent { display: flex; align-items: flex-start; gap: .75rem; margin: 1.25rem 0; font-size: var(--text-sm); line-height: 1.6; cursor: pointer; }
 .interest-consent input { flex: 0 0 auto; margin: .3rem 0 0; }
 .interest-consent a { color: var(--green-dark); }

@@ -5,8 +5,10 @@ import { validCount, interestChange, interestError } from '../assets/js/interest
 import { createInterestController } from '../assets/js/interest/controller.js';
 
 const production = { enabled: true, firebase: { apiKey: 'public-key', authDomain: 'rhea-119bb.firebaseapp.com', appId: 'public-app-id', projectId: 'rhea-119bb' } };
-test('configuration: production is opt-in; local tests cannot target production', () => {
-  assert.equal(resolveInterestConfig(INTEREST_CONFIG, { hostname: 'drink-rhea.info', protocol: 'https:' }).mode, 'disabled');
+test('configuration: production is limited to approved HTTPS domains; local tests cannot target production', () => {
+  assert.equal(resolveInterestConfig(INTEREST_CONFIG, { hostname: 'drink-rhea.info', protocol: 'https:' }).mode, 'production');
+  assert.equal(resolveInterestConfig(INTEREST_CONFIG, { hostname: 'drink-rhea.info', protocol: 'http:' }).mode, 'disabled');
+  assert.equal(resolveInterestConfig(INTEREST_CONFIG, { hostname: 'unrelated.example', protocol: 'https:' }).mode, 'disabled');
   for (const hostname of ['127.0.0.1', 'localhost', '[::1]']) {
     assert.equal(resolveInterestConfig(production, { hostname, protocol: 'http:' }).mode, 'disabled');
     const config = resolveInterestConfig(production, { hostname, protocol: 'http:', buildMode: 'emulator' });

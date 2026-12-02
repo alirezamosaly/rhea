@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const origin = 'http://127.0.0.1:5000';
 test('Firebase Hosting keeps direct pages, old bookmarks and reload URLs reachable', async () => {
-  for (const [path, title] of [['/', 'Wasser gehört'], ['/app', 'Rhea'], ['/shop', 'Produktkonzept'], ['/legal', 'Datenschutz'], ['/rhea-hero', 'Designstudien'], ['/RHEA-3D', '3D-Ansicht']]) {
+  for (const [path, title] of [['/', 'Hydration is Overpowered.'], ['/app', 'Rhea'], ['/shop', 'Produktkonzept'], ['/legal', 'Datenschutz'], ['/rhea-hero', 'Designstudien'], ['/RHEA-3D', '3D-Ansicht']]) {
     for (const suffix of path === '/' ? [''] : ['', '/', '.html']) {
       const response = await fetch(origin+path+suffix);
       assert.equal(response.status, 200, path+suffix);

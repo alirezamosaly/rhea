@@ -30,11 +30,18 @@ await build({
   entryPoints: {
     'assets/js/app': 'assets/js/app.js',
     'assets/js/product': 'assets/js/product.js',
-    'assets/js/legal-consent': 'assets/js/legal-consent.js',
     'assets/js/theme': 'assets/js/theme.js',
     'assets/js/ble/rhea-ble.bundle': 'assets/js/ble/index.js',
   },
   bundle: true, minify: true, format: 'iife', target: 'es2022', outdir: 'dist', legalComments: 'eof',
+});
+await build({
+  entryPoints: {
+    'assets/js/legal-consent': 'assets/js/legal-consent.js',
+    'assets/js/analytics': 'assets/js/analytics.js',
+  },
+  bundle: true, minify: true, format: 'esm', target: 'es2022', outdir: 'dist', legalComments: 'eof',
+  external: ['./analytics.js'],
 });
 // Separate ESM entry: Firebase/Auth/App Check are lazy chunks, never app dependencies.
 const chunkDirectory = resolve(fileURLToPath(new URL('assets/js/interest-chunks/', output)));

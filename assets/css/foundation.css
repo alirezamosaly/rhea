@@ -78,6 +78,7 @@ input[type="checkbox"] { width: 1.125rem; height: 1.125rem; vertical-align: midd
 .cookie-banner-actions > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cookie-banner button { min-height: 2.75rem; padding: .6rem 1rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; font-size: var(--text-sm); font-weight: 600; }
 .cookie-banner .button-green { background: var(--green-action); border-color: var(--green-action); color: white; }
+.consent-settings { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 .theme-toggle { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface-control); color: var(--ink); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 .theme-toggle:hover { background: var(--surface-subtle); }
 .theme-toggle-icon { font-size: 1.1rem; line-height: 1; }

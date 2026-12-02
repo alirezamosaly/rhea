@@ -1,12 +1,13 @@
 // Public Web-App configuration, never a service-account key or private login.
-// Read from the existing registered Web-App on 2026-12-01. Activation is pending approval.
+// Read from the existing registered Web-App on 2026-12-01.
 export const INTEREST_CONFIG = Object.freeze({
-  enabled: false,
+  enabled: true,
   firebase: {
     apiKey: 'AIzaSyCyixmHZlAClh5zz9ecaZSLVStqRxntZRc',
     authDomain: 'rhea-119bb.firebaseapp.com',
     projectId: 'rhea-119bb', // Existing project from .firebaserc.
     appId: '1:669540813166:web:5cb60a0e789ff4abdd197f',
+    measurementId: 'G-ER4XPDKHV7',
   },
   productionHosts: ['drink-rhea.info', 'rhea-119bb.web.app', 'rhea-119bb.firebaseapp.com'],
   // Optional. A reCAPTCHA v3 site key requires App Check + privacy review first.

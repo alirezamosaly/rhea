@@ -1,29 +1,30 @@
 # Firebase: Entwicklungsstand, Einrichtung und Release
 
-Stand: 1. Dezember 2026. Maßgeblich ist das neue
+Stand: 2. Dezember 2026. Maßgeblich ist das neue
 [Entwicklungsupdate](Development%20plan/RHEA_DEVELOPMENT_UPDATE.md).
-**Die Cloud wurde ausschließlich gelesen; keine Veröffentlichung oder produktive
-Konfigurationsänderung wurde ausgeführt.** CLI-Anmeldung ist vorhanden. Es ist
-kein neues Projekt und keine Anmeldung eines anderen Projektmitglieds nötig.
+**Nach ausdrücklicher Freigabe wurden Auth, Firestore-Regeln und die bestehende
+Hosting-Site eingerichtet/veröffentlicht.** Kein neues Projekt, keine neue
+Abrechnung und keine Anmeldung eines anderen Projektmitglieds wurden angelegt.
 
-## 1. Tatsächlich geprüfter Bestand
+## 1. Aktueller, geprüfter Bestand
 
-| Bereich | Ergebnis der lesenden Prüfung |
+| Bereich | Ergebnis der Prüfung |
 |---|---|
-| CLI-Konto | `info@drink-rhea.info`; bestehendes CLI-Login verwendet |
+| CLI-Konto | Bestehendes CLI-Login verwendet; keine Rolle über `testIamPermissions` hinaus angenommen |
 | Projekt | `rhea-119bb`, Projektnummer `669540813166`, ACTIVE |
 | Hosting | Eine Default-Site `rhea-119bb`; keine zusätzlichen lokalen Targets |
 | Domain | `drink-rhea.info`: Hosting, Eigentumsprüfung und Zertifikat aktiv |
 | Web-App | Vorhandene App `Rhea`, ID `1:669540813166:web:5cb60a0e789ff4abdd197f` |
 | Firestore | `(default)`, Standard Edition, Native, Standort `eur3`, freier Tier |
-| Authentication | E-Mail/Passwort aktiviert; **Anonymous deaktiviert** |
-| Auth-Domains | localhost und beide Firebase-Standarddomains; **drink-rhea.info fehlt** |
-| Aktive Rules | Globales `allow read, write: if false`; keine überlappende Freigabe im gelesenen Ruleset |
-| Zählerdokument | `rheaInterestStats/public` fehlt (404); keine einzelnen Interessenten oder Nutzerlisten gelesen |
+| Authentication | E-Mail/Passwort unverändert aktiviert; anonyme Anmeldung aktiviert |
+| Auth-Domains | localhost, beide Firebase-Standarddomains und `drink-rhea.info` |
+| Aktive Rules | Eng begrenzte Regeln für den öffentlichen Gesamtzähler und eigene aktive Einträge veröffentlicht; andere Pfade bleiben gesperrt |
+| Zählerdokument | `rheaInterestStats/public`, Schema 1, aktueller Stand **0**; einzelne Einträge wurden nicht gelesen |
 | App Check | Firestore und Authentication jeweils UNENFORCED; kein Provider aktiviert oder geändert |
 | Abrechnung | Kein Abrechnungskonto verknüpft, `billingEnabled: false` |
-| Letztes Live-Release | `sites/rhea-119bb/releases/1796144295589000` |
-| Bisherige Live-Version | `sites/rhea-119bb/versions/56280e1ea513524f`, 41 Dateien, 5.393.936 Byte |
+| Firestore-Ruleset | `a60537ab-fde1-4112-bb05-351088c6393f` |
+| Letztes Live-Release | `sites/rhea-119bb/releases/1796226958913000`, 2. Dezember 2026 |
+| Live-Version | `sites/rhea-119bb/versions/b7fb62c5c314e9d9`, 34 Dateien |
 
 Über `testIamPermissions` bestätigt: Projekt lesen; Hosting-Site lesen/ändern;
 Rules lesen/erstellen/Release aktualisieren; Firestore-Datenbank lesen sowie
@@ -34,9 +35,11 @@ Deployment-Erfolg. Bedingungen, Kontingente und Stand vor einem Release erneut
 prüfen. Keine IAM-Bindings verändert.
 
 APIs für Hosting, Firestore, Rules, Identity Toolkit und App Check sind bereits
-vorhanden. Weitere aktivierte Projekt-APIs wurden nicht deaktiviert. Functions,
-Cloud Run, App Hosting, Analytics, Extensions, Blaze und neue Cloud-Testprojekte
-werden für diese Umsetzung nicht eingeführt.
+vorhanden. Weitere aktivierte Projekt-APIs wurden nicht deaktiviert. Google
+Analytics wird als optionale, einwilligungsbasierte Browserfunktion der
+vorhandenen Web-App eingebunden; dafür wird kein zusätzlicher Backenddienst
+eingeführt. Functions, Cloud Run, App Hosting, Extensions, Blaze und neue
+Cloud-Testprojekte werden für diese Umsetzung nicht eingeführt.
 
 ## 2. Prüfungen wiederholen und Sicherung
 
@@ -109,7 +112,7 @@ Klassisches Firebase Hosting reicht einschließlich der selbständigen 3D-Ansich
 |---|---|---|
 | Emulator | `npm run build:emulators` / `npm run dev` | Nur `demo-rhea-interest`, Auth 9099, Firestore 8080, ausschließlich Loopback |
 | Preview | `npm run prepare:preview` | Counter, Auth und App Check deaktiviert; Website/App/3D nutzbar |
-| Production | `npm run build` | Bestehendes Projekt plus exakte erlaubte Hosting-Domains; derzeit `enabled: false` |
+| Production | `npm run build` | Bestehendes Projekt plus exakte erlaubte HTTPS-Hosting-Domains; Counter aktiviert |
 
 Der Build definiert `__RHEA_BUILD_MODE__`, verlässt sich also nicht allein auf den
 Hostnamen. Produktions-/Preview-Bundles entfernen die projektspezifische
@@ -119,7 +122,8 @@ Aktion gesperrt; kein Produktions-Fallback. `dist/interest-build.json` zeigt den
 
 Die öffentliche Konfiguration der **vorhandenen** Web-App ist in
 [config.js](assets/js/interest/config.js) eingetragen. Sie ist kein Geheimnis und
-ersetzt keine Rules. `enabled` bleibt bis zur freigegebenen Einrichtung `false`.
+ersetzt keine Rules. `enabled: true` gilt ausschließlich für die freigegebenen
+HTTPS-Produktionsdomains.
 Produktiv erlaubt: `drink-rhea.info`, `rhea-119bb.web.app` und
 `rhea-119bb.firebaseapp.com`; temporäre Channel-Hosts sind nicht darunter.
 Eine Preview mit produktivem Bundle wäre dadurch ebenfalls gesperrt.
@@ -140,11 +144,11 @@ Bluetooth-Berechtigung. Keine ungeplante Cloud-Synchronisierung.
 | `rheaInterestStats/public` | `count`: Integer ≥ 0; `schemaVersion`: 1; `updatedAt`: Timestamp |
 | `rheaInterestEntries/{Auth-UID}` | `schemaVersion`: 1; `createdAt`: serverseitiger Timestamp |
 
-Den Zähler nach Freigabe **einmalig administrativ** mit `count: 0`, `schemaVersion: 1`
-und aktuellem Timestamp anlegen, aber nur falls weiterhin keine Interessen/kein
-Zähler existieren. Nicht blind zurücksetzen. Einträge entstehen erst durch einen
-bewussten Klick. Rücknahme löscht den Eintrag; erneutes Interesse erhält einen
-neuen Zeitpunkt. Zeitstatistik ist daher nur für **noch aktive** Interessen verfügbar.
+Der fehlende Zähler wurde nach Freigabe einmalig mit `count: 0`,
+`schemaVersion: 1` und Timestamp angelegt. Er wird nie blind zurückgesetzt.
+Einträge entstehen erst nach Einwilligung und bewusstem Klick. Rücknahme löscht
+den Eintrag; erneutes Interesse erhält einen neuen Zeitpunkt. Der sichtbare Wert
+zählt aktive Interessenkennungen, nicht Seitenaufrufe oder verifizierte Personen.
 
 [firestore.rules](firestore.rules) erlaubt öffentlichen direkten Zugriff nur auf
 die Summe. Eigene Einträge sind direkt lesbar; Listen, fremde Einträge, Updates
@@ -153,11 +157,10 @@ Eintragserstellung/-löschung und exakt +1/−1 bedingen einander in derselben
 atomaren Operation. Serverzeit, vollständige Feldlisten, Schema und Zahlenbereich
 werden geprüft. Transaktionen halten Eintrag und Summe konsistent.
 
-Die aktuell gelesenen produktiven Rules verweigern alles. Die vorbereitete Datei
-erhält dieses Verbot für andere Pfade und ergänzt ausschließlich zwei Collections.
-**Vor Veröffentlichung erneut vergleichen:** inzwischen ergänzte Rules eng
-begrenzt zusammenführen und testen. Überlappende allgemeine Erlaubnisse würden
-restriktivere Matches überstimmen.
+Die zuvor gelesenen produktiven Rules verweigerten alles. Die veröffentlichte
+Datei erhält dieses Verbot für andere Pfade und ergänzt ausschließlich zwei
+Collections. Bei künftigen Rules-Änderungen erneut vergleichen und testen.
+Überlappende allgemeine Erlaubnisse würden restriktivere Matches überstimmen.
 [Überlappende Rules](https://firebase.google.com/docs/firestore/security/rules-structure#overlapping_match_statements).
 Kein zusätzlicher Index nötig; vorhandene Indexkonfigurationen beibehalten.
 
@@ -166,27 +169,20 @@ App-Sitzungen. Anmeldung erst bei Nutzung bzw. Wiederherstellung einer zuvor
 erlaubten Sitzung. Ein nicht anonymes/verknüpftes Konto wird durch die
 Kennungslöschfunktion ausdrücklich nicht gelöscht; im Emulator getestet.
 
-## 6. Noch freizugebende produktive Einrichtung
+## 6. Produktive Einrichtung
 
-**Nicht ausgeführt.** Keine weitere Dienstaktivierung oder Tarifänderung nötig.
-Nach ausdrücklicher Freigabe sind konkret erforderlich:
+Am 2. Dezember 2026 nach ausdrücklicher Freigabe abgeschlossen: anonyme
+Firebase-Authentication aktiviert, `drink-rhea.info` ergänzt (bestehende
+Anmeldemethoden und Domains erhalten), fehlenden öffentlichen Zähler einmalig
+mit Stand 0 angelegt, die zuvor verglichenen und im Emulator getesteten
+Firestore-Rules veröffentlicht, `enabled: true` gesetzt und genau die bestehende
+Hosting-Site `rhea-119bb` veröffentlicht. Keine Abrechnung oder zusätzlichen
+Cloud-Dienste aktiviert. Der Live-Zähler wurde anschließend lesend mit Stand 0
+verifiziert; es wurde kein produktiver Testeintrag angelegt.
 
-1. Datenschutz und Löschprozess abschließen (Abschnitt 9).
-2. Authentication → Sign-in method → **Anonymous aktivieren**; bestehende
-   E-Mail/Passwort-Anmeldung und andere Einstellungen erhalten.
-3. Authentication → Settings → Authorized domains: **`drink-rhea.info` ergänzen**,
-   keine bestehenden Domains entfernen. Nur genutzte weitere Domains ergänzen.
-   [Anonyme Anmeldung](https://firebase.google.com/docs/auth/web/anonymous-auth).
-4. Fehlendes Zählerdokument mit den oben genannten Typen anlegen.
-5. Erneut gelesene Rules vergleichen und ausschließlich Firestore-Rules
-   veröffentlichen. Das betrifft sofort auch die bisherige Live-Website;
-   andere Pfade bleiben gesperrt. Dort funktioniert bisher kein produktiver Counter.
-6. Lokal `enabled: true` setzen, Produktions-Build und Tests erstellen und nach
-   **gesonderter Hosting-Freigabe** genau die vorhandene Site veröffentlichen.
-
-Die bestätigten Rechte erlauben die technische Vorbereitung. Die konkreten
-Console-Schritte ersetzen keine Freigabe; ungefragte schreibende Admin-Aufrufe
-wurden bewusst nicht ausgeführt.
+Die Datenschutzangaben zu Google/Firebase, Rechtsgrundlage, Empfängern/Transfers
+und Aufbewahrung wurden vom Projektverantwortlichen vor dem Live-Release als
+geprüft und freigegeben bestätigt.
 
 ## 7. Release-Plan: Preview, Produktion und Rollback
 
@@ -208,7 +204,7 @@ bleiben erhalten; nur der eigene Guard erwartet Preview. Die originale
 `firebase.json` wird dabei nicht überschrieben. Das Skript veröffentlicht nichts.
 Channel-URL erst aus der CLI-Ausgabe übernehmen, nicht erfinden.
 
-**Erst nach Einrichtungsfreigabe und anschließend Hosting-Freigabe:**
+**Der folgende Ablauf wurde am 2. Dezember 2026 nach Freigabe ausgeführt:**
 
 ```powershell
 # Nach Datenschutzprüfung, Auth-Einrichtung und Initialisierung:
@@ -272,14 +268,17 @@ Keine externe 3D-Bibliothek nötig.
 
 ## 9. Datenschutz, Kosten und Betriebsgrenzen
 
-Die Ergänzung in [legal.html](legal.html#produktinteresse) bleibt als vor der
-Aktivierung rechtlich zu prüfende Vorbereitung gekennzeichnet: tatsächlicher
-Verantwortlicher, Rechtsgrundlage/Einwilligung, Google-Verträge, Empfänger/Transfers,
-konkrete Fristen und Löschprozess. Tatsächlicher Datenbankstandort: **eur3**.
-Keine eigene IP-Liste, keine Analytics-/Werbeintegration. Provider können
-technische Protokolle verarbeiten. [§ 25 TDDDG](https://www.gesetze-im-internet.de/ttdsg/__25.html).
+Die Datenschutzhinweise in [legal.html](legal.html#produktinteresse) und
+[legal.html](legal.html#analytics) wurden für den aktiven Zähler aktualisiert.
+Der Projektverantwortliche bestätigte vor dem Release die rechtliche Prüfung
+von Rechtsgrundlage, Google/Firebase, Empfängern/Transfers und Aufbewahrung.
+Analytics wird nur nach separater Zustimmung geladen; Ablehnung/Widerruf stoppen
+die weitere Erfassung. Measurement ID `G-ER4XPDKHV7` und HTTPS-Produktionsdomains.
+Tatsächlicher Datenbankstandort: **eur3**. Provider können technische
+Verbindungs- und Sicherheitsdaten verarbeiten.
+[§ 25 TDDDG](https://www.gesetze-im-internet.de/ttdsg/__25.html).
 
-Interessen-Einwilligung ist von der allgemeinen Cookie-Auswahl getrennt.
+Analytics- und Interessen-Einwilligung sind voneinander getrennt.
 Rücknahme löscht den Eintrag und reduziert die Summe; die Kennung bleibt.
 Widerruf/Kennungslöschung nimmt zuerst das Interesse zurück und löscht anschließend
 das **anonyme** Konto und lokale Einwilligung. Fehler werden nicht als Abschluss
@@ -289,9 +288,9 @@ kein Firestore.
 Eine UID ist keine Person: weitere Profile/Geräte/gelöschte Browserdaten können
 weitere Kennungen erzeugen. Nach Kennungsverlust kann ein Eintrag nicht sicher
 zugeordnet werden. Der Zähler zeigt Bekundungen, keine verifizierten Menschen
-oder Bestellungen. Für verwaiste Einträge/ungenutzte Konten einen administrativen
-Löschprozess festlegen. Konten nicht unabhängig von zugehörigen Interessen
-automatisch bereinigen. Keine automatische Fristlöschung eingerichtet.
+oder Bestellungen. Es gibt keine automatische Fristlöschung; verwaiste Einträge
+und ungenutzte Konten benötigen administrative Prüfung. Konten nicht unabhängig
+von zugehörigen Interessen automatisch bereinigen.
 
 Abrechnung wurde nicht aktiviert. Die Basis braucht Hosting, Firestore und
 anonyme Auth, keine Functions. Firestore-Freikontingente: 1 GiB Speicher,
@@ -316,12 +315,14 @@ noch kein Interesse. App Check verhindert nicht jede Automatisierung/Mehrfachken
 
 ## 10. Prüfstatus und verbleibende Freigaben
 
-Lokal erfolgreich: **33 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
+Lokal erfolgreich: **35 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
 17 Firmware-Simulationsgruppen plus Runtime-Integration, beide Firmware-Builds.**
 Preview lokal gebaut und auf gesperrtes Backend geprüft. Browser-/Paketprüfungen
 stehen im aktuellen [Entwicklungsbericht](docs/DEVELOPMENT_STATUS.md). Softwaretests
 ersetzen keine Hardware-, iOS-, Messgenauigkeits- oder Produktfreigabe.
 
-Offen: freizugebende Cloud-Einrichtung, rechtliche Vervollständigung, optionale
-Online-Preview, Hosting-Release und ggf. produktive Schreibtests. Diese Freigaben
-sind unabhängig. Keine privaten Zugangsdaten anderer Projektmitglieder nötig.
+Abgeschlossen: Cloud-Einrichtung, rechtliche Freigabe und Hosting-Release am
+2. Dezember 2026. Optional bleibt eine Hosting-Preview; produktive Schreibtests
+mit Testkonten/Interessen wurden nicht ausgeführt. Softwaretests ersetzen keine
+Hardware-, iOS-, Messgenauigkeits- oder Produktfreigabe. Keine privaten
+Zugangsdaten anderer Projektmitglieder nötig.

@@ -32,6 +32,7 @@
           <section class="interest-card interest-card-compact" id="interesse" data-interest-panel aria-labelledby="interest-heading">
             <h2 id="interest-heading">Gefällt dir die Idee?</h2><p>Zeig dein Interesse – unverbindlich und jederzeit zurücknehmbar.</p>
             <p class="interest-count"><strong data-interest-total aria-label="Anzahl aktiver Interessenbekundungen">—</strong><span>aktive Interessenbekundungen</span></p>
+            <p class="interest-data-note">Gezählt werden aktive Interessenbekundungen, nicht Seitenaufrufe oder bloße Klicks; mehrere Kennungen können zu derselben Person gehören. Nach deiner Zustimmung speichern wir eine zufällige, pseudonyme Firebase-Kennung und den Zeitpunkt in Cloud Firestore (Google, Region eur3); der öffentliche Zähler zeigt nur die Summe. Kein Name oder E-Mail. Wenn du dein Interesse zurücknimmst, sinkt die Summe.</p>
             <small data-interest-stale hidden>Letzter bekannter Stand · Verbindung unterbrochen</small>
             <p class="interest-test" data-interest-emulator hidden>Lokaler Test · Dieser Stand gehört nicht zum produktiven Zähler.</p>
             <label class="interest-consent"><input type="checkbox" data-interest-consent disabled><span>Ich willige für diese Funktion in eine gespeicherte anonyme Kennung und die Verarbeitung durch Firebase (Google) ein. <a href="legal.html#produktinteresse">Datenschutz und Widerruf</a></span></label>
@@ -55,6 +56,6 @@
     <div class="product-toast" id="product-toast" role="status" aria-live="polite"></div>
     <script src="assets/js/product.js"></script>
     <script type="module" src="assets/js/interest/ui.js"></script>
-    <script src="assets/js/legal-consent.js"></script>
+    <script type="module" src="assets/js/legal-consent.js"></script>
   </body>
 </html>
