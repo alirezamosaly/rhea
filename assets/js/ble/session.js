@@ -86,8 +86,8 @@ export function createBleSession(client, prepare = async () => {}) {
   }
   async function writeCommand(command) {
     const id = connectedDevice();
-    if (typeof command !== 'string' || !/^[\x20-\x7e]{1,39}$/.test(command)) {
-      throw new Error('RHEA-Befehle muessen aus 1 bis 39 druckbaren ASCII-Zeichen bestehen.');
+    if (typeof command !== 'string' || !/^[\x20-\x7e]+$/.test(command) || command.length > BLE_PROTOCOL.maxCommandBytes) {
+      throw new Error(`RHEA-Befehle muessen aus 1 bis ${BLE_PROTOCOL.maxCommandBytes} druckbaren ASCII-Zeichen bestehen.`);
     }
     const bytes = new TextEncoder().encode(command);
     await client.write(id, BLE_PROTOCOL.serviceUuid, BLE_PROTOCOL.commandUuid, new DataView(bytes.buffer));

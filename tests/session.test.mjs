@@ -21,9 +21,27 @@ test('raw/acceleration subscriptions are optional, shared and removed on disconn
   await Promise.all([session.subscribeRaw(),session.subscribeRaw(),session.subscribeAcceleration()]);
   assert.equal(c.callbacks.size,3);
   await session.writeCommand('PING'); assert.equal(new TextDecoder().decode(c.writes[0][3]),'PING');
-  await assert.rejects(session.writeCommand('A'.repeat(40)));
+  await assert.rejects(session.writeCommand('A'.repeat(BLE_PROTOCOL.maxCommandBytes + 1)));
   await session.disconnect(); assert.equal(c.callbacks.size,0); assert.equal(session.isConnected(),false);
   assert.equal(c.stopped.length,3);
+});
+
+test('commands use the shared firmware limit and reject non-printable ASCII', async () => {
+  const c=client(), session=createBleSession(c);
+  await session.connect();
+  for (const pattern of ['SOLID','RAINBOW','COLOR_WAVE','BREATHING','COMET','STATIC_GRADIENT','AURORA','PROGRESS']) {
+    const command=`LED FX ${pattern} ffffff 123abc 255 255 1 100`;
+    await session.writeCommand(command);
+    assert.equal(new TextDecoder().decode(c.writes.at(-1)[3]),command);
+  }
+  await session.writeCommand('LED OFF');
+  await session.writeCommand('A'.repeat(BLE_PROTOCOL.maxCommandBytes));
+  const written=c.writes.length;
+  for (const invalid of ['', 'A'.repeat(BLE_PROTOCOL.maxCommandBytes+1), 'LED OFF\n', 'LED\tOFF', 'LED ÖFF', 'LED\x7fOFF', null]) {
+    await assert.rejects(session.writeCommand(invalid), /druckbaren ASCII/);
+  }
+  assert.equal(c.writes.length,written);
+  await session.disconnect();
 });
 test('unexpected disconnect and reconnect ignore callbacks from the old session', async () => {
   const c=client(), session=createBleSession(c); let received=0, disconnects=0;

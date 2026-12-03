@@ -46,9 +46,18 @@ int main() {
   rhea::begin();
   command("PING","PONG");
   command("LED RGB 255 0 0","OK LED RGB");
+  for (const char* pattern : {"SOLID", "RAINBOW", "COLOR_WAVE", "BREATHING", "COMET", "STATIC_GRADIENT", "AURORA", "PROGRESS"}) {
+    const std::string effect=std::string("LED FX ")+pattern+" ffffff 123abc 255 255 1 100";
+    check(effect.size()<=rhea::protocol::maxCommandBytes);
+    command(effect.c_str(),"OK LED FX");
+  }
   command("LED OFF","OK LED OFF");
   command("LED BRIGHT 30","OK LED BRIGHT");
   command("STATUS","LED STATE OFF");
+  check(has("LED AUTO OFF"));
+  command("LED AUTO","OK LED AUTO");
+  command("STATUS","LED AUTO ON");
+  command("LED OFF","OK LED OFF");
   for (const char* invalid : {"LED RGB 256 0 0", "LED RGB -1 0 0", "LED BRIGHT 999"}) command(invalid,"ERR RANGE 0..255");
   for (const char* invalid : {"LED RGB 1 2 3 extra", "LED RGB 999999999999999999999 2 3", "PROGRESS 999999999999 0", "ACK -0000001", "HALLO"}) command(invalid,"ERR COMMAND");
   command("RAW INTERVAL 99","ERR RAW INTERVAL");

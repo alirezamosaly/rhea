@@ -27,10 +27,11 @@ void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* p
   if (!pixels || !n) return;
   UserSettings active=s;
   if (signal != LightEffect::None && s.automaticLights) {
+    active.ledOn=true;
     active.ledPattern=UserSettings::LedPattern::Breathing; active.red=signal==LightEffect::Error?255:signal==LightEffect::Calibration?100:0;
     active.green=signal==LightEffect::Event?180:signal==LightEffect::Error?0:100; active.blue=signal==LightEffect::Calibration?255:signal==LightEffect::Error?0:255; active.brightness=s.brightness;
   }
-  if (!active.ledOn && signal==LightEffect::None) { std::fill(pixels,pixels+n,0); return; }
+  if (!active.ledOn) { std::fill(pixels,pixels+n,0); return; }
   const float phase=(float(now)*std::max<uint8_t>(1,active.effectSpeed)/100000.0f)*(active.effectDirection?1.0f:-1.0f);
   for (size_t i=0;i<n;++i) {
     Color c=base(active,i,n,phase); float level=1.0f;

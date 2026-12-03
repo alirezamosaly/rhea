@@ -151,6 +151,20 @@ int main() {
     check(lights.active(100)==LightEffect::None);
     lights.request(LightEffect::Error,101,100); check(lights.active(102)==LightEffect::Error);
   });
+  test("LED OFF suppresses every signal while AUTO still lights up", [&] {
+    UserSettings settings;
+    settings.ledOn=false; settings.automaticLights=false; settings.red=255; settings.brightness=64;
+    uint32_t pixels[LED_COUNT]{};
+    for (auto signal : {LightEffect::None, LightEffect::Error, LightEffect::Calibration, LightEffect::Event, LightEffect::Reminder}) {
+      std::fill(pixels,pixels+LED_COUNT,0xffffff);
+      led::render(settings,signal,1250,pixels,LED_COUNT);
+      check(std::all_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel==0; }));
+      settings.automaticLights=true;
+      led::render(settings,signal,1250,pixels,LED_COUNT);
+      check(std::any_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel!=0; }) == (signal!=LightEffect::None));
+      settings.automaticLights=false;
+    }
+  });
   test("reverse comet wraps without writing outside the LED buffer", [&] {
     struct GuardedPixels { uint32_t before; uint32_t values[LED_COUNT]; uint32_t after; };
     GuardedPixels pixels{0x12345678, {}, 0x87654321};
