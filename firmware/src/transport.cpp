@@ -101,7 +101,6 @@ void service(uint32_t now) {
     if (!connected()) BLEDevice::startAdvertising(); waiting = false;
   }
   const bool active = subscribed();
-  if (active && !wasSubscribed) onStatus();
   if (!active && wasSubscribed) { xQueueReset(output); rawChannel = Channels+1; }
   wasSubscribed = active;
   if (commandOverflow.exchange(false)) emit("ERR COMMAND QUEUE");
@@ -111,11 +110,14 @@ void service(uint32_t now) {
     const char* start = c.text; while (*start == ' ') ++start; onCommand(start);
   }
   if (!connected() || uint32_t(now-lastSend) < 15) return;
+  if (active && outputOverflow) {
+    outputOverflow = false; xQueueReset(output);
+    emit("ERR EVENT OVERFLOW"); onStatus(); lastSend = now; return;
+  }
   Message message{};
   if (active && xQueueReceive(output, &message, 0) == pdTRUE) {
     events->setValue(message.text); events->notify(); lastSend = now; return;
   }
-  if (active && outputOverflow) { outputOverflow = false; emit("ERR EVENT OVERFLOW"); onStatus(); return; }
   if (rawChannel <= Channels && rawSubscription->getNotifications()) {
     char packet[21];
     if (!rawChannel) std::snprintf(packet, sizeof(packet), "F,%08lX", (unsigned long)rawFrame.timestampMs);

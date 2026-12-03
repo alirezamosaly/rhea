@@ -124,11 +124,13 @@ Standardwerte (Feedback aus, Erinnerungsprofil blaues Atmen).
 
 ## Transport und Zugriff
 
-16 Befehle und 64 kurze Ausgangsmeldungen sind maximal gepuffert. Überlauf führt
-zu sichtbarer Fehlermeldung und erneutem Status. Messwert-Notifications sind kein
-verlustfreies Archiv; langlebige Flaschenereignisse verwenden dagegen Wiederholung
-und ACK. App-Befehle laufen seriell und erwarten die passende Antwort mit Timeout.
-Gleichzeitige Steuerung durch weitere BLE-Clients wird nicht unterstützt.
+16 Befehle und 64 kurze Ausgangsmeldungen sind maximal gepuffert. Der Status wird
+auf Anfrage mit `STATUS` gesendet. Bei einem Ausgangsüberlauf verwirft die Firmware
+die veraltete Ausgabewarteschlange, meldet `ERR EVENT OVERFLOW` und sendet einen
+frischen Status. Messwert-Notifications sind kein verlustfreies Archiv; langlebige
+Flaschenereignisse verwenden dagegen Wiederholung und ACK. App-Befehle laufen
+seriell und erwarten die passende Antwort mit Timeout. Gleichzeitige Steuerung
+durch weitere BLE-Clients wird nicht unterstützt.
 
 Die bestehende ungebondete Prototypverbindung bleibt erhalten. Physisch nahe
 Clients können den schreibbaren Dienst erreichen. Parserprüfung und Queuegrenzen
