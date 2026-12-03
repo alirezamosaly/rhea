@@ -58,6 +58,22 @@ Externe Versorgung nicht ungeprüft mit USB-VUSB zusammenschalten.
 Der softwareseitige Helligkeitsdeckel ist keine garantierte Strombegrenzung.
 `LED OFF` schaltet auch automatische Signale aus; `LED AUTO` aktiviert sie wieder.
 
+Unter „Einstellungen → Flaschenlicht“ bzw. „Flasche → Licht & Erinnerungen“ gibt
+es Aus, nur Trinkerinnerungen und Dauerlicht mit Trinkerinnerungen. Dauer- und
+Erinnerungsprofil sind unabhängig; alle acht Muster sind für beide wählbar.
+Erinnerungen ersetzen das Dauerlicht für fünf Sekunden. Ruhezeiten unterdrücken
+alle Lichter; bei unbekannter Uhrzeit bleibt der Ring mit aktiven Ruhezeiten aus.
+Die App synchronisiert die Uhr beim Verbinden. Eine einzelne Farbe wird über
+das Muster „Einfarbig“ eingestellt.
+
+Optionales Touch-Feedback zeigt bei einer neuen Berührung von Kanal 0–11 für
+650 ms eine kanalspezifische Farbe und Ringposition. Gehaltene Kanäle blinken
+nicht dauerhaft. Erinnerung, Ruhezeiten und Aus haben Vorrang. Feedback ist
+standardmäßig deaktiviert. Alle Optionen werden in der Flasche gespeichert;
+beim Update bleiben bisherige Kalibrierung, Ereignisse und Einstellungen erhalten.
+Neue Funktionen benötigen ein USB-Firmwareupdate; ein Firebase-Deploy reicht
+dafür nicht. Die App erkennt die Unterstützung über `LED CONFIG 1`.
+
 ## Teststatus
 
 [Softwareprüfungen und noch erforderliche Hardwaretests](VALIDIERUNG.md).

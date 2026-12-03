@@ -1,5 +1,6 @@
 import { createCommandQueue } from './commands.js';
 import { createDevicePanel } from '../device-panel.js';
+import { lightCommand } from './lights.js';
 
 (() => {
   const ble = window.RheaBle;
@@ -21,6 +22,17 @@ import { createDevicePanel } from '../device-panel.js';
   const panel = createDevicePanel({ ble, send: command => sendCommand(command) });
   let ledHardware = "unknown";
   let lastLedAcknowledgement = null;
+  let lightSupported = false, profileTarget = 'B';
+  const lightProfiles = {
+    B: { pattern:'SOLID',primary:'#60866e',secondary:'#00aaff',brightness:'30',speed:'100',direction:'1',progress:'50' },
+    R: { pattern:'BREATHING',primary:'#00b4ff',secondary:'#0064ff',brightness:'30',speed:'100',direction:'1',progress:'0' },
+  };
+  const profileFields = ['pattern','primary','secondary','brightness','speed','direction','progress'];
+  function readProfile() { return Object.fromEntries(profileFields.map(key => [key,$(`#led-effect-${key}`).value])); }
+  function showProfile() {
+    for (const key of profileFields) $(`#led-effect-${key}`).value = lightProfiles[profileTarget][key];
+    updateEffectForm();
+  }
   const effectDots = Array.from({ length: 16 }, (_, index) => {
     const dot = document.createElement('span'); dot.className = 'led-preview-dot';
     const angle = index / 16 * Math.PI * 2 - Math.PI / 2;
@@ -118,6 +130,16 @@ import { createDevicePanel } from '../device-panel.js';
   function handleFirmwareMessage(message) {
     commands.handle(message);
     panel.handle(message);
+    if (message.type === 'light-capability') {
+      lightSupported = true;
+      $('#led-config-note').textContent = 'Lichtfunktionen verfügbar. Sensoren 0–11 haben eigene Farben und Ringpositionen; jede neue Berührung leuchtet 650 ms. Ruhezeiten und „Aus“ haben Vorrang.';
+    } else if (message.type === 'light-mode') $('#led-mode').value = message.mode;
+    else if (message.type === 'light-touch') $('#led-touch-feedback').checked = message.enabled;
+    else if (message.type === 'light-profile') {
+      Object.assign(lightProfiles[message.target],message.profile);
+      if (message.target === profileTarget) showProfile();
+    }
+    if (message.text === 'OK LED OFF') $('#led-mode').value = 'OFF';
     if (message.type === "raw" || message.type === "frame") return;
     if (message.type === "invalid") {
       addLog("Flasche", `Ungültige Nachricht: ${message.error}`, "error");
@@ -197,6 +219,8 @@ import { createDevicePanel } from '../device-panel.js';
     setStatus("Bluetooth wird geprüft; Geräteauswahl öffnet sich …", "pending");
     const disconnectsBeforeConnect = disconnectCount;
     lastLedAcknowledgement = null;
+    lightSupported = false;
+    $('#led-config-note').textContent = 'Lichtfunktionen werden von der Flasche geladen …';
 
     try {
       const device = await ble.connect({
@@ -220,6 +244,7 @@ import { createDevicePanel } from '../device-panel.js';
       }
       connected = true;
       await panel.connected();
+      if (!lightSupported) $('#led-config-note').textContent = 'Für die neuen Lichteinstellungen bitte die aktuelle Firmware per USB laden und neu verbinden.';
       setStatus(`Verbunden mit ${device.name || "RHEA"}; Notifications aktiv.`, "success");
       $("#ble-touch-sync").textContent = "Warte auf aktuelle Zustandsmaske …";
       addLog("App", `Verbunden mit ${device.name || "RHEA"}; Touch-Notifications aktiviert.`, "success");
@@ -255,21 +280,15 @@ import { createDevicePanel } from '../device-panel.js';
   connectButton.addEventListener("click", connect);
   disconnectButton.addEventListener("click", disconnect);
   pingButton.addEventListener("click", () => userCommand("PING"));
-  $("#ble-led-apply").addEventListener("click", () => {
-    const color = $("#ble-led-color").value;
-    const [red, green, blue] = color.match(/[0-9a-f]{2}/gi).map(value => Number.parseInt(value, 16));
-    userCommand(`LED RGB ${red} ${green} ${blue}`);
-  });
-  $("#ble-led-brightness-apply").addEventListener("click", () => {
-    userCommand(`LED BRIGHT ${Number($("#ble-led-brightness").value)}`);
-  });
-  $("#ble-led-brightness").addEventListener("input", event => {
-    $("#ble-brightness-value").textContent = event.currentTarget.value;
+  $('#open-bottle-lights').addEventListener('click', () => {
+    $('#settings-modal').close();
+    document.querySelector('.nav-item[data-view="device"]').click();
+    $('#bottle-light-settings').open = true;
+    $('#bottle-light-settings').scrollIntoView({ behavior:'smooth', block:'start' });
   });
   $("#ble-led-off").addEventListener("click", () => {
     userCommand("LED OFF");
   });
-  $("#ble-led-auto").addEventListener("click", () => userCommand('LED AUTO'));
   function updateEffectForm() {
     const pattern = $('#led-effect-pattern').value;
     $('#led-effect-progress-field').hidden = pattern !== 'PROGRESS';
@@ -277,10 +296,22 @@ import { createDevicePanel } from '../device-panel.js';
     $('#led-effect-speed-value').textContent = $('#led-effect-speed').value;
   }
   ['led-effect-pattern','led-effect-primary','led-effect-secondary','led-effect-brightness','led-effect-speed','led-effect-direction','led-effect-progress'].forEach(id => $(('#'+id)).addEventListener('input', updateEffectForm));
+  $('#led-effect-target').addEventListener('change', event => {
+    lightProfiles[profileTarget] = readProfile();
+    profileTarget = event.currentTarget.value;
+    showProfile();
+  });
   $('#led-effect-apply').addEventListener('click', () => {
-    const color = value => hexRgb(value).map(channel => channel.toString(16).padStart(2,'0')).join('');
-    const pattern = $('#led-effect-pattern').value;
-    userCommand(`LED FX ${pattern} ${color($('#led-effect-primary').value)} ${color($('#led-effect-secondary').value)} ${$('#led-effect-brightness').value} ${$('#led-effect-speed').value} ${$('#led-effect-direction').value} ${pattern === 'PROGRESS' ? $('#led-effect-progress').value : 0}`);
+    void (async () => {
+      if (!lightSupported) throw new Error('Bitte zuerst die aktuelle Firmware per USB auf die Flasche laden und neu verbinden.');
+      lightProfiles[profileTarget] = readProfile();
+      const base = lightCommand('BASE',lightProfiles.B), reminder = lightCommand('REMIND',lightProfiles.R);
+      const mode = $('#led-mode').value, touch = $('#led-touch-feedback').checked;
+      await sendCommand(base); await sendCommand(reminder);
+      await sendCommand(`LED TOUCH ${touch ? 1 : 0}`);
+      await sendCommand(`LED MODE ${mode}`);
+      setStatus('Beide Lichtmuster und Lichtbetrieb wurden von der Flasche gespeichert.', 'success');
+    })().catch(error => { setStatus(describeError(error),'error'); addLog('App',describeError(error),'error'); });
   });
   updateEffectForm();
 

@@ -182,35 +182,32 @@
                 <div class="device-actions"><button type="button" class="button-primary" id="calibration-capture" data-ble-command disabled>Messpunkt bestätigen</button><button type="button" class="button-secondary" id="calibration-repeat" data-ble-command disabled>Letzten Punkt wiederholen</button><button type="button" class="button-secondary" id="calibration-save" data-ble-command disabled>Prüfen &amp; speichern</button><button type="button" class="button-secondary" id="calibration-abort" data-ble-command disabled>Abbrechen</button><button type="button" class="button-secondary" id="calibration-verify" data-ble-command disabled>Sensor nach Einsetzen prüfen</button></div>
               </details>
 
-              <details class="device-section">
+              <details class="device-section" id="bottle-light-settings">
                 <summary>Licht &amp; Erinnerungen</summary>
             <div class="ble-hardware-status warning" id="ble-led-hardware">LED-Hardwarestatus wird von der Firmware erwartet.</div>
             <div class="ble-controls">
-              <label for="ble-led-color">LED-Farbe</label>
-              <input id="ble-led-color" type="color" value="#60866e" aria-label="LED-Farbe">
-              <button class="button-secondary" id="ble-led-apply" type="button" data-ble-command disabled>Farbe senden</button>
-              <label for="ble-led-brightness">Helligkeit <output id="ble-brightness-value">30</output>/255</label>
-              <input id="ble-led-brightness" type="range" min="0" max="255" value="30" aria-label="LED-Helligkeit">
-              <button class="button-secondary" id="ble-led-brightness-apply" type="button" data-ble-command disabled>Helligkeit senden</button>
+              <label>Lichtbetrieb<select id="led-mode"><option value="OFF">Aus</option><option value="REMINDERS" selected>Nur Trinkerinnerungen</option><option value="CONTINUOUS">Dauermuster mit Trinkerinnerungen</option></select></label>
+              <label><input id="led-touch-feedback" type="checkbox"> Touch-Feedback für Sensoren 0–11 aktivieren</label>
               <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
-              <button class="button-secondary ble-led-auto" id="ble-led-auto" type="button" data-ble-command disabled>Automatische Signale aktivieren</button>
             </div>
+            <p class="muted" id="led-config-note">Neue Lichtfunktionen benötigen die aktuelle Firmware auf der Flasche. Touch-Feedback leuchtet bei einer neuen Berührung kurz in der Farbe und Ringposition des Sensors. „Aus“ und Ruhezeiten unterdrücken alle Lichter.</p>
             <div class="led-effect-editor" aria-labelledby="led-effect-heading">
-              <div class="eyebrow muted" id="led-effect-heading">EFFECT ENGINE</div>
+              <div class="eyebrow muted" id="led-effect-heading">Lichtmuster</div>
               <div class="led-effect-layout">
                 <div class="led-preview" id="led-preview" aria-label="Vorschau des LED-Rings"></div>
                 <div class="led-effect-fields">
-                  <label>Muster<select id="led-effect-pattern"><option value="SOLID">Solid Color</option><option value="RAINBOW">Rainbow</option><option value="COLOR_WAVE">Color Wave</option><option value="BREATHING">Breathing</option><option value="COMET">Comet</option><option value="STATIC_GRADIENT">Static Gradient</option><option value="AURORA">Aurora</option><option value="PROGRESS">Progress</option></select></label>
+                  <label>Muster bearbeiten für<select id="led-effect-target"><option value="B">Dauerlicht</option><option value="R">Trinkerinnerung</option></select></label>
+                  <label>Muster<select id="led-effect-pattern"><option value="SOLID">Einfarbig</option><option value="RAINBOW">Regenbogen</option><option value="COLOR_WAVE">Farbwelle</option><option value="BREATHING">Atmen</option><option value="COMET">Komet</option><option value="STATIC_GRADIENT">Farbverlauf</option><option value="AURORA">Polarlicht</option><option value="PROGRESS">Fortschritt</option></select></label>
                   <label>Primärfarbe<input id="led-effect-primary" type="color" value="#60866e"></label>
                   <label>Sekundärfarbe<input id="led-effect-secondary" type="color" value="#00aaff"></label>
                   <label>Helligkeit <output id="led-effect-brightness-value">30</output><input id="led-effect-brightness" type="range" min="0" max="255" value="30"></label>
                   <label>Geschwindigkeit <output id="led-effect-speed-value">100</output><input id="led-effect-speed" type="range" min="1" max="255" value="100"></label>
                   <label>Richtung<select id="led-effect-direction"><option value="1">Vorwärts</option><option value="0">Rückwärts</option></select></label>
                   <label id="led-effect-progress-field" hidden>Fortschritt (%)<input id="led-effect-progress" type="number" min="0" max="100" value="50"></label>
-                  <button class="button-primary" id="led-effect-apply" type="button" data-ble-command disabled>Muster an Flasche senden</button>
+                  <button class="button-primary" id="led-effect-apply" type="button" data-ble-command disabled>Lichteinstellungen an Flasche senden</button>
                 </div>
               </div>
-              <p class="muted">Die Vorschau läuft lokal. Beim Senden wird nur die Konfiguration übertragen; die Animation berechnet die Firmware autonom.</p>
+              <p class="muted">Beide Muster werden getrennt gespeichert. Die Trinkerinnerung ersetzt das Dauerlicht für 5 Sekunden, danach kehrt es zurück. In „Nur Trinkerinnerungen“ bleibt das Licht sonst aus; zuschaltbares Touch-Feedback ist davon unabhängig. Ruhezeiten gelten für alle Lichter. Ohne synchronisierte Uhr bleiben sie bei aktiven Ruhezeiten aus.</p>
             </div>
 
                 <p>Die App-Einstellungen werden erst durch „An Flasche senden“ übernommen. Die Flasche speichert sie und erinnert auch ohne Verbindung.</p>
@@ -320,6 +317,7 @@
         <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="eyebrow muted">MACH ES ZU DEINEM</div><h2>Deine Einstellungen</h2><p>Ziele, Erinnerungen und Darstellung.</p>
         <div class="setting-row"><div><strong>Trinkerinnerungen</strong><span>Eine Erinnerung im Browser, solange Rhea geöffnet ist</span></div><label class="switch"><input id="reminder-toggle" type="checkbox" aria-label="Trinkerinnerungen aktivieren"><span class="switch-slider"></span></label></div>
         <div class="setting-row"><div><strong>Erinnerungsintervall</strong><span>Wie oft sollen wir dich erinnern?</span></div><select id="reminder-frequency"><option value="60">Jede Stunde</option><option value="90">Alle 90 Minuten</option><option value="120">Alle 2 Stunden</option></select></div>
+        <div class="setting-row"><div><strong>Flaschenlicht</strong><span>Nur Trinkerinnerungen, Dauerlicht, Muster und Sensor-Feedback</span></div><button type="button" class="button-secondary" id="open-bottle-lights">Licht einstellen</button></div>
         <div class="setting-row"><div><strong>Blumenbegleiterin</strong><span>Poppy wächst mit deinem Trinkfortschritt</span></div><label class="switch"><input id="flower-toggle" type="checkbox" aria-label="Blumenbegleiterin aktivieren" checked><span class="switch-slider"></span></label></div>
         <div class="setting-row"><div><strong>Notizen</strong><span>Werden lokal in diesem Browser gespeichert.</span></div><span class="local-setting-label">LOKAL</span></div>
         <div class="settings-actions"><button class="button-secondary" type="button" id="reset-data">Meine Daten zurücksetzen</button><button class="button-primary" id="save-settings" value="save">Fertig </button></div>

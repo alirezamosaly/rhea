@@ -26,6 +26,8 @@ MotionState motion{};
 Model activeModel = Model::Analog;
 char deviceId[13]{};
 uint16_t touchMask = 0, capturingVolume = 0;
+uint32_t touchStarted[Channels]{};
+uint16_t touchFlashes = 0;
 bool rawCapture = false, calibrating = false, capturing = false, verifyRequired = false;
 bool previousAvailability = false, pendingEvent = false;
 BottleEvent unsavedEvent{};
@@ -57,6 +59,13 @@ void reportCalibration() {
 void reportState() {
   char line[21]; snprintf(line, sizeof(line), "STATE 0x%03X", touchMask); ble::emit(line);
 }
+void reportLightProfile(char target, uint8_t pattern, uint8_t red, uint8_t green, uint8_t blue,
+                        uint8_t red2, uint8_t green2, uint8_t blue2, uint8_t brightness,
+                        uint8_t speed, uint8_t direction, uint8_t progress) {
+  char line[21];
+  snprintf(line,sizeof(line),"LX %c %u %u %u %u %u",target,pattern,brightness,speed,direction,progress); ble::emit(line);
+  snprintf(line,sizeof(line),"LC %c %02x%02x%02x %02x%02x%02x",target,red,green,blue,red2,green2,blue2); ble::emit(line);
+}
 void reportStatus() {
   ble::emit(protocol::firmwareLabel); ble::emit("PROTO 1.1");
   ble::emit(activeModel == Model::Analog ? "MODEL ANALOG" : activeModel == Model::Binary ? "MODEL BINARY" : "MODEL COMBINED");
@@ -70,6 +79,13 @@ void reportStatus() {
   emitNumber("BRIGHT", s.brightness); ble::emit(s.ledOn ? "LED STATE ON" : "LED STATE OFF");
   ble::emit(s.automaticLights ? "LED AUTO ON" : "LED AUTO OFF");
   emitNumber("LED LIMIT", LED_BRIGHTNESS_LIMIT);
+  ble::emit("LED CONFIG 1");
+  ble::emit(s.ledOn ? "LED MODE CONTINUOUS" : s.automaticLights ? "LED MODE REMINDERS" : "LED MODE OFF");
+  emitNumber("LED TOUCH",s.touchFeedback ? 1 : 0);
+  reportLightProfile('B',uint8_t(s.ledPattern),s.red,s.green,s.blue,s.secondaryRed,s.secondaryGreen,s.secondaryBlue,
+                     s.brightness,s.effectSpeed,s.effectDirection,s.progress);
+  const auto& p=s.reminderLight;
+  reportLightProfile('R',p.pattern,p.red,p.green,p.blue,p.secondaryRed,p.secondaryGreen,p.secondaryBlue,p.brightness,p.speed,p.direction,p.progress);
   snprintf(line, sizeof(line), "RAW %s %lu", rawCapture ? "ON" : "OFF", (unsigned long)rawIntervalMs); ble::emit(line);
   ble::emit(storage.ready() ? "STORE READY" : "ERR STORAGE");
   if (storage.recoveredInvalidData()) ble::emit("WARN STORE RECOVERY");
@@ -99,7 +115,7 @@ bool ledColor(const char* text, uint8_t& r, uint8_t& g, uint8_t& b) {
 bool ledEffect(const char* text, UserSettings& settings) {
   char copy[100]{}; strncpy(copy,text,sizeof(copy)-1); char* save=nullptr;
   char* token=strtok_r(copy," ",&save); if (!token || strcmp(token,"LED")) return false;
-  token=strtok_r(nullptr," ",&save); if (!token || strcmp(token,"FX")) return false;
+  token=strtok_r(nullptr," ",&save); if (!token || (strcmp(token,"FX") && strcmp(token,"BASE") && strcmp(token,"REMIND"))) return false;
   token=strtok_r(nullptr," ",&save); if (!token) return false;
   struct Name { const char* name; UserSettings::LedPattern value; };
   const Name names[]={{"SOLID",UserSettings::LedPattern::Solid},{"RAINBOW",UserSettings::LedPattern::Rainbow},{"COLOR_WAVE",UserSettings::LedPattern::ColorWave},{"BREATHING",UserSettings::LedPattern::Breathing},{"COMET",UserSettings::LedPattern::Comet},{"STATIC_GRADIENT",UserSettings::LedPattern::StaticGradient},{"AURORA",UserSettings::LedPattern::Aurora},{"PROGRESS",UserSettings::LedPattern::Progress}};
@@ -111,6 +127,7 @@ bool ledEffect(const char* text, UserSettings& settings) {
   char* end=nullptr; long b=strtol(bright,&end,10); if (*end || b<0 || b>255) return false; long v=strtol(speed,&end,10); if (*end || v<1 || v>255) return false; long d=strtol(direction,&end,10); if (*end || (d!=0 && d!=1)) return false;
   settings.brightness=uint8_t(b); settings.effectSpeed=uint8_t(v); settings.effectDirection=uint8_t(d); settings.ledOn=true; settings.automaticLights=false;
   if (progress) { long p=strtol(progress,&end,10); if (*end || p<0 || p>100) return false; settings.progress=uint8_t(p); }
+  if (strtok_r(nullptr," ",&save)) return false;
   return true;
 }
 bool numbers(const char* s, const char* prefix, long* values, size_t count) {
@@ -193,7 +210,7 @@ void handleCommand(const char* s) {
     if (!calibrating || capturing || !validateCalibration(draft, config)) { ble::emit("ERR CAL MODEL"); return; }
     if (!storage.calibration(draft)) { ble::emit("ERR STORAGE"); return; }
     verifyRequired = false; lastGood = Estimate{}; abortCalibration("OK CAL SAVE");
-    lights.request(LightEffect::Event, millis(), 2000); return;
+    return;
   }
   if (!strncmp(s, "TIME ", 5) && strlen(s) == 15 && strspn(s+5, "0123456789") == 10) {
     errno = 0; const unsigned long epoch = strtoul(s+5, nullptr, 10);
@@ -218,15 +235,41 @@ void handleCommand(const char* s) {
   if (!strcmp(s, "SYNC")) { emitNumber("EVENTS", storage.data().eventCount); ble::emit("OK SYNC"); return; }
   long values[3]{};
   if (numbers(s, "PROGRESS ", values, 2) && values[0] >= 18000 && values[0] <= 50000 && values[1] >= 0 && values[1] <= 100000) {
-    const bool goalNewlyReached = uint32_t(values[1]) >= settings.goalMl &&
-      (storage.data().progressDay != uint32_t(values[0]) || storage.data().confirmedTodayMl < settings.goalMl);
     if (!storage.progress(values[0], values[1])) { ble::emit("ERR STORAGE"); return; }
-    if (goalNewlyReached) lights.request(LightEffect::Event, millis(), 5000);
     ble::emit("OK PROGRESS"); return;
   }
   if (!strcmp(s, "LED OFF")) {
     settings.ledOn = false; settings.automaticLights = false;
+    lights.cancel(LightEffect::Reminder); touchFlashes=0;
     if (saveSettings(settings, "OK LED OFF") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
+  }
+  if (!strncmp(s,"LED MODE ",9)) {
+    if (!strcmp(s+9,"OFF")) { settings.ledOn=false; settings.automaticLights=false; }
+    else if (!strcmp(s+9,"REMINDERS")) { settings.ledOn=false; settings.automaticLights=true; }
+    else if (!strcmp(s+9,"CONTINUOUS")) { settings.ledOn=true; settings.automaticLights=true; }
+    else { ble::emit("ERR LED MODE"); return; }
+    if (saveSettings(settings,"OK LED MODE")) { lights.cancel(LightEffect::Reminder); touchFlashes=0; }
+    return;
+  }
+  if (number(s,"LED TOUCH ",value,0,1)) {
+    settings.touchFeedback=value!=0;
+    if (saveSettings(settings,"OK LED TOUCH")) touchFlashes=0;
+    return;
+  }
+  if (!strncmp(s,"LED BASE ",9) || !strncmp(s,"LED REMIND ",11)) {
+    UserSettings parsed=settings;
+    if (!ledEffect(s,parsed)) { ble::emit("ERR LED EFFECT"); return; }
+    if (s[4]=='B') {
+      parsed.ledOn=settings.ledOn; parsed.automaticLights=settings.automaticLights;
+      saveSettings(parsed,"OK LED BASE");
+    } else {
+      auto& p=settings.reminderLight;
+      p.pattern=uint8_t(parsed.ledPattern); p.red=parsed.red; p.green=parsed.green; p.blue=parsed.blue; p.brightness=parsed.brightness;
+      p.secondaryRed=parsed.secondaryRed; p.secondaryGreen=parsed.secondaryGreen; p.secondaryBlue=parsed.secondaryBlue;
+      p.speed=parsed.effectSpeed; p.direction=parsed.effectDirection; p.progress=parsed.progress;
+      saveSettings(settings,"OK LED REMIND");
+    }
+    return;
   }
   if (!strncmp(s, "LED FX ", 7)) {
     if (!ledEffect(s, settings)) { ble::emit("ERR LED EFFECT"); return; }
@@ -262,12 +305,13 @@ void sample(uint32_t now) {
   if (frame.available) {
     for (size_t i = 0; i < Channels; ++i) if ((frame.touchMask ^ touchMask) & (1U << i)) {
       char line[21]; snprintf(line, sizeof(line), "%u %s", unsigned(i), frame.touchMask & (1U << i) ? "touched" : "released"); ble::emit(line);
+      if (frame.touchMask & (1U<<i)) { touchStarted[i]=now; touchFlashes |= uint16_t(1U<<i); }
     }
     touchMask = frame.touchMask;
   }
   measurement = processor.update(frame, config);
   if (calibrating) {
-    detector.reset(); lights.request(LightEffect::Calibration, now, 300);
+    detector.reset();
     estimate = Estimate{}; estimate.quality = Quality::Unstable;
     if (!capturing) return;
     if (uint32_t(now-captureStarted) > 30000) { capturing = false; ble::emit("ERR CAL UNSTABLE"); return; }
@@ -289,7 +333,6 @@ void sample(uint32_t now) {
     if (detector.update(estimate, now, config, event)) {
       event.epochSeconds = epochNow();
       if (!storage.append(event)) { unsavedEvent = event; pendingEvent = true; ble::emit("ERR EVENT BUFFER"); }
-      else lights.request(LightEffect::Event, now, 1500);
     }
   }
 }
@@ -330,8 +373,9 @@ void tick() {
   const uint32_t day = epoch ? uint32_t((int64_t(epoch)+s.utcOffsetMinutes*60)/86400) : 0;
   const bool goalReached = epoch && storage.data().progressDay == day && storage.data().confirmedTodayMl >= s.goalMl;
   const bool suppress = calibrating || !estimate.available || verifyRequired || pendingEvent || estimate.volumeMl <= config.minimumChangeMl;
-  if (reminder.due(now, epoch, s, suppress, goalReached)) lights.request(LightEffect::Reminder, now, 5000);
-  if (!storage.ready() || !hardware::sensorReady() || pendingEvent) lights.request(LightEffect::Error, now, 300);
-  hardware::light(s, lights.active(now), now);
+  if (s.automaticLights && reminder.due(now, epoch, s, suppress, goalReached)) lights.request(LightEffect::Reminder, now, 5000);
+  for (size_t i=0;i<Channels;++i) if (uint32_t(now-touchStarted[i])>=650) touchFlashes &= uint16_t(~(1U<<i));
+  if (!hardware::sensorReady()) touchFlashes=0;
+  hardware::light(s, lights.active(now), now,epoch,touchFlashes);
 }
 } // namespace rhea

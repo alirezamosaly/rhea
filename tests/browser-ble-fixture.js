@@ -5,6 +5,9 @@
   const uuid = n => `baea000${n}${suffix}`;
   const chars = new Map(), commands = [];
   let draft = false, points = 0;
+  let lightMode='REMINDERS', touchFeedback='0';
+  const patterns=['SOLID','RAINBOW','COLOR_WAVE','BREATHING','COMET','STATIC_GRADIENT','AURORA','PROGRESS'];
+  const profiles={ B:['SOLID','60866e','00aaff','30','100','1','50'], R:['BREATHING','00b4ff','0064ff','30','100','1','0'] };
   class Characteristic extends EventTarget {
     constructor(id) { super(); this.uuid = id; this.value = new DataView(new ArrayBuffer(0)); }
     async startNotifications() {
@@ -17,6 +20,12 @@
       const command = new TextDecoder().decode(value); commands.push(command);
       if (command === 'STATUS') { status(); return; }
       if (command === 'PING') { notify('PONG'); return; }
+      if (command.startsWith('LED BASE ') || command.startsWith('LED REMIND ')) {
+        profiles[command.startsWith('LED BASE ') ? 'B' : 'R']=command.split(' ').slice(2);
+      }
+      if (command.startsWith('LED MODE ')) lightMode=command.slice(9);
+      if (command === 'LED OFF') lightMode='OFF';
+      if (command.startsWith('LED TOUCH ')) touchFeedback=command.slice(10);
       if (command === 'CAL STATUS') { notify(draft ? 'CAL DRAFT' : 'CAL READY'); notify(`CAL POINTS ${points}`); return; }
       if (command === 'CAL START') { draft = true; points = 0; notify('OK CAL START'); return; }
       if (command === 'CAL ABORT') { draft = false; points = 0; notify('OK CAL ABORT'); return; }
@@ -44,6 +53,11 @@
   }
   function status() {
     for (const text of ['RHEA TEST V3','PROTO 1.1','ID AABBCCDDEEFF','MPR READY','LED DRY RUN','MMA OFF',draft ? 'CAL DRAFT' : 'CAL READY',`CAL POINTS ${points}`,'STATE 0x003','V,400,100,0','Q ESTIMATED','POSE 0','REMINDER 0','QUIET 1320 480']) notify(text);
+    notify('LED CONFIG 1'); notify(`LED MODE ${lightMode}`); notify(`LED TOUCH ${touchFeedback}`);
+    for (const [target,p] of Object.entries(profiles)) {
+      notify(`LX ${target} ${patterns.indexOf(p[0])} ${p[3]} ${p[4]} ${p[5]} ${p[6]}`);
+      notify(`LC ${target} ${p[1]} ${p[2]}`);
+    }
   }
   const device = new EventTarget(); device.id = 'rhea-browser-test'; device.name = 'RHEA (Simulation)';
   for (const characteristic of chars.values()) characteristic.service = { uuid: uuid(1), device };

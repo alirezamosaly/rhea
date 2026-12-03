@@ -1,4 +1,5 @@
 import { BLE_PROTOCOL } from "./constants.js";
+import { parseLightStatus } from './lights.js';
 export { BLE_PROTOCOL } from "./constants.js";
 
 const TOUCH_EVENT = /^(1[01]|[0-9]) (touched|released)$/;
@@ -32,6 +33,8 @@ export function parseFirmwareMessage(text) {
     return { type: "invalid", error: "Das RHEA-Protokoll verwendet druckbares ASCII ohne Zeilenende." };
   }
 
+  const light = parseLightStatus(text);
+  if (light) return light;
   const id = /^ID ([0-9A-F]{12})$/i.exec(text);
   if (id) return { type: "device-id", id: id[1].toUpperCase(), text };
   const frame = /^F,([0-9A-F]{8})$/i.exec(text);
@@ -111,7 +114,7 @@ export function parseFirmwareMessage(text) {
   }
 
   if (text === "PONG") return { type: "pong", text };
-  if (/^OK LED (OFF|RGB|BRIGHT|AUTO|FX)$/.test(text)) return { type: "command-response", text };
+  if (/^OK LED (OFF|RGB|BRIGHT|AUTO|FX|BASE|REMIND|MODE|TOUCH)$/.test(text)) return { type: "command-response", text };
   if (text === "ERR LED EFFECT") return { type: "firmware-error", text };
   if (KNOWN_ERROR.test(text)) return { type: "firmware-error", text };
   if (text === "RHEA TEST V3") return { type: "firmware", text };

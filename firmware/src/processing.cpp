@@ -240,7 +240,8 @@ bool validSettings(const UserSettings& s) {
   return s.goalMl >= 250 && s.goalMl <= 6000 && s.reminderMinutes <= 1440 &&
     s.quietStart < 1440 && s.quietEnd < 1440 && s.utcOffsetMinutes >= -840 && s.utcOffsetMinutes <= 840 &&
     uint8_t(s.ledPattern) <= uint8_t(UserSettings::LedPattern::Progress) && s.effectSpeed > 0 &&
-    s.effectDirection <= 1 && s.progress <= 100;
+    s.effectDirection <= 1 && s.progress <= 100 && s.reminderLight.pattern <= 7 &&
+    s.reminderLight.speed > 0 && s.reminderLight.direction <= 1 && s.reminderLight.progress <= 100;
 }
 bool inQuietHours(uint16_t minute, uint16_t start, uint16_t end) {
   if (start == end) return false;

@@ -120,6 +120,12 @@ class EventDetector {
   uint32_t since_ = 0;
 };
 
+struct LedProfile {
+  uint8_t pattern = 3;
+  uint8_t red = 0, green = 180, blue = 255, brightness = 30;
+  uint8_t secondaryRed = 0, secondaryGreen = 100, secondaryBlue = 255;
+  uint8_t speed = 100, direction = 1, progress = 0;
+};
 struct UserSettings {
   uint16_t goalMl = 2000, reminderMinutes = 0;
   uint16_t quietStart = 1320, quietEnd = 480;
@@ -131,6 +137,8 @@ struct UserSettings {
   LedPattern ledPattern = LedPattern::Solid;
   uint8_t secondaryRed = 0, secondaryGreen = 100, secondaryBlue = 255;
   uint8_t effectSpeed = 100, effectDirection = 1, cometTail = 5, progress = 0;
+  LedProfile reminderLight{};
+  bool touchFeedback = false;
 };
 bool validSettings(const UserSettings& settings);
 bool inQuietHours(uint16_t minute, uint16_t start, uint16_t end);

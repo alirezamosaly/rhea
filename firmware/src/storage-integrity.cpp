@@ -10,7 +10,7 @@ uint32_t storageChecksum(const PersistentData& data) {
   return hash;
 }
 bool validPersistentData(const PersistentData& d, const char* id, uint32_t hardware) {
-  if (d.version != 1 || d.hardwareRevision != hardware ||
+  if (d.version != 2 || d.hardwareRevision != hardware ||
       std::memcmp(d.deviceId, id, sizeof(d.deviceId)) ||
       d.checksum != storageChecksum(d) || !validSettings(d.settings) ||
       !d.nextEventId || d.eventCount > EventCapacity) return false;

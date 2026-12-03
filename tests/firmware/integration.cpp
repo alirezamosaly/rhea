@@ -4,6 +4,7 @@
 #include "storage.h"
 #include "Arduino.h"
 #include "Preferences.h"
+#include "led_effects.h"
 #include <iostream>
 #include <vector>
 #include <string>
@@ -14,6 +15,8 @@ namespace fake {
 rhea::ble::CommandHandler command = nullptr;
 std::vector<std::string> messages;
 unsigned volume = 0;
+uint16_t touchMask = 0;
+uint32_t pixels[16]{};
 bool sensor = true, connected = true;
 }
 namespace rhea { namespace hardware {
@@ -22,11 +25,13 @@ bool sensorReady() { return fake::sensor; }
 bool motionReady() { return false; }
 MotionState motion(uint32_t) { return MotionState{}; }
 SensorFrame sample(uint32_t now) {
-  SensorFrame f{}; f.available=fake::sensor; f.timestampMs=now;
+  SensorFrame f{}; f.available=fake::sensor; f.timestampMs=now; f.touchMask=fake::touchMask;
   for (size_t i=0;i<Channels;++i) { f.baseline[i]=800; f.filtered[i]=uint16_t(800-fake::volume/10); }
   return f;
 }
-void light(const UserSettings&, LightEffect, uint32_t) {}
+void light(const UserSettings& s, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touch) {
+  led::render(s,effect,now,fake::pixels,16,epoch,touch);
+}
 } namespace ble {
 bool begin(CommandHandler command, StatusHandler) { fake::command=command; return true; }
 void service(uint32_t) {}
@@ -51,6 +56,18 @@ int main() {
     check(effect.size()<=rhea::protocol::maxCommandBytes);
     command(effect.c_str(),"OK LED FX");
   }
+  command("LED OFF","OK LED OFF");
+  for (const char* pattern : {"SOLID", "RAINBOW", "COLOR_WAVE", "BREATHING", "COMET", "STATIC_GRADIENT", "AURORA", "PROGRESS"}) {
+    const std::string effect=std::string("LED REMIND ")+pattern+" ffffff 123abc 255 255 1 100";
+    command(effect.c_str(),"OK LED REMIND");
+    check(effect.size()<=rhea::protocol::maxCommandBytes);
+  }
+  command("LED BASE COMET 123abc 000000 30 100 0 0","OK LED BASE");
+  command("LED MODE REMINDERS","OK LED MODE");
+  command("LED TOUCH 1","OK LED TOUCH");
+  command("STATUS","LED CONFIG 1");
+  check(has("LED MODE REMINDERS") && has("LED TOUCH 1"));
+  for (const auto& line : fake::messages) check(line.size()<=20);
   command("LED OFF","OK LED OFF");
   command("LED BRIGHT 30","OK LED BRIGHT");
   command("STATUS","LED STATE OFF");
@@ -88,5 +105,36 @@ int main() {
   command("GOAL 2000","OK GOAL"); command("PROGRESS 20787 2100","OK PROGRESS");
   command("QUIET 1320 480","OK QUIET"); command("REMINDER 60","OK REMINDER");
   for (const auto& line : fake::messages) check(line.size()<=20);
+  command("QUIET 0 0","OK QUIET"); command("LED MODE REMINDERS","OK LED MODE");
+  command("LED TOUCH 1","OK LED TOUCH");
+  for (unsigned channel=0;channel<12;++channel) {
+    fake::touchMask=0; run(8);
+    check(std::all_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel==0; }));
+    fake::touchMask=uint16_t(1U<<channel); run(1);
+    check(std::any_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel!=0; }));
+    run(8); // A held sensor must not retrigger indefinitely.
+    check(std::all_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel==0; }));
+  }
+  command("LED TOUCH 0","OK LED TOUCH"); fake::touchMask=0; run(1); fake::touchMask=0xfff; run(1);
+  check(std::all_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel==0; }));
+  for (const char* invalid : {"LED MODE INVALID", "LED TOUCH 2", "LED REMIND COMET ffffff 000000 30 0 1 0", "LED BASE SOLID ffffff 000000 30 100 1 0 EXTRA"}) {
+    fake::messages.clear(); fake::command(invalid);
+    check(std::any_of(fake::messages.begin(),fake::messages.end(),[](const std::string& line) { return line.find("ERR ")==0; }));
+  }
+  command("LED BASE SOLID ff0000 000000 64 100 1 0","OK LED BASE");
+  command("LED REMIND SOLID 0000ff 000000 64 100 1 0","OK LED REMIND");
+  command("LED MODE CONTINUOUS","OK LED MODE");
+  command("GOAL 6000","OK GOAL"); fake::volume=600; run();
+  command("REMINDER 1","OK REMINDER");
+  run(599); check(fake::pixels[0]==0x400000);
+  run(1); check(fake::pixels[0]==0x000040);
+  run(50); check(fake::pixels[0]==0x400000);
+  command("LED MODE REMINDERS","OK LED MODE"); command("DRANK 100","OK DRANK");
+  run(1); check(fake::pixels[0]==0);
+  run(599); check(fake::pixels[0]==0x000040);
+  run(50); check(fake::pixels[0]==0);
+  command("LED MODE OFF","OK LED MODE"); run(600); check(fake::pixels[0]==0);
+  rhea::Storage saved; check(saved.begin("123456789ABC"));
+  check(saved.data().settings.reminderLight.blue==255 && saved.data().settings.red==255);
   std::cout << "PASS runtime: commands, guided calibration, preservation on abort, offline events, ACK replay, sensor recovery and settings\n";
 }

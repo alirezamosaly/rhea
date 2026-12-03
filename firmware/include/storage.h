@@ -4,7 +4,7 @@
 namespace rhea {
 constexpr size_t EventCapacity = 32;
 struct PersistentData {
-  uint32_t version = 1, hardwareRevision = 0, generation = 0;
+  uint32_t version = 2, hardwareRevision = 0, generation = 0;
   char deviceId[13]{};
   Calibration calibration{};
   UserSettings settings{};

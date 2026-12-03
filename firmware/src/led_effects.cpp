@@ -23,15 +23,25 @@ Color base(const UserSettings& s, size_t i, size_t n, float phase) {
   }
 }
 }
-void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* pixels, size_t n) {
+void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* pixels, size_t n, uint32_t epoch, uint16_t touchMask) {
   if (!pixels || !n) return;
-  UserSettings active=s;
-  if (signal != LightEffect::None && s.automaticLights) {
-    active.ledOn=true;
-    active.ledPattern=UserSettings::LedPattern::Breathing; active.red=signal==LightEffect::Error?255:signal==LightEffect::Calibration?100:0;
-    active.green=signal==LightEffect::Event?180:signal==LightEffect::Error?0:100; active.blue=signal==LightEffect::Calibration?255:signal==LightEffect::Error?0:255; active.brightness=s.brightness;
+  const int64_t localMinutes=int64_t(epoch/60)+s.utcOffsetMinutes;
+  const uint16_t minute=uint16_t((localMinutes%1440+1440)%1440);
+  if ((!s.ledOn && !s.automaticLights) || (!epoch && s.quietStart!=s.quietEnd) ||
+      (epoch && inQuietHours(minute,s.quietStart,s.quietEnd))) {
+    std::fill(pixels,pixels+n,0); return;
   }
-  if (!active.ledOn) { std::fill(pixels,pixels+n,0); return; }
+  UserSettings active=s;
+  const bool reminding=signal==LightEffect::Reminder && s.automaticLights;
+  if (reminding) {
+    const auto& p=s.reminderLight;
+    active.ledOn=true;
+    active.ledPattern=static_cast<UserSettings::LedPattern>(p.pattern);
+    active.red=p.red; active.green=p.green; active.blue=p.blue; active.brightness=p.brightness;
+    active.secondaryRed=p.secondaryRed; active.secondaryGreen=p.secondaryGreen; active.secondaryBlue=p.secondaryBlue;
+    active.effectSpeed=p.speed; active.effectDirection=p.direction; active.progress=p.progress;
+  }
+  if (!s.touchFeedback || reminding) touchMask=0;
   const float phase=(float(now)*std::max<uint8_t>(1,active.effectSpeed)/100000.0f)*(active.effectDirection?1.0f:-1.0f);
   for (size_t i=0;i<n;++i) {
     Color c=base(active,i,n,phase); float level=1.0f;
@@ -48,6 +58,9 @@ void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* p
       case UserSettings::LedPattern::Progress: level=(i < (size_t(active.progress)*n+99)/100)?1.0f:0.03f; c=i < (size_t(active.progress)*n+99)/100?Color{active.red,active.green,active.blue}:Color{active.secondaryRed,active.secondaryGreen,active.secondaryBlue}; break;
       default: break;
     }
+    if (!active.ledOn) level=0;
+    const size_t channel=i*Channels/n;
+    if (touchMask & (1U<<channel)) { c=hsv(float(channel)/Channels,1,1); level=1; }
     const uint8_t brightness=std::min<uint8_t>(active.brightness,64); pixels[i]=((uint32_t(uint8_t(c.r*level))*brightness/255)<<16)|((uint32_t(uint8_t(c.g*level))*brightness/255)<<8)|(uint32_t(uint8_t(c.b*level))*brightness/255);
   }
 }

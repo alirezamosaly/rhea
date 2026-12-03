@@ -14,7 +14,7 @@ Die ursprünglichen UUIDs und Touchtexte bleiben erhalten. Prototypname:
 | `baea0005-4f67-4f64-9b8d-773e7c341001` | Read, Notify | Frame und Rohkanäle |
 
 Notifications sind druckbares ASCII, höchstens 20 Byte, ohne Zeilenende. Befehle
-sind höchstens 39 ASCII-Byte; äußere Leerzeichen und abschließendes CR/LF werden
+sind höchstens 64 ASCII-Byte; äußere Leerzeichen und abschließendes CR/LF werden
 entfernt, eingebettete Zeilenenden/Nullbytes werden abgelehnt. Numerische Werte
 werden vor der Übernahme vollständig geparst und geprüft.
 Ein erfolgreicher GATT-Write allein bestätigt keine Befehlsausführung.
@@ -56,6 +56,10 @@ liefern Rohkanäle ohne `F`; deren Firmware-Messzeit bleibt im CSV leer.
 | `LED RGB r g b` | Je 0..255, manuelle Dauerfarbe; `OK LED RGB` |
 | `LED BRIGHT n` | 0..255 intern, Ausgabe mit Helligkeitsdeckel; `OK LED BRIGHT` |
 | `LED OFF`, `LED AUTO` | Alles aus / automatische Signale wieder aktiv; entsprechende OK-Antwort |
+| `LED MODE OFF`, `LED MODE REMINDERS`, `LED MODE CONTINUOUS` | Aus / nur Erinnerungen / Dauerlicht mit Erinnerungsüberlagerung; `OK LED MODE` |
+| `LED TOUCH 0`, `LED TOUCH 1` | Sensor-Feedback deaktivieren / aktivieren; `OK LED TOUCH` |
+| `LED BASE muster rgb rgb2 helligkeit tempo richtung fortschritt` | Dauerlicht-Profil speichern, ohne den Lichtbetrieb zu ändern; `OK LED BASE` |
+| `LED REMIND muster rgb rgb2 helligkeit tempo richtung fortschritt` | Unabhängiges Erinnerungsprofil speichern; `OK LED REMIND` |
 | `RAW ON`, `RAW OFF` | Diagnoseübertragung an/aus; entsprechende OK-Antwort |
 | `RAW INTERVAL n` | 100..60000 ms; `OK RAW n` |
 | `SAMPLE n` | Sensorintervall 50..1000 ms, nicht persistent; `OK SAMPLE` |
@@ -81,7 +85,44 @@ Punkte beginnen bei 0 und steigen bis 1000 ml. Der zuletzt erfasste Punkt kann
 erneut aufgenommen werden. Ein Fehler oder Abbruch ersetzt nie die aktive
 Kalibrierung. `CAL RESET` ist absichtlich kein automatisch ausgeführter App-Schritt.
 
-## Zuverlässigkeit und Zugriff
+## Lichtprofile und Prioritäten
+
+`STATUS` meldet `LED CONFIG 1` für die neuen Lichtfunktionen. Ältere Firmware
+wird von der App nicht mit neuen Lichtbefehlen beschrieben. Der Lichtbetrieb wird
+als `LED MODE OFF`, `LED MODE REMINDERS` oder `LED MODE CONTINUOUS` gemeldet;
+`LED TOUCH 0/1` enthält den gespeicherten Feedbackschalter.
+
+Beide Profile kommen in je zwei Paketen mit höchstens 20 ASCII-Bytes:
+`LX B 5 30 100 1 0` (Profil, Musterindex, Helligkeit, Tempo, Richtung, Fortschritt)
+und `LC B 60866e 00aaff` (Primär- und Sekundärfarbe). `B` steht für Dauerlicht,
+`R` für Erinnerung. Die Musterindizes 0–7 entsprechen `SOLID`, `RAINBOW`,
+`COLOR_WAVE`, `BREATHING`, `COMET`, `STATIC_GRADIENT`, `AURORA`, `PROGRESS`.
+Farben sind sechsstellige Hexwerte ohne `#`; Helligkeit 0–255 (Hardwaredeckel 64),
+Tempo 1–255, Richtung 0/1 und Fortschritt 0–100. Alle Muster sind für beide
+Profile verfügbar. Der bisherige Befehl `LED FX` bleibt als manuelles Dauerlicht
+ohne automatische Erinnerungen kompatibel.
+
+Aus und Ruhezeiten haben Vorrang. Bei aktiven Ruhezeiten und unbekannter Uhrzeit
+bleibt der Ring aus; gleiche Start-/Endzeit deaktiviert diese Sperre. Eine
+Trinkerinnerung verwendet ihr eigenes Profil für fünf Sekunden und kehrt danach
+zum Dauerlicht bzw. zum ausgeschalteten Ring zurück. Sie hat Vorrang vor
+Touch-Feedback. Sensor-, Kalibrier- und Füllstandsereignisse erzeugen keine
+zusätzlichen Lichtsignale im Erinnerungsbetrieb; ihre BLE-Meldungen bleiben aktiv.
+Die bestehenden Bedingungen des Erinnerungstimers (gültige Kalibrierung, nicht
+leer, Tagesziel noch nicht erreicht) bleiben erhalten.
+
+Bei aktiviertem Feedback erzeugt jede neue Berührung von Kanal 0–11 einen
+650-ms-Impuls in eigener Farbe und zugeordneter Ringposition; gleichzeitig
+berührte Kanäle können gleichzeitig angezeigt werden. Gehaltene Sensoren lösen
+keine endlosen Impulse aus. Feedback ist eine separate Option, auch im Modus
+„nur Erinnerungen“; `OFF` und Ruhezeiten unterdrücken es ebenfalls.
+
+Einstellungen, Profile und Feedback werden auf der Flasche gespeichert. Das
+Speicherformat v2 übernimmt beide bisherigen v1-Layouts einschließlich
+Kalibrierung, Ereignispuffer, IDs und Tagesfortschritt. Neue Optionen bekommen
+Standardwerte (Feedback aus, Erinnerungsprofil blaues Atmen).
+
+## Transport und Zugriff
 
 16 Befehle und 64 kurze Ausgangsmeldungen sind maximal gepuffert. Überlauf führt
 zu sichtbarer Fehlermeldung und erneutem Status. Messwert-Notifications sind kein

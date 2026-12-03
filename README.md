@@ -73,7 +73,7 @@ Alternativ mit GCC, beispielsweise unter Linux:
 mkdir -p tests/.build
 g++ -std=c++17 -Wall -Wextra -Ifirmware/include -Itests/firmware tests/firmware/core.cpp firmware/src/processing.cpp firmware/src/storage-integrity.cpp firmware/src/storage.cpp -o tests/.build/core
 tests/.build/core
-g++ -std=c++17 -Wall -Wextra -Ifirmware/include -Itests/firmware tests/firmware/integration.cpp firmware/src/runtime.cpp firmware/src/processing.cpp firmware/src/storage-integrity.cpp firmware/src/storage.cpp -o tests/.build/runtime
+g++ -std=c++17 -Wall -Wextra -Ifirmware/include -Itests/firmware tests/firmware/integration.cpp firmware/src/runtime.cpp firmware/src/processing.cpp firmware/src/led_effects.cpp firmware/src/storage-integrity.cpp firmware/src/storage.cpp -o tests/.build/runtime
 tests/.build/runtime
 python -m unittest discover -s tests -p 'test_*.py'
 ```

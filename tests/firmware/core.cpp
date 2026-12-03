@@ -151,9 +151,9 @@ int main() {
     check(lights.active(100)==LightEffect::None);
     lights.request(LightEffect::Error,101,100); check(lights.active(102)==LightEffect::Error);
   });
-  test("LED OFF suppresses every signal while AUTO still lights up", [&] {
+  test("LED OFF suppresses all signals; reminder-only ignores other signals", [&] {
     UserSettings settings;
-    settings.ledOn=false; settings.automaticLights=false; settings.red=255; settings.brightness=64;
+    settings.ledOn=false; settings.automaticLights=false; settings.red=255; settings.brightness=64; settings.quietStart=settings.quietEnd=0;
     uint32_t pixels[LED_COUNT]{};
     for (auto signal : {LightEffect::None, LightEffect::Error, LightEffect::Calibration, LightEffect::Event, LightEffect::Reminder}) {
       std::fill(pixels,pixels+LED_COUNT,0xffffff);
@@ -161,7 +161,7 @@ int main() {
       check(std::all_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel==0; }));
       settings.automaticLights=true;
       led::render(settings,signal,1250,pixels,LED_COUNT);
-      check(std::any_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel!=0; }) == (signal!=LightEffect::None));
+      check(std::any_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel!=0; }) == (signal==LightEffect::Reminder));
       settings.automaticLights=false;
     }
   });
@@ -169,12 +169,87 @@ int main() {
     struct GuardedPixels { uint32_t before; uint32_t values[LED_COUNT]; uint32_t after; };
     GuardedPixels pixels{0x12345678, {}, 0x87654321};
     UserSettings settings;
+    settings.quietStart=settings.quietEnd=0;
     settings.ledOn = true; settings.ledPattern = UserSettings::LedPattern::Comet;
     settings.red = 255; settings.brightness = 255; settings.effectSpeed = 100;
     settings.effectDirection = 0; settings.cometTail = 5;
     led::render(settings, LightEffect::None, 1250, pixels.values, LED_COUNT);
     check(pixels.before == 0x12345678 && pixels.after == 0x87654321);
     check((pixels.values[12] >> 16) == 64 && (pixels.values[13] >> 16) == 1);
+  });
+  test("every reminder profile overrides the base and quiet hours silence all lights", [&] {
+    UserSettings s; s.ledOn=true; s.automaticLights=true; s.red=255; s.brightness=64;
+    s.touchFeedback=true; s.quietStart=s.quietEnd=0;
+    uint32_t base[LED_COUNT]{}, reminder[LED_COUNT]{}, expected[LED_COUNT]{};
+    led::render(s,LightEffect::None,1250,base,LED_COUNT);
+    for (uint8_t pattern=0;pattern<8;++pattern) {
+      s.reminderLight={pattern,0,0,255,64,0,255,0,150,0,50};
+      UserSettings matching=s; matching.ledPattern=static_cast<UserSettings::LedPattern>(pattern);
+      matching.red=0; matching.green=0; matching.blue=255;
+      matching.secondaryRed=0; matching.secondaryGreen=255; matching.secondaryBlue=0;
+      matching.effectSpeed=150; matching.effectDirection=0; matching.progress=50;
+      led::render(matching,LightEffect::None,1250,expected,LED_COUNT);
+      led::render(s,LightEffect::Reminder,1250,reminder,LED_COUNT,0,0xfff);
+      check(std::equal(reminder,reminder+LED_COUNT,expected));
+      led::render(s,LightEffect::None,1250,reminder,LED_COUNT);
+      check(std::equal(reminder,reminder+LED_COUNT,base));
+    }
+    s.quietStart=1320; s.quietEnd=480;
+    for (uint32_t epoch : {0U,1609459200U,1609459200U+23*3600}) {
+      led::render(s,LightEffect::Reminder,1250,reminder,LED_COUNT,epoch,0xfff);
+      check(std::all_of(reminder,reminder+LED_COUNT,[](uint32_t pixel) { return pixel==0; }));
+    }
+    led::render(s,LightEffect::Reminder,1250,reminder,LED_COUNT,1609459200U+12*3600,0xfff);
+    check(std::any_of(reminder,reminder+LED_COUNT,[](uint32_t pixel) { return pixel!=0; }));
+    s.utcOffsetMinutes=120;
+    led::render(s,LightEffect::None,1250,reminder,LED_COUNT,1609459200U+21*3600,0xfff);
+    check(std::all_of(reminder,reminder+LED_COUNT,[](uint32_t pixel) { return pixel==0; }));
+  });
+  test("touch feedback identifies all twelve channels and supports simultaneous touches", [&] {
+    UserSettings s; s.quietStart=s.quietEnd=0; s.touchFeedback=true; s.brightness=64;
+    uint32_t pixels[LED_COUNT]{}; uint32_t colors[Channels]{};
+    for (size_t channel=0;channel<Channels;++channel) {
+      led::render(s,LightEffect::None,0,pixels,LED_COUNT,0,uint16_t(1U<<channel));
+      for (size_t i=0;i<LED_COUNT;++i) {
+        check((pixels[i]!=0)==(i*Channels/LED_COUNT==channel));
+        if (pixels[i]) colors[channel]=pixels[i];
+      }
+      for (size_t previous=0;previous<channel;++previous) check(colors[channel]!=colors[previous]);
+    }
+    led::render(s,LightEffect::None,0,pixels,LED_COUNT,0,0xfff);
+    check(std::all_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel!=0; }));
+    s.touchFeedback=false;
+    led::render(s,LightEffect::None,0,pixels,LED_COUNT,0,0xfff);
+    check(std::all_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel==0; }));
+  });
+  test("both legacy journal layouts migrate without losing calibration or events", [&] {
+    for (size_t oldSettingsSize : {size_t(16),size_t(24)}) {
+      fake::nvs.clear(); Storage source; check(source.begin("123456789ABC")); check(source.calibration(model()));
+      UserSettings configured; configured.red=42; configured.ledOn=true; configured.automaticLights=false;
+      configured.ledPattern=UserSettings::LedPattern::Comet; configured.effectSpeed=170;
+      check(source.settings(configured));
+      BottleEvent event; event.amountMl=123; check(source.append(event)); check(source.progress(20787,456));
+      const auto& original=source.data();
+      const auto* start=reinterpret_cast<const unsigned char*>(&original);
+      std::vector<unsigned char> bytes(start,start+sizeof(original));
+      const size_t offset=offsetof(PersistentData,settings);
+      bytes.erase(bytes.begin()+offset+oldSettingsSize,bytes.begin()+offset+sizeof(UserSettings));
+      uint32_t version=1; std::memcpy(bytes.data(),&version,sizeof(version));
+      uint32_t checksum=2166136261U;
+      for (size_t i=0;i<bytes.size()-4;++i) checksum=(checksum^bytes[i])*16777619U;
+      std::memcpy(bytes.data()+bytes.size()-4,&checksum,4);
+      fake::nvs.clear(); fake::nvs[original.generation&1 ? "slot1" : "slot0"]=bytes;
+      Storage migrated; check(migrated.begin("123456789ABC") && !migrated.recoveredInvalidData());
+      check(migrated.data().version==2 && migrated.data().calibration.count==6);
+      check(migrated.data().settings.red==42 && migrated.data().settings.ledOn);
+      if (oldSettingsSize==24) check(migrated.data().settings.ledPattern==UserSettings::LedPattern::Comet && migrated.data().settings.effectSpeed==170);
+      check(!migrated.data().settings.touchFeedback && migrated.data().settings.reminderLight.pattern==3);
+      check(migrated.data().eventCount==1 && migrated.data().events[0].amountMl==123 && migrated.data().nextEventId==2);
+      check(migrated.data().confirmedTodayMl==456);
+      UserSettings updated=migrated.data().settings; updated.touchFeedback=true;
+      check(migrated.settings(updated));
+      Storage reboot; check(reboot.begin("123456789ABC") && reboot.data().settings.touchFeedback && reboot.data().eventCount==1);
+    }
   });
   test("persistent restart, full buffer, ACK retries and failed writes", [&] {
     fake::nvs.clear(); Storage s; check(s.begin("123456789ABC")); check(s.calibration(model()));

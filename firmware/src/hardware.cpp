@@ -100,12 +100,12 @@ MotionState motion(uint32_t now) {
 #endif
   return result;
 }
-void light(const UserSettings& settings, LightEffect effect, uint32_t now) {
+void light(const UserSettings& settings, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touchFeedbackMask) {
 #if ENABLE_LED_RING
   static uint32_t pixels[LED_COUNT]{}; static uint32_t lastFrame=UINT32_MAX;
   const bool dynamic = settings.ledPattern != UserSettings::LedPattern::Solid || effect != LightEffect::None;
   if (dynamic && uint32_t(now-lastFrame) < 33) return;
-  led::render(settings,effect,now,pixels,LED_COUNT);
+  led::render(settings,effect,now,pixels,LED_COUNT,epoch,touchFeedbackMask);
   bool changed=dynamic || lastFrame==UINT32_MAX;
   for (size_t i=0;i<LED_COUNT;++i) { if (ring.getPixelColor(i)!=pixels[i]) changed=true; ring.setPixelColor(i,pixels[i]); }
   if (changed) ring.show(); lastFrame=now;
