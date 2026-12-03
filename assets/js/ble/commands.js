@@ -9,7 +9,7 @@ export function expectedReply(command, message) {
   if (command === 'CAL STATUS') return message.type === 'calibration';
   if (Object.hasOwn(replies, command)) return message.text === replies[command];
   const expected = command.startsWith('RAW INTERVAL ') ? `OK RAW ${command.slice(13)}` :
-    command.startsWith('LED RGB ') ? 'OK LED RGB' : command.startsWith('LED BRIGHT ') ? 'OK LED BRIGHT' :
+    command.startsWith('LED FX ') ? 'OK LED FX' : command.startsWith('LED RGB ') ? 'OK LED RGB' : command.startsWith('LED BRIGHT ') ? 'OK LED BRIGHT' :
     command.startsWith('CAL POINT ') ? 'OK CAL POINT' : `OK ${command.split(' ').slice(0, command.startsWith('CAL ') || command.startsWith('RAW ') || command.startsWith('LED ') ? 2 : 1).join(' ')}`;
   return message.type === 'command-response' && message.text === expected;
 }

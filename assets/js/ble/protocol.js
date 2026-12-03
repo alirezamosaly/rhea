@@ -111,7 +111,8 @@ export function parseFirmwareMessage(text) {
   }
 
   if (text === "PONG") return { type: "pong", text };
-  if (/^OK LED (OFF|RGB|BRIGHT|AUTO)$/.test(text)) return { type: "command-response", text };
+  if (/^OK LED (OFF|RGB|BRIGHT|AUTO|FX)$/.test(text)) return { type: "command-response", text };
+  if (text === "ERR LED EFFECT") return { type: "firmware-error", text };
   if (KNOWN_ERROR.test(text)) return { type: "firmware-error", text };
   if (text === "RHEA TEST V3") return { type: "firmware", text };
   if (/^(MPR READY|MPR ERROR|LED HARDWARE ON|LED DRY RUN|MMA (OFF|READY|ERROR)|LED STATE (ON|OFF)|LED AUTO (ON|OFF))$/.test(text)) {

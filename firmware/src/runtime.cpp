@@ -90,6 +90,29 @@ bool number(const char* s, const char* prefix, long& result, long min, long max,
   if (errno || *end || value < min || value > max) return false;
   result = value; return true;
 }
+bool ledColor(const char* text, uint8_t& r, uint8_t& g, uint8_t& b) {
+  if (strlen(text) != 6 || strspn(text, "0123456789abcdefABCDEF") != 6) return false;
+  char part[3] = {text[0], text[1], 0}; r = uint8_t(strtoul(part,nullptr,16));
+  part[0]=text[2]; part[1]=text[3]; g = uint8_t(strtoul(part,nullptr,16));
+  part[0]=text[4]; part[1]=text[5]; b = uint8_t(strtoul(part,nullptr,16)); return true;
+}
+bool ledEffect(const char* text, UserSettings& settings) {
+  char copy[100]{}; strncpy(copy,text,sizeof(copy)-1); char* save=nullptr;
+  char* token=strtok_r(copy," ",&save); if (!token || strcmp(token,"LED")) return false;
+  token=strtok_r(nullptr," ",&save); if (!token || strcmp(token,"FX")) return false;
+  token=strtok_r(nullptr," ",&save); if (!token) return false;
+  struct Name { const char* name; UserSettings::LedPattern value; };
+  const Name names[]={{"SOLID",UserSettings::LedPattern::Solid},{"RAINBOW",UserSettings::LedPattern::Rainbow},{"COLOR_WAVE",UserSettings::LedPattern::ColorWave},{"BREATHING",UserSettings::LedPattern::Breathing},{"COMET",UserSettings::LedPattern::Comet},{"STATIC_GRADIENT",UserSettings::LedPattern::StaticGradient},{"AURORA",UserSettings::LedPattern::Aurora},{"PROGRESS",UserSettings::LedPattern::Progress}};
+  bool known=false; for (const auto& item:names) if (!strcmp(token,item.name)) { settings.ledPattern=item.value; known=true; }
+  if (!known) return false;
+  char* primary=strtok_r(nullptr," ",&save); char* secondary=strtok_r(nullptr," ",&save); char* bright=strtok_r(nullptr," ",&save); char* speed=strtok_r(nullptr," ",&save); char* direction=strtok_r(nullptr," ",&save); char* progress=strtok_r(nullptr," ",&save);
+  if (!primary || !secondary || !bright || !speed || !direction || progress==nullptr && settings.ledPattern==UserSettings::LedPattern::Progress) return false;
+  if (!ledColor(primary,settings.red,settings.green,settings.blue) || !ledColor(secondary,settings.secondaryRed,settings.secondaryGreen,settings.secondaryBlue)) return false;
+  char* end=nullptr; long b=strtol(bright,&end,10); if (*end || b<0 || b>255) return false; long v=strtol(speed,&end,10); if (*end || v<1 || v>255) return false; long d=strtol(direction,&end,10); if (*end || (d!=0 && d!=1)) return false;
+  settings.brightness=uint8_t(b); settings.effectSpeed=uint8_t(v); settings.effectDirection=uint8_t(d); settings.ledOn=true; settings.automaticLights=false;
+  if (progress) { long p=strtol(progress,&end,10); if (*end || p<0 || p>100) return false; settings.progress=uint8_t(p); }
+  return true;
+}
 bool numbers(const char* s, const char* prefix, long* values, size_t count) {
   const size_t n = strlen(prefix);
   if (strncmp(s, prefix, n)) return false;
@@ -205,6 +228,10 @@ void handleCommand(const char* s) {
     settings.ledOn = false; settings.automaticLights = false;
     if (saveSettings(settings, "OK LED OFF") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
   }
+  if (!strncmp(s, "LED FX ", 7)) {
+    if (!ledEffect(s, settings)) { ble::emit("ERR LED EFFECT"); return; }
+    if (saveSettings(settings, "OK LED FX") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
+  }
   if (!strcmp(s, "LED AUTO")) {
     settings.ledOn = false; settings.automaticLights = true;
     if (saveSettings(settings, "OK LED AUTO") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
@@ -214,7 +241,7 @@ void handleCommand(const char* s) {
   }
   if (numbers(s, "LED RGB ", values, 3)) {
     for (long channel : values) if (channel < 0 || channel > 255) { ble::emit("ERR RANGE 0..255"); return; }
-    settings.red=uint8_t(values[0]); settings.green=uint8_t(values[1]); settings.blue=uint8_t(values[2]); settings.ledOn=true; settings.automaticLights=false;
+    settings.red=uint8_t(values[0]); settings.green=uint8_t(values[1]); settings.blue=uint8_t(values[2]); settings.ledPattern=UserSettings::LedPattern::Solid; settings.ledOn=true; settings.automaticLights=false;
     if (saveSettings(settings, "OK LED RGB") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
   }
   if (numbers(s, "QUIET ", values, 2) && values[0] >= 0 && values[0] < 1440 && values[1] >= 0 && values[1] < 1440) {

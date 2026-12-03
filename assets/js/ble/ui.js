@@ -21,6 +21,31 @@ import { createDevicePanel } from '../device-panel.js';
   const panel = createDevicePanel({ ble, send: command => sendCommand(command) });
   let ledHardware = "unknown";
   let lastLedAcknowledgement = null;
+  const effectDots = Array.from({ length: 16 }, (_, index) => {
+    const dot = document.createElement('span'); dot.className = 'led-preview-dot';
+    const angle = index / 16 * Math.PI * 2 - Math.PI / 2;
+    dot.style.left = `${50 + Math.cos(angle) * 42}%`; dot.style.top = `${50 + Math.sin(angle) * 42}%`;
+    document.querySelector('#led-preview')?.append(dot); return dot;
+  });
+  let previewTime = 0;
+  function hexRgb(value) { return value.match(/[0-9a-f]{2}/gi).map(item => Number.parseInt(item, 16)); }
+  function previewFrame(time) {
+    previewTime = time / 1000;
+    const pattern = $('#led-effect-pattern').value, [r,g,b] = hexRgb($('#led-effect-primary').value), [r2,g2,b2] = hexRgb($('#led-effect-secondary').value);
+    const brightness = Number($('#led-effect-brightness').value) / 255, speed = Number($('#led-effect-speed').value) / 100, direction = Number($('#led-effect-direction').value) ? 1 : -1;
+    effectDots.forEach((dot, index) => {
+      const position = index / effectDots.length, phase = position + previewTime * speed * direction * .35; let color = [r,g,b], level = 1;
+      if (pattern === 'RAINBOW' || pattern === 'AURORA') { const hue = (phase + (pattern === 'AURORA' ? .48 : 0)) % 1; const i = Math.floor(hue*6), f=hue*6-i, q=1-f; color=[[1,f,0],[q,1,0],[0,1,f],[0,q,1],[f,0,1],[1,0,q]][(i+6)%6].map(v=>Math.round(v*255)); }
+      if (pattern === 'COLOR_WAVE') { const t=(Math.sin(phase*6.283)+1)/2; color=[r+(r2-r)*t,g+(g2-g)*t,b+(b2-b)*t]; }
+      if (pattern === 'STATIC_GRADIENT') { const t=position; color=[r+(r2-r)*t,g+(g2-g)*t,b+(b2-b)*t]; }
+      if (pattern === 'BREATHING') level=.15+.85*(Math.sin(previewTime*speed*2+Math.PI/2)+1)/2;
+      if (pattern === 'COMET') { const d=(phase%1+1)%1; const distance=(d-position+1)%1; level=distance<.28?1-distance/.28:.02; }
+      if (pattern === 'PROGRESS') { const active=Math.ceil(Number($('#led-effect-progress').value)/100*16); level=index<active?1:.03; color=index<active?[r,g,b]:[r2,g2,b2]; }
+      const rgb=color.map(channel=>Math.max(0,Math.min(255,Math.round(channel*level*brightness)))); dot.style.background=`rgb(${rgb.join(',')})`; dot.style.boxShadow=`0 0 ${Math.max(3,rgb.reduce((a,v)=>a+v,0)/80)}px rgb(${rgb.join(',')})`;
+    });
+    requestAnimationFrame(previewFrame);
+  }
+  requestAnimationFrame(previewFrame);
 
   const connectButton = $("#ble-connect");
   const disconnectButton = $("#ble-disconnect");
@@ -245,6 +270,19 @@ import { createDevicePanel } from '../device-panel.js';
     userCommand("LED OFF");
   });
   $("#ble-led-auto").addEventListener("click", () => userCommand('LED AUTO'));
+  function updateEffectForm() {
+    const pattern = $('#led-effect-pattern').value;
+    $('#led-effect-progress-field').hidden = pattern !== 'PROGRESS';
+    $('#led-effect-brightness-value').textContent = $('#led-effect-brightness').value;
+    $('#led-effect-speed-value').textContent = $('#led-effect-speed').value;
+  }
+  ['led-effect-pattern','led-effect-primary','led-effect-secondary','led-effect-brightness','led-effect-speed','led-effect-direction','led-effect-progress'].forEach(id => $(('#'+id)).addEventListener('input', updateEffectForm));
+  $('#led-effect-apply').addEventListener('click', () => {
+    const color = value => hexRgb(value).map(channel => channel.toString(16).padStart(2,'0')).join('');
+    const pattern = $('#led-effect-pattern').value;
+    userCommand(`LED FX ${pattern} ${color($('#led-effect-primary').value)} ${color($('#led-effect-secondary').value)} ${$('#led-effect-brightness').value} ${$('#led-effect-speed').value} ${$('#led-effect-direction').value} ${pattern === 'PROGRESS' ? $('#led-effect-progress').value : 0}`);
+  });
+  updateEffectForm();
 
   renderChannels();
   const platform = ble.platformInfo();

@@ -1,0 +1,9 @@
+#pragma once
+#include "processing.h"
+
+namespace rhea { namespace led {
+// Renders one frame into the supplied RGB buffer. The buffer is deliberately
+// fixed-size: no heap allocation is needed while BLE and sensors are active.
+void render(const UserSettings& settings, LightEffect signal, uint32_t nowMs,
+            uint32_t* pixels, size_t count);
+}}

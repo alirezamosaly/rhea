@@ -127,6 +127,10 @@ struct UserSettings {
   uint8_t red = 0, green = 0, blue = 0, brightness = 30;
   bool ledOn = false;
   bool automaticLights = true;
+  enum class LedPattern : uint8_t { Solid, Rainbow, ColorWave, Breathing, Comet, StaticGradient, Aurora, Progress };
+  LedPattern ledPattern = LedPattern::Solid;
+  uint8_t secondaryRed = 0, secondaryGreen = 100, secondaryBlue = 255;
+  uint8_t effectSpeed = 100, effectDirection = 1, cometTail = 5, progress = 0;
 };
 bool validSettings(const UserSettings& settings);
 bool inQuietHours(uint16_t minute, uint16_t start, uint16_t end);

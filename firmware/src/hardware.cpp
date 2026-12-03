@@ -2,6 +2,7 @@
 #include "hardware.h"
 #include "config.h"
 #include "transport.h"
+#include "led_effects.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_MPR121.h>
@@ -101,24 +102,13 @@ MotionState motion(uint32_t now) {
 }
 void light(const UserSettings& settings, LightEffect effect, uint32_t now) {
 #if ENABLE_LED_RING
-  static uint32_t lastColor = UINT32_MAX;
-  static uint8_t lastBrightness = 0;
-  uint8_t red = settings.red, green = settings.green, blue = settings.blue;
-  bool on = settings.ledOn;
-  if (effect != LightEffect::None && settings.automaticLights) {
-    on = (now/500)%2 == 0;
-    switch (effect) {
-      case LightEffect::Error: red=255; green=0; blue=0; break;
-      case LightEffect::Calibration: red=100; green=0; blue=255; break;
-      case LightEffect::Event: red=0; green=180; blue=80; break;
-      default: red=0; green=100; blue=255; break;
-    }
-  }
-  const uint32_t color = on ? ring.Color(red, green, blue) : 0;
-  const uint8_t brightness = std::min(settings.brightness, uint8_t(LED_BRIGHTNESS_LIMIT));
-  if (color == lastColor && brightness == lastBrightness) return;
-  ring.setBrightness(brightness); ring.fill(color); ring.show();
-  lastColor = color; lastBrightness = brightness;
+  static uint32_t pixels[LED_COUNT]{}; static uint32_t lastFrame=UINT32_MAX;
+  const bool dynamic = settings.ledPattern != UserSettings::LedPattern::Solid || effect != LightEffect::None;
+  if (dynamic && uint32_t(now-lastFrame) < 33) return;
+  led::render(settings,effect,now,pixels,LED_COUNT);
+  bool changed=dynamic || lastFrame==UINT32_MAX;
+  for (size_t i=0;i<LED_COUNT;++i) { if (ring.getPixelColor(i)!=pixels[i]) changed=true; ring.setPixelColor(i,pixels[i]); }
+  if (changed) ring.show(); lastFrame=now;
 #endif
 }
 } }

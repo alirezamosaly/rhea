@@ -11,6 +11,9 @@ test('legacy protocol, UUIDs and maximum packet sizes remain compatible', () => 
   assert.equal(parse('A,-2000,0,2000').unit, 'mg');
   assert.equal(parse('PONG').type, 'pong');
   assert.equal(parse('LED DRY RUN').type, 'status');
+  assert.equal(BLE_PROTOCOL.maxCommandBytes, 64);
+  assert.equal(parse('OK LED FX').type, 'command-response');
+  assert.equal(parse('ERR LED EFFECT').type, 'firmware-error');
 });
 test('raw frames, device IDs, volume, quality, calibration and event times', () => {
   assert.equal(parse('ID ABCDEF123456').id, 'ABCDEF123456');
@@ -34,6 +37,7 @@ test('malformed, oversized and out-of-range packets are rejected', () => {
 test('command confirmations match the requested operation', () => {
   assert.equal(expectedReply('LED OFF', parse('OK LED RGB')), false);
   assert.equal(expectedReply('LED OFF', parse('OK LED OFF')), true);
+  assert.equal(expectedReply('LED FX RAINBOW 60866e 00aaff 30 100 1 0', parse('OK LED FX')), true);
   assert.equal(expectedReply('RAW INTERVAL 1000', parse('OK RAW 1000')), true);
   assert.equal(expectedReply('CAL POINT 200', parse('OK CAL POINT')), true);
   assert.equal(expectedReply('PING', parse('ERR EVENT BUFFER')), false);

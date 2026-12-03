@@ -175,6 +175,14 @@ p { margin: 0 0 1rem; }
 .ble-controls input[type='range'] { width: 100%; }
 .ble-led-off, .ble-led-auto { grid-column: auto; }
 .device-panel { margin-top: 1.5rem; }
+.led-effect-editor { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border, #e5e9e3); }
+.led-effect-layout { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 1.5rem; align-items: center; }
+.led-preview { width: 180px; height: 180px; margin: auto; border-radius: 50%; position: relative; background: radial-gradient(circle, #151a18 0 52%, transparent 53%); }
+.led-preview-dot { width: 12px; height: 12px; border-radius: 50%; position: absolute; transform: translate(-50%, -50%); transition: background .08s linear, box-shadow .08s linear; }
+.led-effect-fields { display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: .75rem; }
+.led-effect-fields label { display: grid; gap: .3rem; }
+.led-effect-fields button, .led-effect-fields label:last-of-type { grid-column: 1 / -1; }
+@media (max-width: 640px) { .led-effect-layout { grid-template-columns: 1fr; } .led-effect-fields { grid-template-columns: 1fr; } }
 .device-readings { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
 .device-readings > div { display: grid; gap: .4rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: .5rem; background: #f6f8f6; }
 .device-readings > div > span, .device-readings small { color: var(--muted); font-size: var(--text-sm); }

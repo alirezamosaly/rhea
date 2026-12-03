@@ -10,7 +10,7 @@ constexpr char accelerationUuid[] = "baea0004-4f67-4f64-9b8d-773e7c341001";
 constexpr char rawUuid[] = "baea0005-4f67-4f64-9b8d-773e7c341001";
 constexpr unsigned touchChannelCount = 12;
 constexpr unsigned maxMessageBytes = 20;
-constexpr unsigned maxCommandBytes = 39;
+constexpr unsigned maxCommandBytes = 64;
 constexpr unsigned capacityMl = 1000;
 constexpr char accelerationUnit[] = "mg";
 } }

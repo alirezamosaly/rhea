@@ -195,6 +195,23 @@
               <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
               <button class="button-secondary ble-led-auto" id="ble-led-auto" type="button" data-ble-command disabled>Automatische Signale aktivieren</button>
             </div>
+            <div class="led-effect-editor" aria-labelledby="led-effect-heading">
+              <div class="eyebrow muted" id="led-effect-heading">EFFECT ENGINE</div>
+              <div class="led-effect-layout">
+                <div class="led-preview" id="led-preview" aria-label="Vorschau des LED-Rings"></div>
+                <div class="led-effect-fields">
+                  <label>Muster<select id="led-effect-pattern"><option value="SOLID">Solid Color</option><option value="RAINBOW">Rainbow</option><option value="COLOR_WAVE">Color Wave</option><option value="BREATHING">Breathing</option><option value="COMET">Comet</option><option value="STATIC_GRADIENT">Static Gradient</option><option value="AURORA">Aurora</option><option value="PROGRESS">Progress</option></select></label>
+                  <label>Primärfarbe<input id="led-effect-primary" type="color" value="#60866e"></label>
+                  <label>Sekundärfarbe<input id="led-effect-secondary" type="color" value="#00aaff"></label>
+                  <label>Helligkeit <output id="led-effect-brightness-value">30</output><input id="led-effect-brightness" type="range" min="0" max="255" value="30"></label>
+                  <label>Geschwindigkeit <output id="led-effect-speed-value">100</output><input id="led-effect-speed" type="range" min="1" max="255" value="100"></label>
+                  <label>Richtung<select id="led-effect-direction"><option value="1">Vorwärts</option><option value="0">Rückwärts</option></select></label>
+                  <label id="led-effect-progress-field" hidden>Fortschritt (%)<input id="led-effect-progress" type="number" min="0" max="100" value="50"></label>
+                  <button class="button-primary" id="led-effect-apply" type="button" data-ble-command disabled>Muster an Flasche senden</button>
+                </div>
+              </div>
+              <p class="muted">Die Vorschau läuft lokal. Beim Senden wird nur die Konfiguration übertragen; die Animation berechnet die Firmware autonom.</p>
+            </div>
 
                 <p>Die App-Einstellungen werden erst durch „An Flasche senden“ übernommen. Die Flasche speichert sie und erinnert auch ohne Verbindung.</p>
                 <div class="device-fields"><label>Intervall (Minuten, 0 = aus)<input id="device-reminder" type="number" min="0" max="1440" value="0"></label><label>Ruhezeit ab<input id="device-quiet-start" type="time" value="22:00"></label><label>Ruhezeit bis<input id="device-quiet-end" type="time" value="08:00"></label></div>

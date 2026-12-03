@@ -9,7 +9,7 @@ export const BLE_PROTOCOL = Object.freeze({
   "rawUuid": "baea0005-4f67-4f64-9b8d-773e7c341001",
   "touchChannelCount": 12,
   "maxMessageBytes": 20,
-  "maxCommandBytes": 39,
+  "maxCommandBytes": 64,
   "capacityMl": 1000,
   "accelerationUnit": "mg"
 });
