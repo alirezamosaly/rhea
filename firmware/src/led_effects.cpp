@@ -36,7 +36,14 @@ void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* p
     Color c=base(active,i,n,phase); float level=1.0f;
     switch(active.ledPattern) {
       case UserSettings::LedPattern::Breathing: level=0.15f+0.85f*(0.5f+0.5f*std::sin(phase*6.283185f)); break;
-      case UserSettings::LedPattern::Comet: { float head=std::fmod(phase*float(n)+float(n),float(n)); float d=std::fmod(head-float(i)+float(n),float(n)); level=d<=active.cometTail?1.0f-d/std::max<uint8_t>(1,active.cometTail):0.02f; c={active.red,active.green,active.blue}; break; }
+      case UserSettings::LedPattern::Comet: {
+        float head=std::fmod(phase*float(n),float(n));
+        if (head<0) head+=float(n);
+        float d=head-float(i);
+        if (d<0) d+=float(n);
+        level=d<=active.cometTail?1.0f-d/std::max<uint8_t>(1,active.cometTail):0.02f;
+        c={active.red,active.green,active.blue}; break;
+      }
       case UserSettings::LedPattern::Progress: level=(i < (size_t(active.progress)*n+99)/100)?1.0f:0.03f; c=i < (size_t(active.progress)*n+99)/100?Color{active.red,active.green,active.blue}:Color{active.secondaryRed,active.secondaryGreen,active.secondaryBlue}; break;
       default: break;
     }

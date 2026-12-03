@@ -1,5 +1,7 @@
 #include "processing.h"
 #include "storage.h"
+#include "config.h"
+#include "led_effects.h"
 #include "Preferences.h"
 #include <iostream>
 #include <stdexcept>
@@ -148,6 +150,17 @@ int main() {
     lights.request(LightEffect::Reminder,0,1000); check(lights.active(10)==LightEffect::Calibration);
     check(lights.active(100)==LightEffect::None);
     lights.request(LightEffect::Error,101,100); check(lights.active(102)==LightEffect::Error);
+  });
+  test("reverse comet wraps without writing outside the LED buffer", [&] {
+    struct GuardedPixels { uint32_t before; uint32_t values[LED_COUNT]; uint32_t after; };
+    GuardedPixels pixels{0x12345678, {}, 0x87654321};
+    UserSettings settings;
+    settings.ledOn = true; settings.ledPattern = UserSettings::LedPattern::Comet;
+    settings.red = 255; settings.brightness = 255; settings.effectSpeed = 100;
+    settings.effectDirection = 0; settings.cometTail = 5;
+    led::render(settings, LightEffect::None, 1250, pixels.values, LED_COUNT);
+    check(pixels.before == 0x12345678 && pixels.after == 0x87654321);
+    check((pixels.values[12] >> 16) == 64 && (pixels.values[13] >> 16) == 1);
   });
   test("persistent restart, full buffer, ACK retries and failed writes", [&] {
     fake::nvs.clear(); Storage s; check(s.begin("123456789ABC")); check(s.calibration(model()));

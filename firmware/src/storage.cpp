@@ -19,10 +19,26 @@ struct LegacyPersistentData {
   BottleEvent events[EventCapacity]{}; uint32_t nextEventId = 1, progressDay = 0, confirmedTodayMl = 0;
   uint8_t eventCount = 0; bool eventGap = false; uint32_t checksum = 0;
 };
+// Journal candidates are large; keep migration scratch out of loopTask's stack.
+PersistentData beginCandidate{};
+LegacyPersistentData legacyCandidate{};
 uint32_t legacyChecksum(const LegacyPersistentData& data) {
   const auto* bytes=reinterpret_cast<const uint8_t*>(&data); uint32_t hash=2166136261U;
   for (size_t i=0;i<offsetof(LegacyPersistentData,checksum);++i) hash=(hash^bytes[i])*16777619U;
   return hash;
+}
+void resetCandidate(PersistentData& candidate, const char* id) {
+  std::memset(&candidate, 0, sizeof(candidate));
+  candidate.version = 1;
+  candidate.hardwareRevision = HARDWARE_REVISION;
+  std::memcpy(candidate.deviceId, id, sizeof(candidate.deviceId));
+  candidate.calibration.enabledMask = uint16_t((1U << Channels)-1);
+  candidate.settings = UserSettings{};
+  candidate.nextEventId = 1;
+}
+void resetCalibration(Calibration& calibration) {
+  std::memset(&calibration, 0, sizeof(calibration));
+  calibration.enabledMask = uint16_t((1U << Channels)-1);
 }
 void migrateSettings(UserSettings& target, const LegacySettings& source) {
   target.goalMl=source.goalMl; target.reminderMinutes=source.reminderMinutes; target.quietStart=source.quietStart;
@@ -37,21 +53,22 @@ bool Storage::begin(const char* id) {
   ready_ = preferences.begin("rhea-v1", false);
   if (!ready_) return false;
   bool loaded = false;
-  PersistentData candidate{};
+  PersistentData& candidate = beginCandidate;
+  resetCandidate(candidate, id);
   for (const char* key : {"slot0", "slot1"}) {
     const size_t size = preferences.getBytesLength(key);
     if (!size) continue;
     if (size != sizeof(candidate)) {
-      LegacyPersistentData legacy{};
+      LegacyPersistentData& legacy = legacyCandidate;
       if (size == sizeof(legacy) && preferences.getBytes(key, &legacy, sizeof(legacy)) == sizeof(legacy) &&
           legacy.version == 1 && legacy.checksum == legacyChecksum(legacy) && !std::memcmp(legacy.deviceId,id,sizeof(legacy.deviceId)) &&
           legacy.eventCount <= EventCapacity) {
-        candidate = PersistentData{}; candidate.version=1; candidate.hardwareRevision=HARDWARE_REVISION;
+        resetCandidate(candidate, id);
         candidate.generation=legacy.generation; std::memcpy(candidate.deviceId,legacy.deviceId,sizeof(candidate.deviceId));
         candidate.calibration=legacy.calibration; migrateSettings(candidate.settings,legacy.settings);
         std::memcpy(candidate.events,legacy.events,sizeof(candidate.events)); candidate.nextEventId=legacy.nextEventId;
         candidate.progressDay=legacy.progressDay; candidate.confirmedTodayMl=legacy.confirmedTodayMl; candidate.eventCount=legacy.eventCount; candidate.eventGap=legacy.eventGap;
-        if (legacy.hardwareRevision != HARDWARE_REVISION) candidate.calibration=Calibration{};
+        if (legacy.hardwareRevision != HARDWARE_REVISION) resetCalibration(candidate.calibration);
         data_=candidate; loaded=true; continue;
       }
       invalid_=true; continue;
@@ -68,7 +85,7 @@ bool Storage::begin(const char* id) {
       // A deliberate hardware/layout change invalidates calibration, not
       // already issued event IDs, pending history or user settings.
       candidate = data_; candidate.hardwareRevision = HARDWARE_REVISION;
-      candidate.calibration = Calibration{};
+      resetCalibration(candidate.calibration);
       if (!commit(candidate)) ready_ = false;
     }
     return ready_;
