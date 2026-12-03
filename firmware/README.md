@@ -6,14 +6,14 @@ Seeed Studio XIAO ESP32-S3, Arduino, PlatformIO. Standardbuild:
 pio run -d firmware
 ```
 
-Die optionale Umgebung `all_features` kompiliert MMA8451 und WS2812 zur Prüfung.
-Kein Upload wurde durchgeführt. Default: beide optionalen Komponenten aus.
+Der Standardbuild aktiviert den 16-LED-WS2812-Ring. Die Umgebung `all_features`
+aktiviert zusätzlich den optionalen MMA8451. Kein Upload wurde durchgeführt.
 
 ## Bestehende Verkabelung
 
 - MPR121: 3,3 V, gemeinsame Masse, Adresse 0x5A (ADD an GND).
 - SDA: D7/GPIO?, SCL: D8/GPIO?. IRQ weiterhin unbenutzt.
-- Optionaler WS2812: D1, GRB, 800 kHz, 24 LEDs; alternativ LED_COUNT=12.
+- WS2812-Ring: Dateneingang an XIAO D10, GRB, 800 kHz, 16 LEDs.
 - Optionaler MMA8451: gleicher I2C-Bus, Adresse 0x1D, Bereich +/-2 g.
 - USB-Serial: 115200 Baud; kein Warten auf einen geöffneten Monitor.
 

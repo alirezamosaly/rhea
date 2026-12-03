@@ -1,15 +1,14 @@
 #pragma once
-// Erst nach Anschluss und Pruefung der Hardware auf 1 setzen.
 #ifndef ENABLE_LED_RING
-#define ENABLE_LED_RING 0
+#define ENABLE_LED_RING 1
 #endif
 #ifndef ENABLE_MMA8451
 #define ENABLE_MMA8451 0
 #endif
 
-// Beide WS2812-Ringe verwenden denselben Treiber. Alternative: 12.
-#define LED_COUNT 24
-#define LED_PIN D1
+// CUQ WS2812 ring: 16 LEDs, data input connected to XIAO D10.
+#define LED_COUNT 16
+#define LED_PIN D10
 #define LED_INITIAL_BRIGHTNESS 30
 #define MMA_ADDRESS 0x1D
 #define MMA_INTERVAL_MS 100
