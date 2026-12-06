@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createDeviceStore } from '../assets/js/device-store.js';
 import { migrateHydration, mergeBottleDrink, dayTotal, todayKey, daysBetween } from '../assets/js/hydration.js';
 import { createRecorder, toCsv, toTextLog, MAX_SAMPLES } from '../assets/js/diagnostics.js';
+import { isProtocolEntryRecent, PROTOCOL_PAGE_SIZE, PROTOCOL_RETENTION_MS, createProtocolLogStore } from '../assets/js/protocol-log.js';
 import { calibrationPoints } from '../assets/js/device-panel.js';
 const event = { deviceId: 'ABCDEF123456', id: '00000001', kind: 'removal', amountMl: 200, epochSeconds: null };
 function memory() { const data=new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value) }; }
@@ -58,4 +59,20 @@ test('TXT protocol export includes status and firmware entries with timestamps',
   assert.match(text,/Exportiert: 2026-12-06T09:01:00.000Z/);
   assert.match(text,/2026-12-06T09:00:00.000Z \[Status\] \[success\] Verbunden\./);
   assert.match(text,/2026-12-06T09:00:01.000Z \[Flasche\] STATUS READY/);
+});
+test('protocol retention spans 24 hours and TXT export is not capped at 100 entries', () => {
+  const timestamp=Date.now(), entries=Array.from({length:125},(_,index)=>({
+    timestamp:new Date(timestamp-index*1000).toISOString(),
+    source:'Flasche',message:`STATUS ${index}`,tone:'',
+  }));
+  assert.equal(PROTOCOL_PAGE_SIZE,500);
+  assert.equal(isProtocolEntryRecent(timestamp-PROTOCOL_RETENTION_MS+1,timestamp),true);
+  assert.equal(isProtocolEntryRecent(timestamp-PROTOCOL_RETENTION_MS-1,timestamp),false);
+  const text=toTextLog(entries);
+  assert.match(text,/Einträge: 125/);
+  assert.match(text,/STATUS 124/);
+});
+test('protocol store rejects invalid entries before attempting persistence', async () => {
+  const store=createProtocolLogStore(null,null);
+  await assert.rejects(store.append({message:'malformed'}),/Ungültiger Protokolleintrag/);
 });

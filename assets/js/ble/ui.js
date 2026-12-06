@@ -1,6 +1,7 @@
 import { createCommandQueue } from './commands.js';
 import { createDevicePanel } from '../device-panel.js';
 import { download, toTextLog } from '../diagnostics.js';
+import { createProtocolLogStore, PROTOCOL_PAGE_SIZE } from '../protocol-log.js';
 import { lightCommand } from './lights.js';
 
 (() => {
@@ -15,7 +16,15 @@ import { lightCommand } from './lights.js';
     channel,
     touched: false,
   }));
-  const log = [];
+  const logStore = createProtocolLogStore(window.indexedDB, window.IDBKeyRange);
+  let log = [];
+  let logStorageAvailable = true;
+  let logReady = false;
+  let onLatestLogPage = true;
+  let pendingNewerCount = 0;
+  let entrySequence = 0;
+  let pendingLogEntries = [];
+  let logWrites = Promise.resolve();
   let connected = false;
   let busy = false;
   let disconnectCount = 0;
@@ -67,30 +76,119 @@ import { lightCommand } from './lights.js';
   const statusElement = $("#ble-connection-status");
   const logElement = $("#ble-event-log");
   const touchGrid = $("#ble-touch-grid");
+  const logStorageNote = $("#ble-log-storage-note");
+  const logExportButton = $("#ble-log-export");
+  const logNewerButton = $("#ble-log-newer");
+  const logOlderButton = $("#ble-log-older");
+
+  function renderLogEntry(item) {
+    const row = document.createElement("li");
+    row.className = item.tone;
+    const time = document.createElement("time");
+    time.dateTime = item.timestamp;
+    time.textContent = item.time;
+    const label = document.createElement("strong");
+    label.textContent = item.source;
+    const text = document.createElement("span");
+    text.textContent = item.message;
+    row.append(time, label, text);
+    return row;
+  }
+
+  function showLogStorageError(error) {
+    logStorageAvailable = false;
+    logStorageNote.hidden = false;
+    logStorageNote.textContent = `Protokoll konnte nicht dauerhaft gespeichert werden: ${error.message}`;
+  }
+
+  function renderLog(entries) {
+    if (!entries.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "Noch keine Protokolleinträge vorhanden.";
+      logElement.replaceChildren(empty);
+    } else logElement.replaceChildren(...entries.map(renderLogEntry));
+    logOlderButton.hidden = entries.length < PROTOCOL_PAGE_SIZE || !Number.isSafeInteger(entries[entries.length - 1]?.id);
+    logNewerButton.hidden = onLatestLogPage;
+    logNewerButton.textContent = pendingNewerCount
+      ? `Neueste Einträge anzeigen (${pendingNewerCount} neu)`
+      : "Neueste Einträge anzeigen";
+  }
+
+  async function restoreLog() {
+    try {
+      await logStore.pruneExpired();
+      await logWrites;
+      const saved = await logStore.loadLatest();
+      const savedIds = new Set(saved.map(entry => entry.entryId));
+      const pending = pendingLogEntries.filter(entry => !savedIds.has(entry.entryId));
+      log = [...saved, ...pending].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, PROTOCOL_PAGE_SIZE);
+    } catch (error) {
+      showLogStorageError(error);
+      log = pendingLogEntries.slice(0, PROTOCOL_PAGE_SIZE);
+    } finally {
+      pendingLogEntries = [];
+      logReady = true;
+      renderLog(log);
+    }
+  }
+  const logRestore = restoreLog();
+  setInterval(() => { void logStore.pruneExpired().catch(showLogStorageError); }, 60 * 60 * 1000);
 
   function addLog(source, message, tone = "") {
     const now = new Date();
     const entry = {
+      entryId: `${now.getTime()}-${++entrySequence}-${Math.random().toString(36).slice(2)}`,
       timestamp: now.toISOString(),
       time: now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
       source,
       message,
       tone,
     };
-    log.unshift(entry);
-    log.splice(100);
-    logElement.replaceChildren(...log.map(item => {
-      const row = document.createElement("li");
-      row.className = item.tone;
-      const time = document.createElement("time");
-      time.textContent = item.time;
-      const label = document.createElement("strong");
-      label.textContent = item.source;
-      const text = document.createElement("span");
-      text.textContent = item.message;
-      row.append(time, label, text);
-      return row;
-    }));
+    if (!logReady) pendingLogEntries.push(entry);
+    else if (onLatestLogPage) {
+      if (!log.length) logElement.replaceChildren();
+      log.unshift(entry);
+      logElement.prepend(renderLogEntry(entry));
+      if (log.length > PROTOCOL_PAGE_SIZE) {
+        log.pop();
+        logElement.lastElementChild?.remove();
+      }
+      logOlderButton.hidden = log.length < PROTOCOL_PAGE_SIZE;
+    } else {
+      pendingNewerCount++;
+      logNewerButton.hidden = false;
+      logNewerButton.textContent = `Neueste Einträge anzeigen (${pendingNewerCount} neu)`;
+    }
+    if (logStorageAvailable) {
+      logWrites = logWrites.then(() => logStore.append(entry)).catch(showLogStorageError);
+    }
+  }
+
+  async function showLatestLogPage() {
+    logNewerButton.disabled = true;
+    try {
+      await logRestore;
+      await logWrites;
+      log = await logStore.loadLatest();
+      onLatestLogPage = true;
+      pendingNewerCount = 0;
+      renderLog(log);
+    } catch (error) { showLogStorageError(error); }
+    finally { logNewerButton.disabled = false; }
+  }
+  async function showOlderLogPage() {
+    if (!log.length) return;
+    if (!Number.isSafeInteger(log[log.length - 1].id)) { logOlderButton.hidden = true; return; }
+    logOlderButton.disabled = true;
+    try {
+      await logWrites;
+      const older = await logStore.loadBefore(log[log.length - 1]);
+      if (!older.length) { logOlderButton.hidden = true; return; }
+      log = older;
+      onLatestLogPage = false;
+      renderLog(log);
+    } catch (error) { showLogStorageError(error); }
+    finally { logOlderButton.disabled = false; }
   }
 
   function renderChannels() {
@@ -283,8 +381,17 @@ import { lightCommand } from './lights.js';
 
   connectButton.addEventListener("click", connect);
   disconnectButton.addEventListener("click", disconnect);
-  $("#ble-log-export").addEventListener("click", () => {
-    download("rhea-ble-protokoll.txt", toTextLog(log), "text/plain;charset=utf-8");
+  logNewerButton.addEventListener("click", showLatestLogPage);
+  logOlderButton.addEventListener("click", showOlderLogPage);
+  logExportButton.addEventListener("click", async () => {
+    logExportButton.disabled = true;
+    try {
+      await logRestore;
+      await logWrites;
+      if (!logStorageAvailable) throw new Error("Der lokale Protokollspeicher ist nicht verfügbar; ein vollständiger Export ist nicht möglich.");
+      download("rhea-ble-protokoll.txt", toTextLog(await logStore.loadAllRecent()), "text/plain;charset=utf-8");
+    } catch (error) { showLogStorageError(error); }
+    finally { logExportButton.disabled = false; }
   });
   pingButton.addEventListener("click", () => userCommand("PING"));
   $('#open-bottle-lights').addEventListener('click', () => {
