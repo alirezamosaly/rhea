@@ -1,5 +1,6 @@
 import { createCommandQueue } from './commands.js';
 import { createDevicePanel } from '../device-panel.js';
+import { download, toTextLog } from '../diagnostics.js';
 import { lightCommand } from './lights.js';
 
 (() => {
@@ -68,8 +69,10 @@ import { lightCommand } from './lights.js';
   const touchGrid = $("#ble-touch-grid");
 
   function addLog(source, message, tone = "") {
+    const now = new Date();
     const entry = {
-      time: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      timestamp: now.toISOString(),
+      time: now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
       source,
       message,
       tone,
@@ -114,6 +117,7 @@ import { lightCommand } from './lights.js';
   function setStatus(message, tone = "") {
     statusElement.textContent = message;
     statusElement.className = `ble-connection-status${tone ? ` ${tone}` : ""}`;
+    addLog("Status", message, tone);
   }
 
   function describeError(error) {
@@ -279,6 +283,9 @@ import { lightCommand } from './lights.js';
 
   connectButton.addEventListener("click", connect);
   disconnectButton.addEventListener("click", disconnect);
+  $("#ble-log-export").addEventListener("click", () => {
+    download("rhea-ble-protokoll.txt", toTextLog(log), "text/plain;charset=utf-8");
+  });
   pingButton.addEventListener("click", () => userCommand("PING"));
   $('#open-bottle-lights').addEventListener('click', () => {
     $('#settings-modal').close();

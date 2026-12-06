@@ -241,9 +241,10 @@
                 <label><span><input id="raw-upright" type="checkbox"> Aufrechte und ruhige Lage selbst geprüft</span></label>
                 <p id="raw-count" role="status">0 / 12.000 Messwerte · Aufnahme aus</p>
                 <div class="sensor-table-wrap"><table class="sensor-table"><caption>Letzte Rohwerte pro Kanal</caption><thead><tr><th>Kanal</th><th>Filtered</th><th>Baseline</th><th>Differenz</th><th>Touch</th></tr></thead><tbody id="raw-table"></tbody></table></div>
-                          <ol class="ble-event-log" id="ble-event-log" aria-label="BLE-Ereignisprotokoll" aria-live="polite">
-              <li><span>Warte auf Verbindung und Firmwaremeldungen.</span></li>
-            </ol>
+                <button class="button-secondary" id="ble-log-export" type="button">Protokoll als TXT speichern</button>
+                <ol class="ble-event-log" id="ble-event-log" aria-label="BLE-Ereignisprotokoll" aria-live="polite">
+                  <li><span>Warte auf Verbindung und Firmwaremeldungen.</span></li>
+                </ol>
               </details>
             </div>
 

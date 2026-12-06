@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDeviceStore } from '../assets/js/device-store.js';
 import { migrateHydration, mergeBottleDrink, dayTotal, todayKey, daysBetween } from '../assets/js/hydration.js';
-import { createRecorder, toCsv, MAX_SAMPLES } from '../assets/js/diagnostics.js';
+import { createRecorder, toCsv, toTextLog, MAX_SAMPLES } from '../assets/js/diagnostics.js';
 import { calibrationPoints } from '../assets/js/device-panel.js';
 const event = { deviceId: 'ABCDEF123456', id: '00000001', kind: 'removal', amountMl: 200, epochSeconds: null };
 function memory() { const data=new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value) }; }
@@ -49,4 +49,13 @@ test('CSV quotes user labels, protects spreadsheet formulas and limits memory', 
   const recorder=createRecorder(); recorder.start();
   for (let i=0;i<MAX_SAMPLES;i++) assert.equal(recorder.add({channel:0}),true);
   assert.equal(recorder.add({channel:0}),false); assert.equal(recorder.active,false); assert.equal(recorder.count,MAX_SAMPLES);
+});
+test('TXT protocol export includes status and firmware entries with timestamps', () => {
+  const text=toTextLog([
+    {timestamp:'2026-12-06T09:00:00.000Z',source:'Status',tone:'success',message:'Verbunden.'},
+    {timestamp:'2026-12-06T09:00:01.000Z',source:'Flasche',tone:'',message:'STATUS READY'},
+  ],'2026-12-06T09:01:00.000Z');
+  assert.match(text,/Exportiert: 2026-12-06T09:01:00.000Z/);
+  assert.match(text,/2026-12-06T09:00:00.000Z \[Status\] \[success\] Verbunden\./);
+  assert.match(text,/2026-12-06T09:00:01.000Z \[Flasche\] STATUS READY/);
 });

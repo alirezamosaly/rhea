@@ -10,6 +10,16 @@ export function toCsv(rows) {
   const keys = Object.keys(rows[0]);
   return '\uFEFF' + [keys.map(csvCell).join(','), ...rows.map(row => keys.map(key => csvCell(row[key])).join(','))].join('\r\n') + '\r\n';
 }
+export function toTextLog(entries, exportedAt = new Date().toISOString()) {
+  const lines = [
+    'RHEA BLE-Protokoll',
+    `Exportiert: ${exportedAt}`,
+    `Einträge: ${entries.length}`,
+    '',
+    ...entries.map(entry => `${entry.timestamp} [${entry.source}]${entry.tone ? ` [${entry.tone}]` : ''} ${entry.message}`),
+  ];
+  return `${lines.join('\n')}\n`;
+}
 export function download(name, content, type = 'text/csv;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();
