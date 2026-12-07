@@ -75,7 +75,7 @@ Implementierung oder neue pauschale Hardwareannahme wurde eingeführt.
   lokal gesichert. Keine Nutzerlisten, privaten Tokens oder Service-Account-Schlüssel.
 - Schutz gegen Löschung eines später verknüpften/nicht anonymen Auth-Kontos.
 - Nur Produktbilder aus `website-paket/bilder`; das ursprüngliche Paket bleibt die
-  Quelle. Unterschiedliche Motive für Einstieg, Nutzung, Produkt und Designstudien.
+  Quelle. Unterschiedliche Motive für Einstieg, Nutzung, Produkt und Produktvisualisierungen.
   Wiederholungen von Produktfronten als Thumbnail/Warenkorbbild sind funktional nötig.
 - Shop: selbständige, lokal ausgelieferte WebGL-Ansicht hinter „3D-Ansicht starten“.
   Farbe ist mit Produktauswahl synchron, Drehen/Zoom/Reset und Tastatur bleiben
@@ -125,7 +125,7 @@ die inzwischen installierte Firebase-Entwicklungsumgebung.
 | 3D | Browser lädt Modell; Farbe, Pfeiltaste, Zoom und Synchronisierung geprüft | Kein CAD-/Material-/Fertigungsnachweis |
 | WebGL-Kontextverlust | Verständlicher Hinweis und Entladen erfolgreich geprüft | Nicht alle Geräte-/GPU-Kombinationen getestet |
 | Fehlende Emulatoren | Zähler „—“, Aktion gesperrt, Hinweis, keine produktiven Backendanfragen | SDK darf lokale Wiederverbindung versuchen |
-| Responsive | App, Designstudien, Startseite und Shop bei 320/390/768/1280 px ohne Überbreite; Shop auch mit geöffnetem 3D | Lokaler Chromium-Browser |
+| Responsive | App, Produktvisualisierungen, Startseite und Shop bei 320/390/768/1280 px ohne Überbreite; Shop auch mit geöffnetem 3D | Lokaler Chromium-Browser |
 | Cloud | Lesende CLI-/Verwaltungsabfragen erfolgreich | Keine produktiven Schreibtests |
 
 Prioritäten der verbleibenden Arbeit:

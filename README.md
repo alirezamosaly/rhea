@@ -146,7 +146,7 @@ schwarze Variante erhalten. Sämtliche Produktbilder kommen jetzt aus
 erhalten, werden aber nicht ausgeliefert. Die 3D-Ansicht im Shop lädt erst nach
 Klick, unterstützt Schwarz/Weiß, Maus, Touch und Tastatur und braucht keine
 externen Bibliotheken. Beim Schließen wird der iframe entladen. Modell und
-Abbildungen sind Designstudien, keine technische Validierung.
+Abbildungen sind Produktvisualisierungen, keine technische Validierung.
 
 Die vorhandene grüne transparente Wortmarke bleibt die ruhige Hauptmarke in
 Header, Footer und App. Die neue Datei `LOGO(Transparent-SCHRIFT).png` ist dazu

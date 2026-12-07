@@ -285,7 +285,7 @@ während Daten und Rules erhalten bleiben.
 | `/app`, `/app/`, `/app.html` | App `/app` |
 | `/shop`, `/shop/`, `/shop.html` | Produktseite `/shop` |
 | `/legal`, `/legal/`, `/legal.html` | Impressum und Datenschutz `/legal` |
-| `/rhea-hero`, `/rhea-hero/`, `/rhea-hero.html` | Designstudien `/rhea-hero` |
+| `/rhea-hero`, `/rhea-hero/`, `/rhea-hero.html` | Produktvisualisierungen `/rhea-hero` |
 | Neu: `/RHEA-3D`, `/RHEA-3D.html` | Eigenständige 3D-Ansicht `/RHEA-3D` |
 | Unbekannter Pfad | Vorhandene `404.html`, Status 404 |
 
