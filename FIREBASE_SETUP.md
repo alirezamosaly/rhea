@@ -23,8 +23,8 @@ Abrechnung und keine Anmeldung eines anderen Projektmitglieds wurden angelegt.
 | App Check | Firestore und Authentication jeweils UNENFORCED; kein Provider aktiviert oder geändert |
 | Abrechnung | Kein Abrechnungskonto verknüpft, `billingEnabled: false` |
 | Firestore-Ruleset | `a60537ab-fde1-4112-bb05-351088c6393f` |
-| Letztes Live-Release | `sites/rhea-119bb/releases/1796660603336000`, 7. Dezember 2026 |
-| Live-Version | `sites/rhea-119bb/versions/26a2f8a9ffbfe6c5`, 34 Dateien |
+| Letztes Live-Release | `sites/rhea-119bb/releases/1796661635450000`, 7. Dezember 2026 |
+| Live-Version | `sites/rhea-119bb/versions/13ee72b174f74b94`, 34 Dateien |
 
 Über `testIamPermissions` bestätigt: Projekt lesen; Hosting-Site lesen/ändern;
 Rules lesen/erstellen/Release aktualisieren; Firestore-Datenbank lesen sowie
@@ -244,15 +244,23 @@ Firebase meldete `Deploy complete`; die Live-Site lieferte anschließend die
 Trinkblume und die Teststeuerungen. Release
 `1796660603336000`, Version `26a2f8a9ffbfe6c5`.
 
-Beim Release am 7. Dezember wurde `/app` nicht schreibend geprüft; die Seite
-zeigte die Trinkblume und ihre Teststeuerungen. Bei künftigen Releases bleiben
-nicht schreibende Prüfungen von URLs, Assets, Zähler und 3D-Ansicht erforderlich.
-Produktive Schreibtests brauchen eine **eigene** Freigabe mit Testkennung,
-Rücknahme und Kontolöschung. Vorher keine produktiven Testkonten oder
-Testinteressen anlegen.
+**Weiterer Hosting-Release am 7. Dezember 2026:** Read-only-Audit,
+Produktionsbuild/-Guard und alle 50 JavaScript-/Buildtests waren erfolgreich.
+Mit Node 22.16.0 und Firebase CLI 15.37.0 wurde erneut ausschließlich Hosting
+veröffentlicht. Firebase meldete `Deploy complete`; Release
+`1796661635450000`, Version `13ee72b174f74b94` (34 Dateien). Der nicht
+schreibende Live-Smoke-Test unter `/app` bestätigte die Verlaufsliste mit vier
+Einträgen, den Button „Mehr anzeigen“ und alle 25 Achievements mit
+Piktogrammplätzen. Firestore-Rules, Zähler, Konten und andere Cloud-Ressourcen
+blieben unverändert.
+
+Bei künftigen Releases bleiben nicht schreibende Prüfungen von URLs, Assets,
+Zähler und 3D-Ansicht erforderlich. Produktive Schreibtests brauchen eine
+**eigene** Freigabe mit Testkennung, Rücknahme und Kontolöschung. Vorher keine
+produktiven Testkonten oder Testinteressen anlegen.
 
 Rollback: gesicherte Version in der Hosting-Console wiederherstellen, derzeit
-Version `9202b0e6d1bc50e0` (Stand unmittelbar vor dem Release vom 7. Dezember).
+Version `26a2f8a9ffbfe6c5` (Stand unmittelbar vor dem Achievement-Release).
 Rules separat anhand gesicherter Quelle zurücksetzen.
 Hosting-Rollback setzt weder Rules noch Daten zurück. Anonymous deaktivieren
 löscht keine bestehenden Sitzungen/Einträge. Kein Counter-Reset, keine
@@ -339,7 +347,7 @@ noch kein Interesse. App Check verhindert nicht jede Automatisierung/Mehrfachken
 
 ## 10. Prüfstatus und verbleibende Freigaben
 
-Lokal erfolgreich: **46 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
+Lokal erfolgreich: **50 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
 17 Firmware-Simulationsgruppen plus Runtime-Integration, beide Firmware-Builds.**
 Preview lokal gebaut und auf gesperrtes Backend geprüft. Browser-/Paketprüfungen
 stehen im aktuellen [Entwicklungsbericht](docs/DEVELOPMENT_STATUS.md). Softwaretests

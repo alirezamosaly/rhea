@@ -187,3 +187,9 @@ Production-Guard wurde ausschließlich Hosting für `rhea-119bb` veröffentlicht
 Die Live-Version `26a2f8a9ffbfe6c5` (34 Dateien) wurde auf
 `https://drink-rhea.info/app` nicht schreibend geprüft. Firestore-Rules,
 Zählerdaten und andere Cloud-Ressourcen blieben unverändert.
+
+Der nachfolgende Hosting-Release mit dem Achievement-Tracker wurde ebenfalls
+nicht schreibend geprüft: Release `1796661635450000`, Version
+`13ee72b174f74b94` (34 Dateien). Die Live-App zeigte vier Start-Einträge und
+öffnete über „Mehr anzeigen“ alle 25 Achievements. Firestore-Rules, Zählerdaten
+und andere Cloud-Ressourcen blieben unverändert.
