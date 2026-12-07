@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { ACHIEVEMENTS, getAchievementContext } from '../assets/js/achievement-model.js';
 
 function drink(date, amount, time, source = 'manual') {
@@ -37,6 +38,18 @@ test('all 25 achievements are defined and reward milestones retain their names',
   assert.equal(ACHIEVEMENTS.find(item => item.id === 'goal-getter').id, 'goal-getter');
   assert.equal(ACHIEVEMENTS.find(item => item.id === 'three-day-flow').id, 'three-day-flow');
   assert.equal(ACHIEVEMENTS.find(item => item.id === 'week-of-care').id, 'week-of-care');
+});
+
+test('achievement icons and secret badges match the supplied manifest', async () => {
+  const manifest = JSON.parse(await readFile('assets/images/website-paket/Achievement Icons/achievements.json', 'utf8'));
+  assert.equal(manifest.achievements.length, ACHIEVEMENTS.length);
+  for (const icon of manifest.achievements) {
+    const achievement = ACHIEVEMENTS.find(item => item.title === icon.name);
+    assert.ok(achievement, `Missing achievement: ${icon.name}`);
+    assert.equal(achievement.icon, icon.png.split('/').at(-1));
+    assert.equal(achievement.secret ?? false, icon.secret);
+  }
+  assert.equal(manifest.lockedIcon.png, 'png/geheim.png');
 });
 
 test('active days, streaks, goal days, and credited hydration ignore demo entries', () => {

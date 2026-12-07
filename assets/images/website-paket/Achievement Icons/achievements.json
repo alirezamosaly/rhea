@@ -1,0 +1,212 @@
+{
+  "achievements": [
+    {
+      "id": "01-first-blood",
+      "name": "First Blood. Also, Wasser.",
+      "motif": "Tropfen mit Glanzkante",
+      "secret": false,
+      "svg": "svg/01-first-blood.svg",
+      "png": "png/01-first-blood.png"
+    },
+    {
+      "id": "02-reload",
+      "name": "Reload!",
+      "motif": "Nachfüllkanne mit Rückpfeil",
+      "secret": false,
+      "svg": "svg/02-reload.svg",
+      "png": "png/02-reload.png"
+    },
+    {
+      "id": "03-calibrated-aim",
+      "name": "Calibrated Aim",
+      "motif": "Fadenkreuz mit Kalibriermarken",
+      "secret": false,
+      "svg": "svg/03-calibrated-aim.svg",
+      "png": "png/03-calibrated-aim.png"
+    },
+    {
+      "id": "04-gg-ez-nice-tutorial",
+      "name": "GG EZ, nice Tutorial",
+      "motif": "Tutorial-Fenster mit Haken",
+      "secret": false,
+      "svg": "svg/04-gg-ez-nice-tutorial.svg",
+      "png": "png/04-gg-ez-nice-tutorial.png"
+    },
+    {
+      "id": "05-nice-drip-bro",
+      "name": "Nice drip, bro",
+      "motif": "Fliege und Glanz",
+      "secret": false,
+      "svg": "svg/05-nice-drip-bro.svg",
+      "png": "png/05-nice-drip-bro.png"
+    },
+    {
+      "id": "06-respawn",
+      "name": "Respawn",
+      "motif": "Keimling im Rückkehrpfeil",
+      "secret": true,
+      "svg": "svg/06-respawn.svg",
+      "png": "png/06-respawn.png"
+    },
+    {
+      "id": "07-strong-early-game",
+      "name": "Strong Early Game",
+      "motif": "Sonnenaufgang hinter einer Hantel",
+      "secret": false,
+      "svg": "svg/07-strong-early-game.svg",
+      "png": "png/07-strong-early-game.png"
+    },
+    {
+      "id": "08-following-orders",
+      "name": "Following Orders",
+      "motif": "Klemmbrett mit abgehakten Anweisungen",
+      "secret": false,
+      "svg": "svg/08-following-orders.svg",
+      "png": "png/08-following-orders.png"
+    },
+    {
+      "id": "09-du-monster",
+      "name": "Du Monster!",
+      "motif": "Eigenes Monster-Gesicht mit Hörnern und Fangzahn",
+      "secret": true,
+      "svg": "svg/09-du-monster.svg",
+      "png": "png/09-du-monster.png"
+    },
+    {
+      "id": "10-daily-main",
+      "name": "Daily Main",
+      "motif": "Tageskalender mit Stern",
+      "secret": false,
+      "svg": "svg/10-daily-main.svg",
+      "png": "png/10-daily-main.png"
+    },
+    {
+      "id": "11-penta",
+      "name": "Penta!",
+      "motif": "Fünf Punkte um ein Fünfeck",
+      "secret": false,
+      "svg": "svg/11-penta.svg",
+      "png": "png/11-penta.png"
+    },
+    {
+      "id": "12-overengineered",
+      "name": "Overengineered",
+      "motif": "Zahnrad mit Haken",
+      "secret": false,
+      "svg": "svg/12-overengineered.svg",
+      "png": "png/12-overengineered.png"
+    },
+    {
+      "id": "13-ooh-baby-a-triple",
+      "name": "Ooh baby, a triple!",
+      "motif": "Dreifacher Komet",
+      "secret": false,
+      "svg": "svg/13-ooh-baby-a-triple.svg",
+      "png": "png/13-ooh-baby-a-triple.png"
+    },
+    {
+      "id": "14-consistency-buff",
+      "name": "Consistency Buff",
+      "motif": "Drei gleichmäßige Aufwärtspfeile",
+      "secret": false,
+      "svg": "svg/14-consistency-buff.svg",
+      "png": "png/14-consistency-buff.png"
+    },
+    {
+      "id": "15-fortnite",
+      "name": "Fortnite",
+      "motif": "Kalender mit der Zahl 14",
+      "secret": false,
+      "svg": "svg/15-fortnite.svg",
+      "png": "png/15-fortnite.png"
+    },
+    {
+      "id": "16-let-that-sink-in",
+      "name": "Let that sink in",
+      "motif": "Waschbecken mit Tropfen",
+      "secret": false,
+      "svg": "svg/16-let-that-sink-in.svg",
+      "png": "png/16-let-that-sink-in.png"
+    },
+    {
+      "id": "17-rocking-your-pumps",
+      "name": "Rocking your f***-me pumps",
+      "motif": "Pumps mit Glanzstern",
+      "secret": false,
+      "svg": "svg/17-rocking-your-pumps.svg",
+      "png": "png/17-rocking-your-pumps.png"
+    },
+    {
+      "id": "18-season-pass-ohne-pass",
+      "name": "Season Pass ohne Pass",
+      "motif": "Ticket mit offenem Schloss",
+      "secret": false,
+      "svg": "svg/18-season-pass-ohne-pass.svg",
+      "png": "png/18-season-pass-ohne-pass.png"
+    },
+    {
+      "id": "19-ranked-ready",
+      "name": "Ranked Ready",
+      "motif": "Rangwappen mit zwei Winkeln",
+      "secret": false,
+      "svg": "svg/19-ranked-ready.svg",
+      "png": "png/19-ranked-ready.png"
+    },
+    {
+      "id": "20-speed-reload",
+      "name": "Speed Reload",
+      "motif": "Flasche mit Tempolinien",
+      "secret": false,
+      "svg": "svg/20-speed-reload.svg",
+      "png": "png/20-speed-reload.png"
+    },
+    {
+      "id": "21-certified-grass-toucher",
+      "name": "Certified Grass Toucher",
+      "motif": "Finger berührt einen Grashalm",
+      "secret": false,
+      "svg": "svg/21-certified-grass-toucher.svg",
+      "png": "png/21-certified-grass-toucher.png"
+    },
+    {
+      "id": "22-three-month-main",
+      "name": "Three-Month Main",
+      "motif": "Drei gestapelte Kalenderblätter",
+      "secret": false,
+      "svg": "svg/22-three-month-main.svg",
+      "png": "png/22-three-month-main.png"
+    },
+    {
+      "id": "23-wie-eine-katze",
+      "name": "Wie eine Katze",
+      "motif": "Katzengesicht mit Schnurrhaaren",
+      "secret": true,
+      "svg": "svg/23-wie-eine-katze.svg",
+      "png": "png/23-wie-eine-katze.png"
+    },
+    {
+      "id": "24-like-clockwork",
+      "name": "Like Clockwork",
+      "motif": "Uhr mit kreisförmigen Taktmarken",
+      "secret": false,
+      "svg": "svg/24-like-clockwork.svg",
+      "png": "png/24-like-clockwork.png"
+    },
+    {
+      "id": "25-you-need-to-be-nerfed",
+      "name": "You need to be nerfed",
+      "motif": "Krone mit Abwärtspfeil",
+      "secret": false,
+      "svg": "svg/25-you-need-to-be-nerfed.svg",
+      "png": "png/25-you-need-to-be-nerfed.png"
+    }
+  ],
+  "lockedIcon": {
+    "id": "geheim",
+    "name": "Geheimes Achievement",
+    "motif": "Neutrales Schloss",
+    "secret": false,
+    "svg": "svg/geheim.svg",
+    "png": "png/geheim.png"
+  }
+}

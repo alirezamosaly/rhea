@@ -166,15 +166,16 @@ Die Kraft sinkt in diesem Teststand nicht automatisch während Erinnerungszeiten
 der Abbau wird ausdrücklich über „Zeit vorspulen“ simuliert. Die 25
 Konzept-Achievements sind jetzt im „Verlauf“ integriert: vier Einträge sind
 zunächst sichtbar, „Mehr anzeigen“ öffnet die vollständige Liste. Jede Karte
-hat einen festen Piktogrammplatz, Bedingung, Fortschritt und Freischaltstatus.
-Geheime Achievements werden auf Wunsch vorerst nicht verborgen. Aktive Tage
-zählen nur echte manuelle oder bestätigte Sensor-Trinkeinträge; Demo-Einträge
-zählen nicht. Erinnerungen, bestätigte Nachfüllungen, Kalibrierung,
-Blumenlebenszyklus und die drei Garderobenbelohnungen fließen in die
-Freischaltungen ein. Shop und Käufe bleiben ausgenommen; Vorschau-Kosmetik ist
-weiterhin frei testbar.
+hat ein festes Piktogramm, Bedingung, Fortschritt und Freischaltstatus. Die
+25 gelieferten PNG-Badges sind über das Manifest zugeordnet; geheime Erfolge
+zeigen bis zur Freischaltung das neutrale Schloss, während Name und Bedingung
+vorerst sichtbar bleiben. Aktive Tage zählen nur echte manuelle oder bestätigte
+Sensor-Trinkeinträge; Demo-Einträge zählen nicht. Erinnerungen, bestätigte
+Nachfüllungen, Kalibrierung, Blumenlebenszyklus und die drei
+Garderobenbelohnungen fließen in die Freischaltungen ein. Shop und Käufe bleiben
+ausgenommen; Vorschau-Kosmetik ist weiterhin frei testbar.
 
-Validierung: `npm test` erfolgreich (50 Tests), `npm run check` erfolgreich.
+Validierung: `npm test` erfolgreich (51 Tests), `npm run check` erfolgreich.
 Der lokale Browser-Smoke-Test deckte Blüten-/Hutauswahl, Umbenennen, Trink- und
 Zeit-Simulation, Tod/Chronik, Zombie-Freischaltung, „Brains?“-Reaktion und
 Wiederherstellung nach Neuladen ab. Für Achievements wurden das Aufklappen aller

@@ -292,7 +292,8 @@ function renderInsights() {
   const visibleAchievements = achievementsExpanded ? ACHIEVEMENTS : ACHIEVEMENTS.slice(0, ACHIEVEMENT_PREVIEW_COUNT);
   $("#achievements-list").innerHTML = visibleAchievements.map(item => {
     const earned = state.earned.includes(item.id);
-    return `<article class="achievement-item${earned ? "" : " locked"}"><span class="achievement-medal" aria-hidden="true">${escapeHtml(item.icon)}</span><span class="achievement-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span><span class="achievement-progress">${earned ? "Freigeschaltet" : escapeHtml(item.progress(context))}</span></span>${earned ? '<span class="achievement-check" aria-label="Freigeschaltet">✓</span>' : ""}</article>`;
+    const icon = item.secret && !earned ? 'geheim.png' : item.icon;
+    return `<article class="achievement-item${earned ? "" : " locked"}"><img class="achievement-medal" src="assets/images/achievements/${escapeHtml(icon)}" alt="" aria-hidden="true" loading="lazy"><span class="achievement-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span><span class="achievement-progress">${earned ? "Freigeschaltet" : escapeHtml(item.progress(context))}</span></span>${earned ? '<span class="achievement-check" aria-label="Freigeschaltet">✓</span>' : ""}</article>`;
   }).join("");
   $("#achievement-count").textContent = `${state.earned.length} / ${ACHIEVEMENTS.length} erreicht`;
   const moreButton = $("#achievements-more");

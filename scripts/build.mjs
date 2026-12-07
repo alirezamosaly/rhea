@@ -12,14 +12,30 @@ await mkdir(output, { recursive: true });
 for (const name of ['index.html', 'app.html', 'shop.html', 'rhea-hero.html', 'legal.html', '404.html']) {
   await cp(new URL(name, root), new URL(name, output));
 }
-// Only the approved product package and the logo currently used by the pages ship.
-// Clean generated images so superseded assets / internal package notes cannot linger.
+// Ship only approved product/achievement assets and the logo, not the package notes.
+// Clean generated images so superseded assets cannot linger.
 const imageDirectory = resolve(fileURLToPath(new URL('assets/images/', output)));
 if (!imageDirectory.startsWith(resolve(fileURLToPath(output)) + sep)) throw new Error('Invalid image output path');
 await rm(imageDirectory, { recursive: true, force: true });
 await mkdir(new URL('assets/images/logos/', output), { recursive: true });
 await cp(new URL('assets/images/logos/rhea-logo-transparent.png', root), new URL('assets/images/logos/rhea-logo-transparent.png', output));
 await cp(new URL('assets/images/website-paket/bilder/', root), new URL('assets/images/website-paket/bilder/', output), { recursive: true });
+const achievementPackage = new URL('assets/images/website-paket/Achievement Icons/', root);
+const achievementManifest = JSON.parse(await readFile(new URL('achievements.json', achievementPackage), 'utf8'));
+const achievementIconPaths = [
+  ...achievementManifest.achievements.map(achievement => achievement.png),
+  achievementManifest.lockedIcon.png,
+];
+if (achievementManifest.achievements.length !== 25 || achievementIconPaths.length !== 26 ||
+    achievementIconPaths.some(path => !/^png\/(?:\d{2}-[a-z0-9-]+|geheim)\.png$/.test(path)) ||
+    new Set(achievementIconPaths).size !== achievementIconPaths.length) {
+  throw new Error('Invalid achievement icon manifest');
+}
+await mkdir(new URL('assets/images/achievements/', output), { recursive: true });
+for (const path of achievementIconPaths) {
+  const name = path.slice('png/'.length);
+  await cp(new URL(path, achievementPackage), new URL(`assets/images/achievements/${name}`, output));
+}
 await cp(new URL('assets/images/website-paket/RHEA-3D.html', root), new URL('RHEA-3D.html', output));
 await mkdir(new URL('assets/css/', output), { recursive: true });
 for (const name of await readdir(new URL('assets/css/', root))) {

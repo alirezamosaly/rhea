@@ -7,6 +7,10 @@ test('built static output is complete, excludes internal package notes and old i
   await assert.rejects(access('dist/assets/images/website-paket/Einbindung.md'));
   await assert.rejects(access('dist/assets/images/products'));
   const images = await readdir('dist/assets/images/website-paket/bilder'); assert.equal(images.length, 8);
+  const achievementIcons = await readdir('dist/assets/images/achievements');
+  assert.equal(achievementIcons.length, 26);
+  assert.ok(achievementIcons.includes('geheim.png'));
+  await assert.rejects(access('dist/assets/images/website-paket/Achievement Icons/README.md'));
   const viewer = await readFile('dist/RHEA-3D.html', 'utf8');
   assert.doesNotMatch(viewer, /(?:src|href)=["']https?:/);
 });
