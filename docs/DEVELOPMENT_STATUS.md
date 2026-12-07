@@ -194,3 +194,10 @@ nicht schreibend geprüft: Release `1796661635450000`, Version
 `13ee72b174f74b94` (34 Dateien). Die Live-App zeigte vier Start-Einträge und
 öffnete über „Mehr anzeigen“ alle 25 Achievements. Firestore-Rules, Zählerdaten
 und andere Cloud-Ressourcen blieben unverändert.
+
+Der nachfolgende Badge-Release wurde ebenfalls nicht schreibend geprüft:
+Release `1796662633701000`, Version `dbcc70a01e050101` (60 Dateien). Der
+Live-Smoke-Test unter `https://drink-rhea.info/app` bestätigte alle 25 geladenen
+Badges und das neutrale Schloss für die drei geheimen Erfolge. Alle 26
+Badge-PNGs lieferten HTTP 200. Firestore-Rules, Zählerdaten und andere
+Cloud-Ressourcen blieben unverändert.

@@ -23,8 +23,8 @@ Abrechnung und keine Anmeldung eines anderen Projektmitglieds wurden angelegt.
 | App Check | Firestore und Authentication jeweils UNENFORCED; kein Provider aktiviert oder geändert |
 | Abrechnung | Kein Abrechnungskonto verknüpft, `billingEnabled: false` |
 | Firestore-Ruleset | `a60537ab-fde1-4112-bb05-351088c6393f` |
-| Letztes Live-Release | `sites/rhea-119bb/releases/1796661635450000`, 7. Dezember 2026 |
-| Live-Version | `sites/rhea-119bb/versions/13ee72b174f74b94`, 34 Dateien |
+| Letztes Live-Release | `sites/rhea-119bb/releases/1796662633701000`, 7. Dezember 2026 |
+| Live-Version | `sites/rhea-119bb/versions/dbcc70a01e050101`, 60 Dateien |
 
 Über `testIamPermissions` bestätigt: Projekt lesen; Hosting-Site lesen/ändern;
 Rules lesen/erstellen/Release aktualisieren; Firestore-Datenbank lesen sowie
@@ -254,13 +254,23 @@ Einträgen, den Button „Mehr anzeigen“ und alle 25 Achievements mit
 Piktogrammplätzen. Firestore-Rules, Zähler, Konten und andere Cloud-Ressourcen
 blieben unverändert.
 
+**Weiterer Hosting-Release am 7. Dezember 2026 (Achievement-Icons):**
+Read-only-Audit, Production-Guard, alle 51 JavaScript-/Buildtests und
+`npm run check` waren erfolgreich. Mit Node 22.16.0 und Firebase CLI 15.37.0
+wurde ausschließlich Hosting veröffentlicht. Firebase meldete `Deploy complete`;
+Release `1796662633701000`, Version `dbcc70a01e050101` (60 Dateien). Der
+nicht schreibende Live-Smoke-Test unter `/app` lud alle 25 Achievement-Badges
+sowie das neutrale Schloss (`26/26` PNGs); die drei geheimen Erfolge verwendeten
+das Schloss. Firestore-Rules, Zähler, Konten und andere Cloud-Ressourcen blieben
+unverändert.
+
 Bei künftigen Releases bleiben nicht schreibende Prüfungen von URLs, Assets,
 Zähler und 3D-Ansicht erforderlich. Produktive Schreibtests brauchen eine
 **eigene** Freigabe mit Testkennung, Rücknahme und Kontolöschung. Vorher keine
 produktiven Testkonten oder Testinteressen anlegen.
 
 Rollback: gesicherte Version in der Hosting-Console wiederherstellen, derzeit
-Version `26a2f8a9ffbfe6c5` (Stand unmittelbar vor dem Achievement-Release).
+Version `13ee72b174f74b94` (Stand unmittelbar vor dem Badge-Release).
 Rules separat anhand gesicherter Quelle zurücksetzen.
 Hosting-Rollback setzt weder Rules noch Daten zurück. Anonymous deaktivieren
 löscht keine bestehenden Sitzungen/Einträge. Kein Counter-Reset, keine
@@ -347,7 +357,7 @@ noch kein Interesse. App Check verhindert nicht jede Automatisierung/Mehrfachken
 
 ## 10. Prüfstatus und verbleibende Freigaben
 
-Lokal erfolgreich: **50 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
+Lokal erfolgreich: **51 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
 17 Firmware-Simulationsgruppen plus Runtime-Integration, beide Firmware-Builds.**
 Preview lokal gebaut und auf gesperrtes Backend geprüft. Browser-/Paketprüfungen
 stehen im aktuellen [Entwicklungsbericht](docs/DEVELOPMENT_STATUS.md). Softwaretests
