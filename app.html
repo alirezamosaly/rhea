@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f8f2">
+    <meta name="theme-color" content="#f7f5ed">
     <meta name="description" content="Dein Trinktag, dein Verlauf und deine RHEA-Flasche an einem Ort.">
     <title>Rhea App — dein Trinkbegleiter</title>
     <script src="assets/js/theme.js"></script>
@@ -21,7 +21,7 @@
     <div class="app-shell">
       <aside class="sidebar" aria-label="Hauptnavigation">
         <a class="brand" href="index.html" aria-label="Rhea – Startseite">
-          <img class="brand-logo" src="assets/images/logos/rhea-logo-transparent.png" alt="Rhea">
+          <span class="brand-wordmark" role="img" aria-label="Rhea"></span>
         </a>
         <div class="nav-label">RHEA App</div>
         <nav class="nav-list">
@@ -42,7 +42,7 @@
 
       <main class="main-content">
         <header class="topbar">
-          <div class="mobile-brand"><img class="mobile-brand-logo" src="assets/images/logos/rhea-logo-transparent.png" alt="Rhea"></div>
+          <div class="mobile-brand"><span class="brand-wordmark" role="img" aria-label="Rhea"></span></div>
           <div class="breadcrumb">Dein Bereich <span>/</span> <strong id="page-breadcrumb">Heute</strong></div>
           <div class="top-actions">
             <span class="today-date" id="today-date"></span>
@@ -192,8 +192,8 @@
                 <div class="led-effect-fields">
                   <label>Muster bearbeiten für<select id="led-effect-target"><option value="B">Dauerlicht</option><option value="R">Trinkerinnerung</option></select></label>
                   <label>Muster<select id="led-effect-pattern"><option value="SOLID">Einfarbig</option><option value="RAINBOW">Regenbogen</option><option value="COLOR_WAVE">Farbwelle</option><option value="BREATHING">Atmen</option><option value="COMET">Komet</option><option value="STATIC_GRADIENT">Farbverlauf</option><option value="AURORA">Polarlicht</option><option value="PROGRESS">Fortschritt</option></select></label>
-                  <label>Primärfarbe<input id="led-effect-primary" type="color" value="#60866e"></label>
-                  <label>Sekundärfarbe<input id="led-effect-secondary" type="color" value="#00aaff"></label>
+                  <label>Primärfarbe<input id="led-effect-primary" type="color" value="#356a74"></label>
+                  <label>Sekundärfarbe<input id="led-effect-secondary" type="color" value="#d6a64a"></label>
                   <label>Helligkeit <output id="led-effect-brightness-value">30</output><input id="led-effect-brightness" type="range" min="0" max="255" value="30"></label>
                   <label>Geschwindigkeit <output id="led-effect-speed-value">100</output><input id="led-effect-speed" type="range" min="1" max="255" value="100"></label>
                   <label>Richtung<select id="led-effect-direction"><option value="1">Vorwärts</option><option value="0">Rückwärts</option></select></label>

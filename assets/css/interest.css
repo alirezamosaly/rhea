@@ -2,7 +2,7 @@
 .interest-section { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 6vw, 6rem); align-items: center; padding-block: 4.5rem; scroll-margin-top: 6rem; }
 .interest-copy h2 { font-size: clamp(1.8rem, 3vw, 2.6rem); margin: .75rem 0 1rem; }
 .interest-copy p { color: var(--muted); max-width: 35rem; }
-.interest-card { padding: clamp(1.25rem, 3vw, 2rem); background: var(--green-pale); border: 1px solid #d5e2d8; border-radius: .75rem; min-width: 0; }
+.interest-card { padding: clamp(1.25rem, 3vw, 2rem); background: var(--green-pale); border: 1px solid var(--line); border-radius: .75rem; min-width: 0; }
 .interest-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; margin: 0 0 1.25rem; }
 .interest-count strong { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-dark); }
 .interest-count span { color: var(--muted); font-size: var(--text-sm); }
@@ -11,14 +11,14 @@
 .interest-consent input { flex: 0 0 auto; margin: .3rem 0 0; }
 .interest-consent a { color: var(--green-dark); }
 .interest-card > .button { width: 100%; }
-.interest-card .button:disabled { background: #d7dfd9; border-color: #d7dfd9; color: #4a584f; opacity: 1; }
+.interest-card .button:disabled { background: var(--disabled-bg); border-color: var(--disabled-bg); color: var(--disabled-ink); opacity: 1; }
 .interest-status { font-size: var(--text-sm); color: var(--muted); margin: 1rem 0 0; }
-.interest-status[data-tone="error"] { color: #853b28; }
+.interest-status[data-tone="error"] { color: var(--danger); }
 .interest-status[data-tone="success"] { color: var(--green-dark); }
 .interest-tools { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .interest-tools button { border: 0; border-radius: .25rem; padding: .6rem 0; background: transparent; color: var(--green-dark); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: .2em; text-align: left; min-height: 2.75rem; }
 .interest-card small, .interest-test { display: block; font-size: var(--text-sm); color: var(--muted); }
-.interest-test { border-left: 3px solid #b08540; padding-left: .75rem; }
+.interest-test { border-left: 3px solid var(--gold); padding-left: .75rem; }
 .interest-card-compact { margin-top: 1.5rem; }
 .interest-card-compact h2 { margin: 0; font-size: 1.25rem; }
 .interest-card-compact > p:not(.interest-count) { font-size: var(--text-sm); }

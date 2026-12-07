@@ -177,7 +177,7 @@ function render() {
   $("#goal-label").textContent = `Ziel: ${formatAmount(state.goal)} ml`;
   $("#progress-bar").style.width = `${percent}%`;
   $("#bottle-water-level").style.setProperty("--bottle-fill", `${percent * 0.34}%`);
-  $("#progress-ring").style.background = `conic-gradient(var(--green) ${percent}%, #edf1e9 ${percent}% 100%)`;
+  $("#progress-ring").style.background = `conic-gradient(var(--green) ${percent}%, var(--green-pale) ${percent}% 100%)`;
   $("#progress-ring").setAttribute("aria-label", `${percent} Prozent deines täglichen Trinkziels`);
   $("#weekday-label").textContent = new Date().toLocaleDateString("de-DE", { weekday: "long" });
   $("#today-date").textContent = new Date().toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });

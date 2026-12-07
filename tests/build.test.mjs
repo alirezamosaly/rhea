@@ -7,12 +7,19 @@ test('built static output is complete, excludes internal package notes and old i
   await assert.rejects(access('dist/assets/images/website-paket/Einbindung.md'));
   await assert.rejects(access('dist/assets/images/products'));
   const images = await readdir('dist/assets/images/website-paket/bilder'); assert.equal(images.length, 8);
+  const wordmarks = await readdir('dist/assets/images/logos');
+  assert.deepEqual(wordmarks.sort(), ['Schriftzug_BLAU.png', 'Schriftzug_GOLD.png'].sort());
   const achievementIcons = await readdir('dist/assets/images/achievements');
   assert.equal(achievementIcons.length, 26);
   assert.ok(achievementIcons.includes('geheim.png'));
   await assert.rejects(access('dist/assets/images/website-paket/Achievement Icons/README.md'));
   const viewer = await readFile('dist/RHEA-3D.html', 'utf8');
+  assert.match(viewer, /<meta name="theme-color" content="#f7f5ed">/);
+  assert.match(viewer, /--theme-color: #06171c/);
   assert.doesNotMatch(viewer, /(?:src|href)=["']https?:/);
+  for (const page of ['index.html', 'app.html', 'shop.html', 'rhea-hero.html', 'legal.html']) {
+    assert.match(await readFile(`dist/${page}`, 'utf8'), /class="brand-wordmark"/);
+  }
 });
 test('app bundles the RHEA flower and its lifecycle controls instead of the Poppy illustration', async () => {
   const html = await readFile('dist/app.html', 'utf8');

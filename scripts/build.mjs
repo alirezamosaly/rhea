@@ -12,13 +12,15 @@ await mkdir(output, { recursive: true });
 for (const name of ['index.html', 'app.html', 'shop.html', 'rhea-hero.html', 'legal.html', '404.html']) {
   await cp(new URL(name, root), new URL(name, output));
 }
-// Ship only approved product/achievement assets and the logo, not the package notes.
+// Ship only approved product/achievement assets and theme-aware wordmarks, not the package notes.
 // Clean generated images so superseded assets cannot linger.
 const imageDirectory = resolve(fileURLToPath(new URL('assets/images/', output)));
 if (!imageDirectory.startsWith(resolve(fileURLToPath(output)) + sep)) throw new Error('Invalid image output path');
 await rm(imageDirectory, { recursive: true, force: true });
 await mkdir(new URL('assets/images/logos/', output), { recursive: true });
-await cp(new URL('assets/images/logos/rhea-logo-transparent.png', root), new URL('assets/images/logos/rhea-logo-transparent.png', output));
+for (const name of ['Schriftzug_BLAU.png', 'Schriftzug_GOLD.png']) {
+  await cp(new URL(`assets/images/logos/${name}`, root), new URL(`assets/images/logos/${name}`, output));
+}
 await cp(new URL('assets/images/website-paket/bilder/', root), new URL('assets/images/website-paket/bilder/', output), { recursive: true });
 const achievementPackage = new URL('assets/images/website-paket/Achievement Icons/', root);
 const achievementManifest = JSON.parse(await readFile(new URL('achievements.json', achievementPackage), 'utf8'));
