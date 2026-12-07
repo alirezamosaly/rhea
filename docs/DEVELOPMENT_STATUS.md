@@ -163,13 +163,27 @@ Anlegen der neunten Blume. Der kombinierte Katzen-/Entenlook und die
 Zombie-Schluckreaktion sind ebenfalls enthalten.
 
 Die Kraft sinkt in diesem Teststand nicht automatisch während Erinnerungszeiten;
-der Abbau wird ausdrücklich über „Zeit vorspulen“ simuliert. Die 25 neuen
-Achievements, Belohnungen für Langzeitserien und Shop/Käufe bleiben spätere
-Erweiterungen. BLE-Protokoll, Trinkstatistik, Tagesziel und Backend wurden nicht
-geändert.
+der Abbau wird ausdrücklich über „Zeit vorspulen“ simuliert. Die 25
+Konzept-Achievements sind jetzt im „Verlauf“ integriert: vier Einträge sind
+zunächst sichtbar, „Mehr anzeigen“ öffnet die vollständige Liste. Jede Karte
+hat einen festen Piktogrammplatz, Bedingung, Fortschritt und Freischaltstatus.
+Geheime Achievements werden auf Wunsch vorerst nicht verborgen. Aktive Tage
+zählen nur echte manuelle oder bestätigte Sensor-Trinkeinträge; Demo-Einträge
+zählen nicht. Erinnerungen, bestätigte Nachfüllungen, Kalibrierung,
+Blumenlebenszyklus und die drei Garderobenbelohnungen fließen in die
+Freischaltungen ein. Shop und Käufe bleiben ausgenommen; Vorschau-Kosmetik ist
+weiterhin frei testbar.
 
-Validierung: `npm test` erfolgreich (46 Tests), `npm run check` erfolgreich.
+Validierung: `npm test` erfolgreich (50 Tests), `npm run check` erfolgreich.
 Der lokale Browser-Smoke-Test deckte Blüten-/Hutauswahl, Umbenennen, Trink- und
 Zeit-Simulation, Tod/Chronik, Zombie-Freischaltung, „Brains?“-Reaktion und
-Wiederherstellung nach Neuladen ab. Die Szene wurde bei mobiler Darstellung
-auf ausreichende Höhe geprüft.
+Wiederherstellung nach Neuladen ab. Für Achievements wurden das Aufklappen aller
+25 Einträge mit Piktogrammplatz sowie das Freischalten nach einem echten
+Trinkeintrag geprüft. Die Szene wurde bei mobiler Darstellung auf ausreichende
+Höhe geprüft.
+
+Deployment am 7. Dezember 2026: Nach Read-only-Audit und erfolgreichem
+Production-Guard wurde ausschließlich Hosting für `rhea-119bb` veröffentlicht.
+Die Live-Version `26a2f8a9ffbfe6c5` (34 Dateien) wurde auf
+`https://drink-rhea.info/app` nicht schreibend geprüft. Firestore-Rules,
+Zählerdaten und andere Cloud-Ressourcen blieben unverändert.

@@ -59,6 +59,7 @@ export function createDevicePanel({ ble, send }) {
   function renderEvents() {
     let events;
     try { events = store.load(); } catch (error) { note(error.message); return; }
+    window.RheaHydration?.syncRefills(events);
     const shown = events.filter(event => !deviceId || event.deviceId === deviceId).slice(-30).reverse();
     $('device-events').replaceChildren(...shown.map(event => {
       const row = document.createElement('article'); row.className = 'device-event';
@@ -194,7 +195,7 @@ export function createDevicePanel({ ble, send }) {
   });
   bind('calibration-save', async () => {
     extended(); if (!draft || capturing || draft.index !== draft.points.length) throw new Error('Zuerst alle Messpunkte erfassen.');
-    await send('CAL SAVE'); draft = null; capturing = false; saveDraft(); calibration = 'Gespeichert'; instruction(); note('Kalibrierung gespeichert. Unabhängige Messreihe zur Überprüfung durchführen.');
+    await send('CAL SAVE'); draft = null; capturing = false; saveDraft(); calibration = 'Gespeichert'; instruction(); window.RheaHydration?.recordCalibration(); note('Kalibrierung gespeichert. Unabhängige Messreihe zur Überprüfung durchführen.');
   });
   bind('calibration-abort', async () => { extended(); await send('CAL ABORT'); draft = null; capturing = false; calibration = 'Unbekannt'; saveDraft(); instruction(); await send('CAL STATUS'); });
   bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });

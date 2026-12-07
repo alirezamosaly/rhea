@@ -1,18 +1,20 @@
 import { todayKey, dayTotal, daysBetween, migrateHydration, mergeBottleDrink } from './hydration.js';
 import { availableFlowerLooks, changeFlowerVitality, createFlower, createFlowerState } from './flower-model.js';
+import { ACHIEVEMENTS, getAchievementContext } from './achievement-model.js';
+import { eventKey } from './device-store.js';
 import './rhea-flower.js';
 
 const STORAGE_KEY = "rhea-hydration-v1";
-const ACHIEVEMENTS = [
-  { id: "first-sip", title: "Der erste Schluck", detail: "Trag dein erstes Getränk ein", icon: "⌁", test: state => state.drinks.some(drink => drink.source !== 'demo') },
-  { id: "goal-getter", title: "Tagesziel geschafft", detail: "Erreiche dein tägliches Trinkziel", icon: "✳", test: state => dayTotal(state, todayKey()) >= state.goal },
-  { id: "three-day-flow", title: "Du bist im Flow", detail: "Erreiche dein Trinkziel an 3 Tagen in Folge", icon: "↗", test: state => currentStreak(state) >= 3 },
-  { id: "week-of-care", title: "Eine Woche voller Fürsorge", detail: "Erreiche dein Trinkziel an 7 Tagen in Folge", icon: "♥", test: state => currentStreak(state) >= 7 },
-];
-
+const ACHIEVEMENT_PREVIEW_COUNT = 4;
 
 function freshState() {
-  return { goal: 2000, drinks: [], processedDeviceEvents: [], reminderEnabled: false, reminderFrequency: 60, flowerEnabled: true, flower: createFlowerState(), earned: [], communityPosts: [], communityLikes: [], lastReminderAt: null };
+  return {
+    goal: 2000, drinks: [], processedDeviceEvents: [], reminderEnabled: false, reminderFrequency: 60,
+    reminderStartedAt: null, reminders: [], earlyReminderDrink: false, goalBeforeReminderDays: [],
+    refillEvents: [], calibrationCompleted: false, accessoryEquipped: false, respawned: false,
+    freeWardrobeItems: [], flowerEnabled: true, flower: createFlowerState(), earned: [],
+    communityPosts: [], communityLikes: [], lastReminderAt: null,
+  };
 }
 function loadState() {
   try {
@@ -26,7 +28,25 @@ function loadState() {
       drinks: Array.isArray(saved.drinks) ? saved.drinks.filter(item =>
         item && typeof item.date === "string" && Number.isFinite(item.amount) && item.amount > 0 && typeof item.time === "string"
       ) : [],
-      earned: Array.isArray(saved.earned) ? saved.earned.filter(id => ACHIEVEMENTS.some(item => item.id === id)) : [],
+      reminders: Array.isArray(saved.reminders) ? saved.reminders.filter(time =>
+        typeof time === "string" && Number.isFinite(Date.parse(time))
+      ).slice(-1000) : [],
+      reminderStartedAt: typeof saved.reminderStartedAt === "string" && Number.isFinite(Date.parse(saved.reminderStartedAt))
+        ? saved.reminderStartedAt : null,
+      earlyReminderDrink: saved.earlyReminderDrink === true,
+      goalBeforeReminderDays: Array.isArray(saved.goalBeforeReminderDays) ? [...new Set(saved.goalBeforeReminderDays.filter(date =>
+        typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ))] : [],
+      refillEvents: Array.isArray(saved.refillEvents) ? [...new Set(saved.refillEvents.filter(key =>
+        typeof key === "string" && key.length <= 40
+      ))].slice(-10000) : [],
+      calibrationCompleted: saved.calibrationCompleted === true,
+      accessoryEquipped: saved.accessoryEquipped === true,
+      respawned: saved.respawned === true,
+      freeWardrobeItems: Array.isArray(saved.freeWardrobeItems) ? [...new Set(saved.freeWardrobeItems.filter(item =>
+        ["sunflower", "cowboy", "crown"].includes(item)
+      ))] : [],
+      earned: Array.isArray(saved.earned) ? [...new Set(saved.earned.filter(id => ACHIEVEMENTS.some(item => item.id === id)))] : [],
       communityPosts: Array.isArray(saved.communityPosts) ? saved.communityPosts.filter(post =>
         post && typeof post.id === "string" && typeof post.message === "string" && post.message.trim().length > 0 &&
         typeof post.createdAt === "string" && Number.isFinite(Date.parse(post.createdAt))
@@ -53,6 +73,7 @@ let state = loadState();
 let lastSavedState = JSON.stringify(state);
 let reminderTimer = null;
 let toastTimer = null;
+let achievementsExpanded = false;
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 
@@ -114,18 +135,36 @@ function longestStreak(data = state) {
   return longest;
 }
 function evaluateAchievements() {
-  const earnedNow = ACHIEVEMENTS.filter(item => !state.earned.includes(item.id) && item.test(state));
+  const earnedNow = [];
+  let changed = false;
+  for (const item of ACHIEVEMENTS) {
+    if (state.earned.includes(item.id) && item.wardrobeReward && !state.freeWardrobeItems.includes(item.wardrobeReward)) {
+      state.freeWardrobeItems.push(item.wardrobeReward);
+      changed = true;
+    }
+  }
+  while (true) {
+    const context = getAchievementContext(state);
+    const newlyEarned = ACHIEVEMENTS.filter(item => !state.earned.includes(item.id) && item.test(context));
+    if (!newlyEarned.length) break;
+    state.earned.push(...newlyEarned.map(item => item.id));
+    changed = true;
+    for (const item of newlyEarned) {
+      if (item.wardrobeReward && !state.freeWardrobeItems.includes(item.wardrobeReward)) {
+        state.freeWardrobeItems.push(item.wardrobeReward);
+      }
+    }
+    earnedNow.push(...newlyEarned);
+  }
+  if (!changed) return;
+  if (!saveState()) return;
   if (!earnedNow.length) return;
-  state.earned.push(...earnedNow.map(item => item.id));
-  saveState();
-  earnedNow.forEach((item, index) => {
-    window.setTimeout(() => {
-      const toast = $("#achievement-toast");
-      toast.textContent = `✳  Erfolg freigeschaltet: ${item.title}`;
-      toast.classList.add("show");
-      window.setTimeout(() => toast.classList.remove("show"), 2800);
-    }, index * 900);
-  });
+  const toast = $("#achievement-toast");
+  toast.textContent = earnedNow.length === 1
+    ? `✳  Erfolg freigeschaltet: ${earnedNow[0].title}`
+    : `✳  ${earnedNow.length} Erfolge freigeschaltet`;
+  toast.classList.add("show");
+  window.setTimeout(() => toast.classList.remove("show"), 2800);
 }
 function render() {
   const key = todayKey();
@@ -249,11 +288,17 @@ function renderInsights() {
     const label = new Date(`${date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short" }).slice(0, 2);
     return `<div class="chart-day${index === 6 ? " today" : ""}"><span class="chart-day-value">${amount ? formatAmount(amount) : ""}</span><div class="chart-bar-track"><div class="chart-bar" style="height:${height}%"></div></div><span class="chart-day-label">${label}</span></div>`;
   }).join("");
-  $("#achievements-list").innerHTML = ACHIEVEMENTS.map(item => {
+  const context = getAchievementContext(state);
+  const visibleAchievements = achievementsExpanded ? ACHIEVEMENTS : ACHIEVEMENTS.slice(0, ACHIEVEMENT_PREVIEW_COUNT);
+  $("#achievements-list").innerHTML = visibleAchievements.map(item => {
     const earned = state.earned.includes(item.id);
-    return `<div class="achievement-item${earned ? "" : " locked"}"><span class="achievement-medal">${earned ? item.icon : "·"}</span><span class="achievement-copy"><strong>${item.title}</strong><span>${item.detail}</span></span>${earned ? '<span class="achievement-check">✓</span>' : ""}</div>`;
+    return `<article class="achievement-item${earned ? "" : " locked"}"><span class="achievement-medal" aria-hidden="true">${escapeHtml(item.icon)}</span><span class="achievement-copy"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.detail)}</span><span class="achievement-progress">${earned ? "Freigeschaltet" : escapeHtml(item.progress(context))}</span></span>${earned ? '<span class="achievement-check" aria-label="Freigeschaltet">✓</span>' : ""}</article>`;
   }).join("");
-  $("#achievement-count").textContent = `${state.earned.length} erreicht`;
+  $("#achievement-count").textContent = `${state.earned.length} / ${ACHIEVEMENTS.length} erreicht`;
+  const moreButton = $("#achievements-more");
+  moreButton.hidden = ACHIEVEMENTS.length <= ACHIEVEMENT_PREVIEW_COUNT;
+  moreButton.textContent = achievementsExpanded ? "Weniger anzeigen" : "Mehr anzeigen";
+  moreButton.setAttribute("aria-expanded", String(achievementsExpanded));
 }
 function relativePostTime(date) {
   const minutes = Math.round((date.getTime() - Date.now()) / 60000);
@@ -288,12 +333,16 @@ function logDrink(amount, source = "manual") {
     showToast("Bitte wähle eine Menge zwischen 1 und 3.000 ml.");
     return;
   }
-  state.drinks.push({ amount: Math.round(amount), date: todayKey(), time: new Date().toISOString(), source });
-  if (source !== "demo") state.flower = changeFlowerVitality(state.flower, 24).flowerState;
-  evaluateAchievements();
+  const time = new Date().toISOString();
+  state.drinks.push({ amount: Math.round(amount), date: todayKey(new Date(time)), time, source });
+  if (source !== "demo") {
+    recordDrinkAchievementFacts(time);
+    addFlowerVitality();
+  }
   const saved = saveState();
-  render();
   if (!saved) return;
+  evaluateAchievements();
+  render();
   if (source !== "demo" && state.flower.active) {
     flowerCelebrate();
     if (state.flower.active.zombie) showFlowerReaction("Brains?");
@@ -332,12 +381,43 @@ function flowerCelebrate() {
 function showFlowerReaction(message) {
   showToast(message);
 }
+function addFlowerVitality(confirmedSip = true) {
+  const previousVitality = state.flower.active?.vitality;
+  state.flower = changeFlowerVitality(state.flower, 24).flowerState;
+  if (confirmedSip && previousVitality < 40 && state.flower.active?.vitality >= 40) state.respawned = true;
+}
+function recordDrinkAchievementFacts(time) {
+  const timestamp = Date.parse(time);
+  if (!Number.isFinite(timestamp)) return;
+  const date = todayKey(new Date(timestamp));
+  if (state.reminderEnabled && state.reminderStartedAt) {
+    const startedAt = Date.parse(state.reminderStartedAt);
+    if (Number.isFinite(startedAt) && timestamp >= startedAt && timestamp - startedAt <= 2 * 60 * 60 * 1000) {
+      state.earlyReminderDrink = true;
+    }
+  }
+  if (!state.reminderEnabled || dayTotal(state, date) < state.goal || state.goalBeforeReminderDays.includes(date)) return;
+  const firstReminder = state.reminders
+    .filter(reminder => todayKey(new Date(reminder)) === date)
+    .map(Date.parse)
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b)[0];
+  if (firstReminder === undefined || timestamp < firstReminder) state.goalBeforeReminderDays.push(date);
+}
 function configureReminders() {
   if (reminderTimer) window.clearInterval(reminderTimer);
   reminderTimer = null;
   if (!state.reminderEnabled) return;
+  if (!state.reminderStartedAt) {
+    state.reminderStartedAt = new Date().toISOString();
+    if (!saveState()) return;
+  }
   reminderTimer = window.setInterval(() => {
     if (dayTotal(state, todayKey()) >= state.goal) return;
+    const reminder = new Date().toISOString();
+    state.reminders = [...state.reminders, reminder].slice(-1000);
+    state.lastReminderAt = reminder;
+    if (!saveState()) return;
     if (document.visibilityState === "visible") showToast("Kleine Erinnerung: Gönn dir einen Schluck Wasser 💧");
     else if ("Notification" in window && Notification.permission === "granted") {
       new Notification("Zeit für einen Schluck?", { body: "Deine Rhea-Erinnerung ist da. Jeder Schluck zählt." });
@@ -361,6 +441,10 @@ $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", ()
   });
   $("#page-breadcrumb").textContent = { today: "Heute", insights: "Verlauf", device: "Flasche", community: "Notizen" }[view];
 }));
+$("#achievements-more").addEventListener("click", () => {
+  achievementsExpanded = !achievementsExpanded;
+  renderInsights();
+});
 $("#community-message").addEventListener("input", event => {
   $("#community-char-count").textContent = `${event.target.value.length}/280`;
 });
@@ -420,8 +504,8 @@ $("#goal-form").addEventListener("submit", event => {
   event.preventDefault();
   if (!$("#goal-input").reportValidity()) return;
   state.goal = validNumber($("#goal-input").value, 2000, 250, 6000);
+  if (!saveState()) return;
   evaluateAchievements();
-  saveState();
   render();
   $("#goal-modal").close();
   showToast("Dein Tagesziel wurde aktualisiert.");
@@ -430,10 +514,13 @@ $("#open-settings").addEventListener("click", () => openDialog("#settings-modal"
 $("#open-settings-top").addEventListener("click", () => openDialog("#settings-modal"));
 $("#settings-modal").addEventListener("close", () => configureReminders());
 $("#save-settings").addEventListener("click", () => {
+  const wasReminderEnabled = state.reminderEnabled;
   state.reminderEnabled = $("#reminder-toggle").checked;
   state.reminderFrequency = Number($("#reminder-frequency").value);
+  if (state.reminderEnabled && !wasReminderEnabled) state.reminderStartedAt = new Date().toISOString();
   state.flowerEnabled = $("#flower-toggle").checked;
-  saveState();
+  if (!saveState()) return;
+  evaluateAchievements();
   render();
   configureReminders();
 });
@@ -496,9 +583,11 @@ $("#flower-form").addEventListener("submit", event => {
   } else {
     state.flower.active = { ...createFlower(name), ...customization };
   }
+  if (customization.hat !== "none") state.accessoryEquipped = true;
   const duckReaction = !state.flower.duckFound && state.flower.active.cat && state.flower.active.hat === "duck";
   if (duckReaction) state.flower.duckFound = true;
   if (!saveState()) return;
+  evaluateAchievements();
   render();
   $("#flower-modal").close();
   if (!catWasAvailable && availableFlowerLooks(state.flower).cat) showToast("Wie eine Katze · Katzengesicht freigeschaltet.");
@@ -507,8 +596,9 @@ $("#flower-form").addEventListener("submit", event => {
 $("#flower-name-input").addEventListener("input", () => $("#flower-name-input").setCustomValidity(""));
 $("#flower-sip-test").addEventListener("click", () => {
   if (!state.flower.active) return;
-  state.flower = changeFlowerVitality(state.flower, 24).flowerState;
+  addFlowerVitality(false);
   if (!saveState()) return;
+  evaluateAchievements();
   render();
   flowerCelebrate();
   if (state.flower.active?.zombie) showFlowerReaction("Brains?");
@@ -518,6 +608,7 @@ $("#flower-time-test").addEventListener("click", () => {
   const result = changeFlowerVitality(state.flower, -23);
   state.flower = result.flowerState;
   if (!saveState()) return;
+  evaluateAchievements();
   render();
   if (result.died) {
     showToast(state.flower.history.length === 1 ? "Du Monster! · Zombie-Filter freigeschaltet." : "Die Blume ist in deiner Chronik.");
@@ -547,6 +638,23 @@ configureReminders();
 
 window.RheaHydration = Object.freeze({
   snapshot: () => ({ goal: state.goal, totalMl: dayTotal(state, todayKey()) }),
+  syncRefills(events) {
+    const refills = [...new Set(events.filter(event =>
+      event?.kind === 'refill' && typeof event.deviceId === 'string' && typeof event.id === 'string'
+    ).map(event => eventKey(event.deviceId, event.id)))];
+    if (refills.length === state.refillEvents.length && refills.every((key, index) => key === state.refillEvents[index])) return;
+    state.refillEvents = refills;
+    if (!saveState()) return;
+    evaluateAchievements();
+    renderInsights();
+  },
+  recordCalibration() {
+    if (state.calibrationCompleted) return;
+    state.calibrationCompleted = true;
+    if (!saveState()) return;
+    evaluateAchievements();
+    renderInsights();
+  },
   confirmEvent(event, time, amount) {
     // One storage transaction contains both the drink and its deduplication key.
     // Undoing a drink deliberately retains that key, so retries cannot rebook it.
@@ -554,7 +662,8 @@ window.RheaHydration = Object.freeze({
     const updated = mergeBottleDrink(state, event, time, amount);
     if (updated === before) return;
     state = updated;
-    state.flower = changeFlowerVitality(state.flower, 24).flowerState;
+    recordDrinkAchievementFacts(time);
+    addFlowerVitality();
     if (!saveState()) { state = before; throw new Error('Trinkmenge konnte nicht gespeichert werden.'); }
     evaluateAchievements(); render();
     if (state.flower.active) {

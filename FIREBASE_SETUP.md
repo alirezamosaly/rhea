@@ -1,6 +1,6 @@
 # Firebase: Entwicklungsstand, Einrichtung und Release
 
-Stand: 2. Dezember 2026. Maßgeblich ist das neue
+Stand: 7. Dezember 2026. Maßgeblich ist das neue
 [Entwicklungsupdate](Development%20plan/RHEA_DEVELOPMENT_UPDATE.md).
 **Nach ausdrücklicher Freigabe wurden Auth, Firestore-Regeln und die bestehende
 Hosting-Site eingerichtet/veröffentlicht.** Kein neues Projekt, keine neue
@@ -19,12 +19,12 @@ Abrechnung und keine Anmeldung eines anderen Projektmitglieds wurden angelegt.
 | Authentication | E-Mail/Passwort unverändert aktiviert; anonyme Anmeldung aktiviert |
 | Auth-Domains | localhost, beide Firebase-Standarddomains und `drink-rhea.info` |
 | Aktive Rules | Eng begrenzte Regeln für den öffentlichen Gesamtzähler und eigene aktive Einträge veröffentlicht; andere Pfade bleiben gesperrt |
-| Zählerdokument | `rheaInterestStats/public`, Schema 1, aktueller Stand **0**; einzelne Einträge wurden nicht gelesen |
+| Zählerdokument | `rheaInterestStats/public`, Schema 1, aktueller Stand **4** (am 7. Dezember 2026 lesend geprüft); einzelne Einträge wurden nicht gelesen |
 | App Check | Firestore und Authentication jeweils UNENFORCED; kein Provider aktiviert oder geändert |
 | Abrechnung | Kein Abrechnungskonto verknüpft, `billingEnabled: false` |
 | Firestore-Ruleset | `a60537ab-fde1-4112-bb05-351088c6393f` |
-| Letztes Live-Release | `sites/rhea-119bb/releases/1796226958913000`, 2. Dezember 2026 |
-| Live-Version | `sites/rhea-119bb/versions/b7fb62c5c314e9d9`, 34 Dateien |
+| Letztes Live-Release | `sites/rhea-119bb/releases/1796660603336000`, 7. Dezember 2026 |
+| Live-Version | `sites/rhea-119bb/versions/26a2f8a9ffbfe6c5`, 34 Dateien |
 
 Über `testIamPermissions` bestätigt: Projekt lesen; Hosting-Site lesen/ändern;
 Rules lesen/erstellen/Release aktualisieren; Firestore-Datenbank lesen sowie
@@ -184,6 +184,15 @@ Die Datenschutzangaben zu Google/Firebase, Rechtsgrundlage, Empfängern/Transfer
 und Aufbewahrung wurden vom Projektverantwortlichen vor dem Live-Release als
 geprüft und freigegeben bestätigt.
 
+Am 7. Dezember 2026 wurde nach ausdrücklicher Freigabe ausschließlich Firebase
+Hosting für die bestehende Site `rhea-119bb` veröffentlicht. Die Production-
+Buildprüfung war erfolgreich; 34 Dateien wurden ausgeliefert. Live-Release:
+`sites/rhea-119bb/releases/1796660603336000`, Version
+`sites/rhea-119bb/versions/26a2f8a9ffbfe6c5`. Der nicht schreibende Smoke-Test
+auf `https://drink-rhea.info/app` bestätigte die Trinkblume und ihre Test-
+Steuerung. Firestore-Rules, Zähler, Konten und andere Cloud-Ressourcen wurden
+nicht verändert.
+
 ## 7. Release-Plan: Preview, Produktion und Rollback
 
 Ziel: Projekt **rhea-119bb**, Site **rhea-119bb**, keine lokalen Targets,
@@ -223,13 +232,28 @@ Preview-Guard verweigert Produktions-/Emulator-Builds. Keine automatische CI/CD-
 Konfiguration oder GitHub-Deployment-Datei wurde im Repository gefunden oder
 eingerichtet. Keine bestehende Automatisierung verändert.
 
-Danach zunächst nicht schreibende Live-Smoke-Tests: URL-Tabelle, Assets, echte
-Summe/Fehlerhinweis, App, Bilder und 3D. Produktive Schreibtests brauchen eine
-**eigene** Freigabe mit Testkennung, Rücknahme und Kontolöschung. Vorher keine
-produktiven Testkonten oder Testinteressen anlegen.
+**Nachfolgender Hosting-Release am 7. Dezember 2026:** Read-only-Audit,
+Produktionsbuild/-Guard und 46 JavaScript-/Buildtests waren erfolgreich. Mit
+Node 22.16.0 und Firebase CLI 15.37.0 wurde ausschließlich Hosting veröffentlicht:
+
+```powershell
+firebase deploy --only hosting --project rhea-119bb --non-interactive
+```
+
+Firebase meldete `Deploy complete`; die Live-Site lieferte anschließend die
+Trinkblume und die Teststeuerungen. Release
+`1796660603336000`, Version `26a2f8a9ffbfe6c5`.
+
+Beim Release am 7. Dezember wurde `/app` nicht schreibend geprüft; die Seite
+zeigte die Trinkblume und ihre Teststeuerungen. Bei künftigen Releases bleiben
+nicht schreibende Prüfungen von URLs, Assets, Zähler und 3D-Ansicht erforderlich.
+Produktive Schreibtests brauchen eine **eigene** Freigabe mit Testkennung,
+Rücknahme und Kontolöschung. Vorher keine produktiven Testkonten oder
+Testinteressen anlegen.
 
 Rollback: gesicherte Version in der Hosting-Console wiederherstellen, derzeit
-Version `56280e1ea513524f`. Rules separat anhand gesicherter Quelle zurücksetzen.
+Version `9202b0e6d1bc50e0` (Stand unmittelbar vor dem Release vom 7. Dezember).
+Rules separat anhand gesicherter Quelle zurücksetzen.
 Hosting-Rollback setzt weder Rules noch Daten zurück. Anonymous deaktivieren
 löscht keine bestehenden Sitzungen/Einträge. Kein Counter-Reset, keine
 Collection-Löschung. Alternativ `enabled: false` mit freigegebenem Hosting-Build,
@@ -315,14 +339,14 @@ noch kein Interesse. App Check verhindert nicht jede Automatisierung/Mehrfachken
 
 ## 10. Prüfstatus und verbleibende Freigaben
 
-Lokal erfolgreich: **35 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
+Lokal erfolgreich: **46 JavaScript-/Buildtests, 10 Auth-/Firestore-/Hostingtests,
 17 Firmware-Simulationsgruppen plus Runtime-Integration, beide Firmware-Builds.**
 Preview lokal gebaut und auf gesperrtes Backend geprüft. Browser-/Paketprüfungen
 stehen im aktuellen [Entwicklungsbericht](docs/DEVELOPMENT_STATUS.md). Softwaretests
 ersetzen keine Hardware-, iOS-, Messgenauigkeits- oder Produktfreigabe.
 
-Abgeschlossen: Cloud-Einrichtung, rechtliche Freigabe und Hosting-Release am
-2. Dezember 2026. Optional bleibt eine Hosting-Preview; produktive Schreibtests
-mit Testkonten/Interessen wurden nicht ausgeführt. Softwaretests ersetzen keine
-Hardware-, iOS-, Messgenauigkeits- oder Produktfreigabe. Keine privaten
-Zugangsdaten anderer Projektmitglieder nötig.
+Abgeschlossen: Cloud-Einrichtung und rechtliche Freigabe am 2. Dezember 2026;
+Hosting-Releases am 2. und 7. Dezember 2026. Optional bleibt eine
+Hosting-Preview; produktive Schreibtests mit Testkonten/Interessen wurden nicht
+ausgeführt. Softwaretests ersetzen keine Hardware-, iOS-, Messgenauigkeits- oder
+Produktfreigabe. Keine privaten Zugangsdaten anderer Projektmitglieder nötig.
