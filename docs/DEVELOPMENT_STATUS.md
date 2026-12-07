@@ -201,3 +201,12 @@ Live-Smoke-Test unter `https://drink-rhea.info/app` bestätigte alle 25 geladene
 Badges und das neutrale Schloss für die drei geheimen Erfolge. Alle 26
 Badge-PNGs lieferten HTTP 200. Firestore-Rules, Zählerdaten und andere
 Cloud-Ressourcen blieben unverändert.
+
+Beim folgenden Hosting-Release wurde die bisherige Website-Bezeichnung
+einheitlich zu „Produktvisualisierung“ geändert. Release
+`1796664076659000`, Version `495ea63ca9ebe8a6` (60 Dateien). `npm test`
+(51 Tests) und `npm run check` waren erfolgreich. Sechs Live-Routen lieferten
+HTTP 200 und enthielten keine alten Begriffe. Der Firebase-Emulatortest startete
+nicht, da lokal Java 11 statt der von Firebase CLI benötigten Java-Version 21+
+installiert ist. Firestore-Rules, Zählerdaten und andere Cloud-Ressourcen blieben
+unverändert.
