@@ -71,23 +71,24 @@ p { margin: 0 0 1rem; }
 .last-drink-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.5rem; margin-top: .5rem; color: var(--muted); font-size: var(--text-sm); }
 .tiny-dot { display: none; }
 .flower-card { display: flex; flex-direction: column; }
-.plant-stage { position: relative; isolation: isolate; display: flex; align-items: flex-end; justify-content: center; flex: 1; min-height: 14rem; margin: 1.25rem 0; overflow: hidden; border-radius: .5rem; background: #f0f4eb; }
-.plant-stage::after { content: ''; position: absolute; inset: auto 0 0; height: 3rem; background: #e2eadd; }
-.plant-sun { position: absolute; width: 2.5rem; height: 2.5rem; top: 3rem; right: 2rem; border-radius: 50%; background: #e6ce92; }
-.plant-cloud { position: absolute; top: 4rem; width: 3rem; height: 1rem; border-radius: 2rem; background: #fff; }
-.cloud-one { left: 1.5rem; }
-.cloud-two { left: 72%; top: 7rem; transform: scale(.7); }
-.poppy-illustration { position: absolute; z-index: 1; width: 13.75rem; height: 12.8rem; bottom: 0; overflow: visible; transition: filter .3s; }
-.poppy-illustration.sad { filter: saturate(.6); }
-.poppy-illustration.happy { filter: saturate(1.1); }
-.plant-pot { position: absolute; z-index: 2; bottom: .7rem; width: 3.3rem; height: 2.2rem; background: #ce9c7d; clip-path: polygon(8% 0,92% 0,78% 100%,22% 100%); }
-.plant-status-pill { position: absolute; z-index: 3; top: .75rem; left: .75rem; max-width: calc(100% - 1.5rem); padding: .35rem .65rem; border-radius: .375rem; background: #fff; font-size: var(--text-xs); color: var(--green-dark); }
+.plant-stage { position: relative; isolation: isolate; flex: 1; min-height: 20rem; margin: 1.25rem 0; overflow: hidden; border-radius: .5rem; background: #182c2c; }
+#hydration-flower { position: absolute; z-index: 1; inset: 0; }
+.plant-status-pill { position: absolute; z-index: 2; top: .75rem; left: .75rem; max-width: calc(100% - 1.5rem); padding: .35rem .65rem; border-radius: .375rem; background: #fff; font-size: var(--text-xs); color: var(--green-dark); }
+.flower-identity { position: absolute; z-index: 2; right: .75rem; bottom: .75rem; display: grid; padding: .4rem .65rem; border-radius: .375rem; color: #fff; background: #101a1bd9; font-size: var(--text-xs); text-align: right; }
+.flower-identity strong { font-size: var(--text-sm); }
 .plant-message { display: flex; align-items: flex-start; gap: .75rem; }
-.plant-mood { display: none; }
 .plant-message strong { font-size: 1rem; }
 .plant-message p { margin: .4rem 0 1rem; color: var(--muted); font-size: var(--text-sm); }
-.plant-footer { margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--line); }
-.plant-footer > span { display: none; }
+.plant-message progress { width: 100%; height: .75rem; accent-color: var(--green); }
+.flower-vitality-label { display: block; margin-top: .25rem; color: var(--muted); font-size: var(--text-xs); }
+.flower-test-controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .75rem; }
+.flower-test-controls button { min-height: 2.5rem; padding: .5rem .75rem; font-size: var(--text-xs); }
+.plant-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-top: auto; padding-top: .75rem; border-top: 1px solid var(--line); }
+.plant-footer > span { flex: 1 1 100%; color: var(--muted); font-size: var(--text-xs); }
+.flower-settings-content { display: grid; gap: .75rem; }
+.flower-settings-content select, #flower-name-input { width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--surface-control); color: var(--ink); font: inherit; }
+.flower-history { padding-top: .5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-sm); }
+.flower-history ol { margin: .5rem 0 0; padding-left: 1.25rem; }
 .lower-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
 .activity-date { font-size: var(--text-sm); color: var(--muted); }
 .timeline { margin-top: 1.25rem; }
@@ -309,7 +310,7 @@ html[data-theme="dark"] .button-secondary:hover { background: var(--surface-subt
   .dashboard-grid, .lower-grid { grid-template-columns: 1fr; }
   .flower-card { display: grid; grid-template-columns: 14rem minmax(0,1fr); column-gap: 1.5rem; align-items: center; }
   .flower-card-top { grid-column: 1 / -1; }
-  .plant-stage { grid-row: 2 / 4; min-height: 13rem; margin-bottom: 0; }
+  .plant-stage { grid-row: 2 / 4; min-height: 20rem; margin-bottom: 0; }
   .plant-footer { margin-top: .75rem; }
   .quick-add { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .progress-layout { grid-template-columns: 11rem minmax(0,1fr); gap: 2rem; }
@@ -348,7 +349,7 @@ html[data-theme="dark"] .button-secondary:hover { background: var(--surface-subt
   .quick-add-button { min-height: 4.5rem; }
   .last-drink-row { align-items: flex-start; padding-top: .75rem; }
   .flower-card { grid-template-columns: minmax(0,1fr); }
-  .plant-stage { grid-row: auto; min-height: 14rem; margin-bottom: 1.25rem; }
+  .plant-stage { grid-row: auto; min-height: 20rem; margin-bottom: 1.25rem; }
   .flower-card-top { grid-column: auto; }
   .insights-stats { gap: .75rem; grid-template-columns: 1fr; }
   .stat-card { display: grid; grid-template-columns: 1fr auto; gap: .25rem 1rem; align-items: center; }

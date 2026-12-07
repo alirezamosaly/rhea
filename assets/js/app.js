@@ -1,4 +1,6 @@
 import { todayKey, dayTotal, daysBetween, migrateHydration, mergeBottleDrink } from './hydration.js';
+import { availableFlowerLooks, changeFlowerVitality, createFlower, createFlowerState } from './flower-model.js';
+import './rhea-flower.js';
 
 const STORAGE_KEY = "rhea-hydration-v1";
 const ACHIEVEMENTS = [
@@ -10,7 +12,7 @@ const ACHIEVEMENTS = [
 
 
 function freshState() {
-  return { goal: 2000, drinks: [], processedDeviceEvents: [], reminderEnabled: false, reminderFrequency: 60, flowerEnabled: true, earned: [], communityPosts: [], communityLikes: [], lastReminderAt: null };
+  return { goal: 2000, drinks: [], processedDeviceEvents: [], reminderEnabled: false, reminderFrequency: 60, flowerEnabled: true, flower: createFlowerState(), earned: [], communityPosts: [], communityLikes: [], lastReminderAt: null };
 }
 function loadState() {
   try {
@@ -20,6 +22,7 @@ function loadState() {
       ...freshState(),
       ...saved,
       goal: validNumber(saved.goal, 2000, 250, 6000),
+      flower: createFlowerState(saved.flower),
       drinks: Array.isArray(saved.drinks) ? saved.drinks.filter(item =>
         item && typeof item.date === "string" && Number.isFinite(item.amount) && item.amount > 0 && typeof item.time === "string"
       ) : [],
@@ -142,7 +145,7 @@ function render() {
   $("#activity-date").textContent = new Date().toLocaleDateString("de-DE", { day: "numeric", month: "short" });
   $("#goal-input").value = state.goal;
   renderTimeline();
-  renderPlant(total, percent);
+  renderPlant();
   renderStreak();
   renderInsights();
   renderCommunity();
@@ -164,41 +167,57 @@ function renderTimeline() {
   $("#last-drink-text").textContent = latest ? `Zuletzt getrunken um ${formatTime(latest.time)} Uhr` : 'Nur Testeinträge vorhanden';
   $("#undo-drink").hidden = false;
 }
-function renderPlant(total, percent) {
-  const poppy = $("#poppy");
+function renderPlant() {
+  const flower = $("#hydration-flower");
   const stage = $("#plant-stage");
   stage.hidden = !state.flowerEnabled;
-  $$(".plant-message, .plant-footer").forEach(element => element.hidden = !state.flowerEnabled);
+  $$(".plant-message, .plant-footer, #flower-test-controls").forEach(element => element.hidden = !state.flowerEnabled);
   if (!state.flowerEnabled) return;
-  if (percent >= 100) {
-    poppy.classList.remove("sad");
-    poppy.classList.add("happy");
-    $("#plant-status-pill").innerHTML = "<span>✿</span> In voller Blüte";
-    $("#plant-status").textContent = "Poppy blüht auf!";
-    $("#plant-message").textContent = "Du hast dein Ziel erreicht. Poppy steht in voller Blüte.";
-    $("#plant-mood").textContent = "✿";
-  } else if (percent >= 50) {
-    poppy.classList.remove("sad");
-    poppy.classList.add("happy");
-    $("#plant-status-pill").innerHTML = "<span>✿</span> Wächst und gedeiht";
-    $("#plant-status").textContent = "Poppy fühlt sich wohl";
-    $("#plant-message").textContent = `Noch ${formatAmount(Math.max(0, state.goal - total))} ml bis sie aufblüht.`;
-    $("#plant-mood").textContent = "☀";
-  } else if (percent > 0) {
-    poppy.classList.remove("happy");
-    poppy.classList.add("sad");
-    $("#plant-status-pill").innerHTML = "<span>✿</span> Freut sich über Pflege";
-    $("#plant-status").textContent = "Poppy freut sich über einen Schluck";
-    $("#plant-message").textContent = "Du hast angefangen! Ein bisschen Wasser muntert sie auf.";
-    $("#plant-mood").textContent = "☁";
-  } else {
-    poppy.classList.remove("happy");
-    poppy.classList.add("sad");
-    $("#plant-status-pill").innerHTML = "<span>✿</span> Wartet aufs Aufblühen";
-    $("#plant-status").textContent = "Poppy wird wach";
-    $("#plant-message").textContent = "Ein paar Schlucke helfen deiner kleinen Blume beim Wachsen.";
-    $("#plant-mood").textContent = "☁";
-  }
+  const game = state.flower;
+  const shown = game.active ?? game.history.at(-1);
+  const vitality = shown?.vitality ?? 62;
+  const alive = Boolean(game.active);
+  flower.setState({
+    vitality,
+    skin: shown?.skin ?? 'daisy',
+    hat: shown?.hat ?? 'none',
+    dead: Boolean(shown?.dead),
+    zombie: Boolean(shown?.zombie),
+    cat: Boolean(shown?.cat),
+  });
+  $("#flower-name").textContent = shown?.name ?? "Deine erste Blume";
+  $("#flower-strength").textContent = shown ? `${vitality} / 100 Kraft` : "";
+  $("#flower-vitality").value = vitality;
+  $("#plant-status-pill").textContent = !alive
+    ? shown ? "Verstorben" : "Bereit zum Einpflanzen"
+    : vitality < 40 ? "Lässt den Kopf hängen" : vitality < 72 ? "Wach und munter" : "Blüht auf";
+  $("#plant-status").textContent = !alive
+    ? shown ? `${shown.name} lebt in deiner Chronik weiter.` : "Gib deiner ersten Blume einen Namen."
+    : vitality < 40 ? `${shown.name} braucht einen Schluck.` : vitality < 72 ? `${shown.name} wächst und gedeiht.` : `${shown.name} blüht auf!`;
+  $("#plant-message").textContent = alive
+    ? "Ein Schluck gibt ihr neue Kraft. Unter 40 hängt sie den Kopf; bei 0 endet ihr Lauf."
+    : shown ? "Lege eine neue Blume an, wenn du weiterspielen möchtest." : "Benenne deine erste Blume und probiere die Trinkblume aus.";
+  $("#flower-customize").textContent = alive ? "Blume gestalten" : "Blume anlegen";
+  $("#flower-sip-test").disabled = !alive;
+  $("#flower-time-test").disabled = !alive;
+  $("#flower-vitality-label").textContent = `${vitality} / 100`;
+  const available = availableFlowerLooks(game);
+  const unlockText = [
+    available.zombie && "Zombie-Filter freigeschaltet",
+    available.cat && "Katzengesicht freigeschaltet",
+  ].filter(Boolean).join(" · ");
+  $("#flower-unlock-note").textContent = unlockText;
+  $("#flower-unlock-status").textContent = unlockText;
+  $("#zombie-look-row").hidden = !available.zombie;
+  $("#cat-look-row").hidden = !available.cat;
+  $("#flower-history").hidden = game.history.length === 0;
+  $("#flower-history-list").replaceChildren(...game.history.map(item => {
+    const row = document.createElement("li");
+    row.textContent = `${item.name} · ${new Date(item.diedAt).toLocaleDateString("de-DE")}`;
+    return row;
+  }));
+  $("#flower-zombie-toggle").checked = Boolean(game.active?.zombie);
+  $("#flower-cat-toggle").checked = Boolean(game.active?.cat);
 }
 function renderStreak() {
   const streak = currentStreak();
@@ -270,9 +289,15 @@ function logDrink(amount, source = "manual") {
     return;
   }
   state.drinks.push({ amount: Math.round(amount), date: todayKey(), time: new Date().toISOString(), source });
+  if (source !== "demo") state.flower = changeFlowerVitality(state.flower, 24).flowerState;
   evaluateAchievements();
-  saveState();
+  const saved = saveState();
   render();
+  if (!saved) return;
+  if (source !== "demo" && state.flower.active) {
+    flowerCelebrate();
+    if (state.flower.active.zombie) showFlowerReaction("Brains?");
+  }
   showToast(source === 'demo' ? 'Demo-Testeintrag erstellt; dein Tagesziel bleibt unverändert.' : `+${formatAmount(Math.round(amount))} ml gespeichert.`);
 }
 function showToast(message) {
@@ -285,6 +310,27 @@ function showToast(message) {
 function openDialog(id) {
   const dialog = $(id);
   if (!dialog.open) dialog.showModal();
+}
+function openFlowerForm() {
+  const active = state.flower.active;
+  const available = availableFlowerLooks(state.flower);
+  $("#flower-form-title").textContent = active ? "Blume gestalten" : "Neue Blume anlegen";
+  $("#flower-name-input").value = active?.name ?? "";
+  $("#flower-skin-select").value = active?.skin ?? "daisy";
+  $("#flower-hat-select").value = active?.hat ?? "none";
+  $("#flower-unlock-status").textContent = [
+    available.zombie && "Zombie-Filter freigeschaltet",
+    available.cat && "Katzengesicht freigeschaltet",
+  ].filter(Boolean).join(" · ");
+  $("#flower-zombie-toggle").checked = Boolean(active?.zombie);
+  $("#flower-cat-toggle").checked = Boolean(active?.cat);
+  openDialog("#flower-modal");
+}
+function flowerCelebrate() {
+  $("#hydration-flower").celebrate();
+}
+function showFlowerReaction(message) {
+  showToast(message);
 }
 function configureReminders() {
   if (reminderTimer) window.clearInterval(reminderTimer);
@@ -412,6 +458,72 @@ $("#undo-drink").addEventListener("click", () => {
 });
 $("#bottle-sip").addEventListener("click", () => logDrink(250, "demo"));
 $("#plant-info").addEventListener("click", () => openDialog("#info-modal"));
+const flowerOptions = customElements.get("rhea-flower").options;
+for (const [selector, items] of [
+  ["#flower-skin-select", flowerOptions.skins],
+  ["#flower-hat-select", flowerOptions.hats],
+]) {
+  for (const item of items) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.label;
+    $(selector).append(option);
+  }
+}
+$("#flower-customize").addEventListener("click", () => {
+  openFlowerForm();
+});
+$("#flower-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const name = $("#flower-name-input").value.trim();
+  if (!name) {
+    $("#flower-name-input").setCustomValidity("Gib deiner Blume einen Namen.");
+    $("#flower-name-input").reportValidity();
+    return;
+  }
+  $("#flower-name-input").setCustomValidity("");
+  const available = availableFlowerLooks(state.flower);
+  const customization = {
+    name,
+    skin: $("#flower-skin-select").value,
+    hat: $("#flower-hat-select").value,
+    zombie: available.zombie && $("#flower-zombie-toggle").checked,
+    cat: available.cat && $("#flower-cat-toggle").checked,
+  };
+  const catWasAvailable = available.cat;
+  if (state.flower.active) {
+    state.flower.active = { ...state.flower.active, ...customization };
+  } else {
+    state.flower.active = { ...createFlower(name), ...customization };
+  }
+  const duckReaction = !state.flower.duckFound && state.flower.active.cat && state.flower.active.hat === "duck";
+  if (duckReaction) state.flower.duckFound = true;
+  if (!saveState()) return;
+  render();
+  $("#flower-modal").close();
+  if (!catWasAvailable && availableFlowerLooks(state.flower).cat) showToast("Wie eine Katze · Katzengesicht freigeschaltet.");
+  if (duckReaction) showToast("Miau. Quak. Miau?");
+});
+$("#flower-name-input").addEventListener("input", () => $("#flower-name-input").setCustomValidity(""));
+$("#flower-sip-test").addEventListener("click", () => {
+  if (!state.flower.active) return;
+  state.flower = changeFlowerVitality(state.flower, 24).flowerState;
+  if (!saveState()) return;
+  render();
+  flowerCelebrate();
+  if (state.flower.active?.zombie) showFlowerReaction("Brains?");
+});
+$("#flower-time-test").addEventListener("click", () => {
+  if (!state.flower.active) return;
+  const result = changeFlowerVitality(state.flower, -23);
+  state.flower = result.flowerState;
+  if (!saveState()) return;
+  render();
+  if (result.died) {
+    showToast(state.flower.history.length === 1 ? "Du Monster! · Zombie-Filter freigeschaltet." : "Die Blume ist in deiner Chronik.");
+    openFlowerForm();
+  }
+});
 $$(".modal").forEach(dialog => dialog.addEventListener("click", event => {
   if (event.target === dialog) dialog.close();
 }));
@@ -442,8 +554,14 @@ window.RheaHydration = Object.freeze({
     const updated = mergeBottleDrink(state, event, time, amount);
     if (updated === before) return;
     state = updated;
+    state.flower = changeFlowerVitality(state.flower, 24).flowerState;
     if (!saveState()) { state = before; throw new Error('Trinkmenge konnte nicht gespeichert werden.'); }
-    evaluateAchievements(); render(); showToast(`${amount} ml als getrunken bestätigt.`);
+    evaluateAchievements(); render();
+    if (state.flower.active) {
+      flowerCelebrate();
+      if (state.flower.active.zombie) showFlowerReaction("Brains?");
+    }
+    showToast(`${amount} ml als getrunken bestätigt.`);
   },
 });
 

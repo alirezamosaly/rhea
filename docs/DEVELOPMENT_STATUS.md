@@ -141,3 +141,35 @@ Prioritäten der verbleibenden Arbeit:
 
 Alle lokal ausführbaren Softwarearbeiten dieses Schritts sind von diesen
 administrativen, rechtlichen und hardwareabhängigen Freigaben getrennt.
+
+## Nachfolgender Testschritt: RHEA-Blume
+
+Stand: 7. Dezember 2026.
+
+Die bisherige Poppy-Illustration in der App wurde testweise durch die
+Webkomponente aus `assets/images/website-paket/RHEA-Blume.html` ersetzt. Die
+Komponente ist in `assets/js/rhea-flower.js` gebündelt; `flower-model.js`
+verwaltet den lokal gespeicherten Zustand. Bestehende Trink- und BLE-Einträge
+bleiben unverändert. Bestätigte manuelle und Sensor-Trinkeinträge geben einer
+aktiven Blume Kraft und lösen den Jubel aus. „Schluck simulieren“ und „Zeit
+vorspulen“ testen die Vorschauwerte, ohne Trinkstatistik oder Tagesziel zu
+verändern.
+
+Implementiert sind Umbenennen, eindeutige Blumen-IDs, Kraft von 0 bis 100,
+einmalige Archivierung bei Tod, Chronik, alle fünf Blüten und sechs
+Kopfbedeckungen sowie die unabhängig schaltbaren Zombie- und Katzenlooks. Der
+Zombie-Filter wird beim ersten Tod freigeschaltet; das Katzengesicht beim
+Anlegen der neunten Blume. Der kombinierte Katzen-/Entenlook und die
+Zombie-Schluckreaktion sind ebenfalls enthalten.
+
+Die Kraft sinkt in diesem Teststand nicht automatisch während Erinnerungszeiten;
+der Abbau wird ausdrücklich über „Zeit vorspulen“ simuliert. Die 25 neuen
+Achievements, Belohnungen für Langzeitserien und Shop/Käufe bleiben spätere
+Erweiterungen. BLE-Protokoll, Trinkstatistik, Tagesziel und Backend wurden nicht
+geändert.
+
+Validierung: `npm test` erfolgreich (46 Tests), `npm run check` erfolgreich.
+Der lokale Browser-Smoke-Test deckte Blüten-/Hutauswahl, Umbenennen, Trink- und
+Zeit-Simulation, Tod/Chronik, Zombie-Freischaltung, „Brains?“-Reaktion und
+Wiederherstellung nach Neuladen ab. Die Szene wurde bei mobiler Darstellung
+auf ausreichende Höhe geprüft.

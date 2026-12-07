@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RHEA · Die Trinkblume</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10131a;color:#f2f5ee;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1020px;margin:auto;padding:clamp(20px,5vw,60px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px}
+header strong{letter-spacing:.24em;color:#d9ffa6}
+header span{font-size:.85rem;color:#bac5b9}
+h1{font-size:clamp(2rem,4vw,3.8rem);letter-spacing:-.06em;line-height:1;margin:0 0 15px}
+h2{font-size:1.15rem;margin:0 0 12px}
+p{margin:0 0 18px;color:#bac5b9}
+.layout{display:grid;grid-template-columns:1.22fr 1fr;gap:18px;align-items:start}
+.panel{padding:22px;border:1px solid #323b38;border-radius:22px;background:#1a2224}
+.controls{display:grid;gap:16px}
+.actions,.choices{display:flex;flex-wrap:wrap;gap:8px}
+button{color:inherit;background:#262f30;border:1px solid #49554c;border-radius:10px;padding:8px 11px;font:inherit;cursor:pointer}
+button:hover{border-color:#d9ffa6}
+button[aria-pressed=true],button.primary{background:#d9ffa6;border-color:#d9ffa6;color:#172818}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+form{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+form label{display:grid;gap:4px;flex:1;min-width:145px}
+input{font:inherit;background:#101a1b;color:inherit;border:1px solid #49554c;border-radius:8px;padding:8px;min-width:0}
+button:disabled,fieldset:disabled{opacity:.48;cursor:default}
+[hidden]{display:none!important}
+#history ol{margin:8px 0 0;padding-left:22px}
+fieldset{border:0;padding:0;margin:0 0 15px}
+fieldset:last-child{margin:0}
+legend{margin-bottom:6px;color:#bac5b9;font-size:.86rem}
+.stats{display:flex;justify-content:space-between;gap:12px;margin:12px 0 5px}
+progress{width:100%;height:13px;accent-color:#cafa8d}
+@media(max-width:690px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>RHEA</strong><span>Interaktive Vorschau</span></header>
+<h1>Die Trinkblume</h1>
+<p>Ein Schluck bringt sie zum Strahlen. Probier aus, wie sie sich mit der Zeit verändert.</p>
+<div class="layout">
+<section class="panel" aria-label="Deine Trinkblume">
+<h2 id="flower-name"></h2>
+<rhea-flower></rhea-flower>
+<div class="stats"><span id="status" role="status"></span><strong id="strength"></strong></div>
+<progress id="meter" max="100" aria-label="Kraft der Blume"></progress>
+</section>
+<div class="controls">
+<section class="panel">
+<h2>Deine Blume</h2>
+<form id="flower-form">
+<label>Blumenname<input id="name" name="name" maxlength="32" required autocomplete="off"></label>
+<button id="name-action" type="submit">Name speichern</button>
+</form>
+<p id="lifecycle-note"></p>
+<div id="test-actions">
+<h2>Animation testen</h2>
+<div class="actions">
+<button class="primary" data-action="sip">💧 Schluck simulieren</button>
+<button data-action="wait">Zeit vorspulen</button>
+
+</div>
+</div>
+</section>
+<section class="panel">
+<h2>Blumen &amp; Accessoires</h2>
+<fieldset><legend>Blume</legend><div class="choices" id="skins"></div></fieldset>
+<fieldset><legend>Kopfbedeckung</legend><div class="choices" id="hats"></div></fieldset>
+<fieldset id="looks" hidden><legend>Geheime Looks</legend><div class="choices">
+<button type="button" data-look="zombie" hidden>Zombie-Filter</button>
+<button type="button" data-look="cat" hidden>Katzengesicht</button>
+</div></fieldset>
+<p id="unlocks" role="status" hidden></p>
+<p id="reaction" role="status" hidden></p>
+</section>
+<section class="panel" id="history" hidden><h2>Blumenchronik</h2><ol id="history-list"></ol></section>
+</div>
+</div>
+</main>
+<!-- Komponenten-Skript für die Übernahme in die App -->
+<script id="rhea-component">
+(() => {
+  const skins = {
+    daisy: {label:'Gänseblümchen', bloom:'#fff6e1', tip:'#dbbafb', face:'#ffdc72', petals:10},
+    sunflower: {label:'Sonnenblume', bloom:'#ffe57a', tip:'#f29732', face:'#d99b59', petals:12},
+    lotus: {label:'Neon-Lotus', bloom:'#f9a5ff', tip:'#a654df', face:'#ffc2ef', petals:7, shape:'pointed'},
+    icy: {label:'Frostblume', bloom:'#e1fdff', tip:'#59b9ef', face:'#aee8ff', petals:6, shape:'pointed'},
+    void: {label:'Nachtblüte', bloom:'#7267e1', tip:'#b097ff', face:'#d6c6ff', petals:8}
+  };
+  const hats = {
+    none:{label:'Ohne',icon:''}, cowboy:{label:'Cowboy',icon:'🤠'},
+    wizard:{label:'Zauberhut',icon:'🧙'}, crown:{label:'Krone',icon:'👑'},
+    alien:{label:'UFO',icon:'🛸'}, duck:{label:'Badeente',icon:'🐤'}
+  };
+  class RheaFlower extends HTMLElement {
+    static get options() {
+      return {
+        skins:Object.entries(skins).map(([id,item])=>({id,label:item.label})),
+        hats:Object.entries(hats).map(([id,item])=>({id,label:item.label}))
+      };
+    }
+
+    constructor() {
+      super();
+      this.attachShadow({mode:'open'}).innerHTML = `
+      <style>
+      :host{display:block}:host([hidden]){display:none}
+      .scene{height:clamp(260px,48vw,365px);position:relative;overflow:hidden;border-radius:15px;
+        background:radial-gradient(ellipse at 50% 43%,#416448 0%,#263d35 40%,#182c2c 80%);
+        isolation:isolate}
+      .scene::before{content:'';position:absolute;inset:0;opacity:.36;background-image:radial-gradient(#dcffbb 1px,transparent 1.5px);background-size:27px 27px;mask-image:radial-gradient(#000,transparent 75%)}
+      .ground{position:absolute;bottom:15%;left:50%;width:185px;height:20px;transform:translateX(-50%);background:#121c1d;border-radius:50%;opacity:.55}
+      .plant{position:absolute;bottom:18%;left:50%;width:0;height:169px;transform-origin:50% 100%;
+        transform:rotate(var(--lean)) scale(var(--growth));filter:saturate(var(--sat));transition:transform .65s cubic-bezier(.22,.85,.27,1.15),filter .65s}
+      .stem{position:absolute;bottom:0;left:-9px;width:18px;height:100%;border-radius:100% 20% 45% 20%;background:linear-gradient(90deg,#39764b,#a1db71);transform:skewX(-5deg)}
+      .leaf{position:absolute;bottom:32px;left:-68px;width:71px;height:36px;border-radius:100% 0 100% 0;background:linear-gradient(25deg,#378255,#9bdd74);transform-origin:100% 50%;transform:rotate(36deg);transition:transform .65s}
+      .leaf.right{left:-3px;bottom:65px;transform-origin:0 50%;transform:scaleX(-1) rotate(34deg)}
+      .dead .plant{opacity:.6}
+      .dead .eye{width:12px;height:12px;background:linear-gradient(45deg,transparent 42%,#382533 43% 57%,transparent 58%),linear-gradient(-45deg,transparent 42%,#382533 43% 57%,transparent 58%)}
+      .wilt .leaf{transform:rotate(-25deg)}
+      .wilt .leaf.right{transform:scaleX(-1) rotate(-23deg)}
+      .head{position:absolute;top:3px;left:0;width:0;height:0;transform:rotate(var(--tilt));transition:transform .65s}
+      .petals{position:absolute}
+      i{position:absolute;left:-21px;top:-76px;width:42px;height:64px;border-radius:50%;transform-origin:50% 76px;
+        background:linear-gradient(var(--tip),var(--bloom) 75%);box-shadow:inset 0 0 0 1px #ffffff38}
+      .pointed i{border-radius:100% 5% 90% 25%;width:48px;left:-24px}
+      .face{position:absolute;left:-40px;top:-40px;width:80px;height:80px;border-radius:50%;
+        background:radial-gradient(circle at 35% 22%,#ffffff89,transparent 55%),var(--face);box-shadow:inset 0 -7px #0001,0 3px 8px #0003}
+      .eye{position:absolute;top:30px;width:7px;height:12px;border-radius:100%;background:#27202b;left:21px}
+      .eye.other{left:52px}
+      .cheek{position:absolute;width:13px;height:7px;top:44px;left:12px;background:#fb8588;border-radius:50%;opacity:.65}
+      .cheek.other{left:55px}
+      .mouth{position:absolute;left:30px;top:40px;width:20px;height:12px;border:3px solid #382533;border-top:0;border-radius:0 0 20px 20px}
+      .wilt .mouth{top:48px;transform:rotate(180deg)}
+      .wilt .eye{height:7px;top:35px}
+      .zombie .petals{filter:hue-rotate(43deg) saturate(.72)}
+      .zombie .face{background:radial-gradient(circle at 34% 24%,#d9ef9a,transparent 58%),#819c55}
+      .zombie .eye.other{background:#e8f4b4;border:2px solid #34283a;transform:scale(1.35)}
+      .zombie .mouth{translate:3px 1px;rotate:-13deg}
+      .zombie .scar{position:absolute;left:11px;top:21px;width:13px;height:7px;rotate:-30deg;background:repeating-linear-gradient(90deg,transparent 0 3px,#58394a 3px 5px,transparent 5px 7px)}
+      .zombie .scar::after{content:'';position:absolute;inset:3px 0 auto;border-top:1px solid #58394a}
+      .cat .face::before,.cat .face::after{content:'';position:absolute;z-index:-1;top:-12px;width:29px;height:30px;background:linear-gradient(145deg,#fda9bd 25%,var(--face) 55%);clip-path:polygon(5% 0,100% 72%,0 100%)}
+      .cat .face::before{left:1px}
+      .cat .face::after{right:1px;scale:-1 1}
+      .cat .face{isolation:isolate}
+      .cat .nose{position:absolute;top:41px;left:36px;width:8px;height:6px;border-radius:4px;background:#60334a}
+      .cat .whiskers{position:absolute;top:44px;left:4px;width:16px;height:9px;border-block:1px solid #54354a;rotate:8deg}
+      .cat .whiskers.other{left:auto;right:4px;rotate:-8deg}
+      .cat .eye{width:9px;background:#322336;border-right:2px solid #ed92a2}
+      .cat .eye.other{left:50px}
+      .hat{position:absolute;top:-105px;left:-34px;width:68px;height:64px;display:grid;place-items:center;transform:rotate(-14deg);filter:drop-shadow(0 3px 3px #0006);font-size:43px;line-height:1}
+      .hat[data-hat=cowboy]::before,.hat[data-hat=wizard]::before,.hat[data-hat=cowboy]::after,.hat[data-hat=wizard]::after{content:'';position:absolute}
+      .hat[data-hat=cowboy]::before{bottom:15px;width:48px;height:13px;border-radius:50%;background:#863e27;border-bottom:3px solid #5b2925}
+      .hat[data-hat=cowboy]::after{bottom:22px;width:33px;height:22px;border-radius:45% 38% 18% 18%;background:#d78c4a;border-bottom:5px solid #733d2f}
+      .hat[data-hat=wizard]::before{bottom:13px;width:58px;height:12px;border-radius:50%;background:#7655c3}
+      .hat[data-hat=wizard]::after{bottom:18px;width:45px;height:36px;background:linear-gradient(#b893fc 65%,#513d9d 66%,#513d9d 83%,#b893fc 84%);clip-path:polygon(47% 0,74% 29%,64% 38%,96% 100%,0 100%)}
+      .spark{position:absolute;left:50%;top:43%;width:0;height:0;pointer-events:none}
+      .spark span{position:absolute;color:#e3ffa3;font:700 23px system-ui;animation:burst .8s ease-out both}
+      .joy .face{animation:hop .48s ease-out}
+      @keyframes hop{50%{transform:scale(1.13) rotate(-6deg)}}
+      @keyframes burst{from{transform:translate(0,0) scale(.5);opacity:1}to{transform:translate(var(--x),var(--y)) scale(1.25);opacity:0}}
+      @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.spark{display:none}}
+      </style>
+      <div class="scene" role="img"><div class="ground"></div><div class="plant">
+      <div class="stem"></div><div class="leaf"></div><div class="leaf right"></div>
+      <div class="head"><div class="petals"></div><div class="face"><b class="eye"></b><b class="eye other"></b><b class="cheek"></b><b class="cheek other"></b><b class="mouth"></b><span class="scar"></span><span class="nose"></span><span class="whiskers"></span><span class="whiskers other"></span></div><div class="hat"></div></div>
+      </div><div class="spark"></div></div>`;
+      this.scene = this.shadowRoot.querySelector('.scene');
+      this.petals = this.shadowRoot.querySelector('.petals');
+      this.hatNode = this.shadowRoot.querySelector('.hat');
+      this.sparks = this.shadowRoot.querySelector('.spark');
+      this.state = {vitality:62,skin:'daisy',hat:'none',dead:false,zombie:false,cat:false};
+      this.render();
+    }
+
+    setState(patch = {}) {
+      const {vitality,skin,hat,dead,zombie,cat} = patch;
+      if (typeof zombie === 'boolean') this.state.zombie = zombie;
+      if (typeof cat === 'boolean') this.state.cat = cat;
+      if (Number.isFinite(vitality)) this.state.vitality = Math.max(0,Math.min(100,vitality));
+      if (typeof dead === 'boolean') this.state.dead = dead;
+      if (Object.hasOwn(skins,skin)) this.state.skin = skin;
+      if (Object.hasOwn(hats,hat)) this.state.hat = hat;
+      this.render();
+    }
+
+    render() {
+      const {vitality,skin,hat,dead,zombie,cat} = this.state;
+      this.scene.classList.toggle('zombie',zombie);
+      this.scene.classList.toggle('cat',cat);
+      const palette = skins[skin];
+      this.scene.classList.toggle('dead',dead);
+      this.scene.classList.toggle('wilt',dead || vitality < 40);
+      for (const [key,value] of Object.entries({
+        growth:.76 + .28*vitality/100, lean:((100-vitality)*.19)+'deg',
+        tilt:((100-vitality)*.37-5)+'deg', sat:.34 + .72*vitality/100,
+        bloom:palette.bloom, tip:palette.tip, face:palette.face
+      })) this.scene.style.setProperty('--'+key,value);
+      if (this.petals.dataset.skin !== skin) {
+        this.petals.dataset.skin = skin;
+        this.petals.classList.toggle('pointed',palette.shape === 'pointed');
+        this.petals.replaceChildren(...Array.from({length:palette.petals},(_,index)=>{
+          const petal=document.createElement('i');
+          petal.style.transform='rotate('+(index*360/palette.petals)+'deg)';
+          return petal;
+        }));
+      }
+      this.hatNode.dataset.hat = hat;
+      this.hatNode.textContent = ['cowboy','wizard'].includes(hat) ? '' : hats[hat].icon;
+      this.scene.setAttribute('aria-label',palette.label+' · '+(dead ? 'verstorben' : vitality < 40 ? 'welk' : vitality < 72 ? 'wach' : 'kräftig')+' · '+hats[hat].label+(zombie ? ' · Zombie-Filter' : '')+(cat ? ' · Katzengesicht' : ''));
+    }
+
+    celebrate() {
+      if (this.state.dead) return;
+      this.scene.classList.remove('joy');
+      void this.scene.offsetWidth;
+      this.scene.classList.add('joy');
+      this.sparks.replaceChildren(...Array.from({length:8},(_,index)=>{
+        const spark=document.createElement('span');
+        const angle=index*Math.PI/4;
+        spark.textContent=index%2 ? '✦' : '·';
+        spark.style.setProperty('--x',Math.cos(angle)*111+'px');
+        spark.style.setProperty('--y',Math.sin(angle)*92+'px');
+        return spark;
+      }));
+      clearTimeout(this.sparkTimer);
+      this.sparkTimer=setTimeout(()=>this.clearCelebration(),850);
+    }
+
+    clearCelebration() {
+      clearTimeout(this.sparkTimer);
+      this.scene.classList.remove('joy');
+      this.sparks.replaceChildren();
+    }
+
+    disconnectedCallback() {
+      this.clearCelebration();
+    }
+  }
+  customElements.define('rhea-flower',RheaFlower);
+})();
+</script>
+<!-- Nur Vorschau: Diese Logik wird in der App durch echte Zustandsdaten ersetzt -->
+<script>
+const flower=document.querySelector('rhea-flower');
+const options=customElements.get('rhea-flower').options;
+const storageKey = 'rhea-flower-demo-v2';
+const form = document.querySelector('#flower-form');
+const nameInput = document.querySelector('#name');
+const historyList = document.querySelector('#history-list');
+const looks = document.querySelector('#looks');
+const unlocks = document.querySelector('#unlocks');
+const reaction = document.querySelector('#reaction');
+const lookButtons = document.querySelectorAll('[data-look]');
+const actionButtons = document.querySelectorAll('[data-action]');
+const defaults = {vitality:62,skin:'daisy',hat:'none',dead:false,zombie:false,cat:false};
+let game = {active:null, history:[]};
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (saved && Array.isArray(saved.history)) game = saved;
+} catch {
+  // The demo can run without browser storage.
+}
+
+function availableLooks() {
+  const deaths = game.history.length;
+  return {zombie:deaths >= 1, cat:deaths >= 9 || (deaths === 8 && Boolean(game.active))};
+}
+
+function showMessage(node,message) {
+  node.textContent = message;
+  node.hidden = !message;
+}
+
+function checkDuck() {
+  if (!game.active.cat || game.active.hat !== 'duck' || game.duckFound) return;
+  game.duckFound = true;
+  showMessage(reaction,'Miau. Quak. Miau?');
+}
+
+function save() {
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(game));
+  } catch {
+    // The current session remains playable.
+  }
+}
+
+function update({refreshName = false} = {}) {
+  const active = game.active;
+  const last = game.history.at(-1);
+  const shown = active ?? last;
+  flower.hidden = !shown;
+  if (shown) flower.setState({...defaults,...shown});
+  document.querySelector('#flower-name').textContent = shown?.name ?? 'Pflanze deine erste Blume';
+  const vitality = shown?.vitality ?? 0;
+  document.querySelector('#meter').hidden = !shown;
+  document.querySelector('#meter').value = vitality;
+  document.querySelector('#strength').textContent = shown ? vitality+' / 100' : '';
+  document.querySelector('#status').textContent = !shown ? '' : !active ? 'Verstorben' :
+    vitality < 20 ? 'Fast vollständig verwelkt' : vitality < 40 ? 'Lässt den Kopf hängen' :
+    vitality < 72 ? 'Wach und munter' : 'Blüht auf';
+  document.querySelector('#lifecycle-note').textContent = active
+    ? 'Bei 0 Kraft stirbt die Blume.'
+    : last ? 'Diese Blume steht jetzt in deiner Chronik. Gib der nächsten einen Namen.' : '';
+  document.querySelector('#name-action').textContent = active ? 'Name speichern' : 'Blume anlegen';
+  if (refreshName) nameInput.value = active?.name ?? '';
+  actionButtons.forEach(button => {button.disabled = !active;});
+  document.querySelectorAll('fieldset').forEach(fieldset => {fieldset.disabled = !active;});
+  document.querySelectorAll('[data-choice]').forEach(button => {
+    button.setAttribute('aria-pressed',String(shown?.[button.dataset.choice] === button.dataset.value));
+  });
+  const available = availableLooks();
+  looks.hidden = !available.zombie && !available.cat;
+  lookButtons.forEach(button => {
+    const key = button.dataset.look;
+    button.hidden = !available[key];
+    button.setAttribute('aria-pressed',String(Boolean(shown?.[key])));
+  });
+  document.querySelector('#history').hidden = game.history.length === 0;
+  historyList.replaceChildren(...game.history.map(item => {
+    const row = document.createElement('li');
+    row.textContent = item.name + ' · ' + new Date(item.diedAt).toLocaleDateString('de-DE');
+    return row;
+  }));
+}
+
+for (const button of lookButtons) {
+  button.addEventListener('click',() => {
+    const key = button.dataset.look;
+    if (!game.active || !availableLooks()[key]) return;
+    game.active[key] = !game.active[key];
+    showMessage(reaction,'');
+    checkDuck();
+    save();
+    update();
+  });
+}
+
+for (const [group,key] of [['skins','skin'],['hats','hat']]) {
+  for (const item of options[group]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = item.label;
+    button.dataset.choice = key;
+    button.dataset.value = item.id;
+    button.addEventListener('click',() => {
+      if (!game.active) return;
+      game.active[key] = item.id;
+      showMessage(reaction,'');
+      checkDuck();
+      save();
+      update();
+    });
+    document.querySelector('#'+group).append(button);
+  }
+}
+
+nameInput.addEventListener('input',() => nameInput.setCustomValidity(''));
+form.addEventListener('submit',event => {
+  event.preventDefault();
+  const name = nameInput.value.trim();
+  if (!name) {
+    nameInput.setCustomValidity('Gib deiner Blume einen Namen.');
+    nameInput.reportValidity();
+    return;
+  }
+  if (game.active) {
+    game.active.name = name;
+  } else {
+    flower.clearCelebration();
+    game.active = {...defaults,name};
+    showMessage(reaction,'');
+    showMessage(unlocks,game.history.length === 8 ? 'Wie eine Katze · Katzengesicht freigeschaltet' : '');
+  }
+  save();
+  update({refreshName:true});
+});
+
+document.querySelector('[data-action=sip]').addEventListener('click',() => {
+  if (!game.active) return;
+  game.active.vitality = Math.min(100,game.active.vitality+24);
+  save();
+  update();
+  flower.celebrate();
+  if (game.active.zombie) showMessage(reaction,'Brains?');
+});
+document.querySelector('[data-action=wait]').addEventListener('click',() => {
+  if (!game.active) return;
+  flower.clearCelebration();
+  game.active.vitality = Math.max(0,game.active.vitality-23);
+  const died = game.active.vitality === 0;
+  if (died) {
+    game.history.push({...game.active,dead:true,diedAt:Date.now()});
+    game.active = null;
+    showMessage(reaction,'');
+    showMessage(unlocks,game.history.length === 1 ? 'Du Monster! · Zombie-Filter freigeschaltet' : '');
+  }
+  save();
+  update({refreshName:died});
+});
+update({refreshName:true});
+</script>
+</body>
+</html>

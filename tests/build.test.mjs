@@ -10,6 +10,15 @@ test('built static output is complete, excludes internal package notes and old i
   const viewer = await readFile('dist/RHEA-3D.html', 'utf8');
   assert.doesNotMatch(viewer, /(?:src|href)=["']https?:/);
 });
+test('app bundles the RHEA flower and its lifecycle controls instead of the Poppy illustration', async () => {
+  const html = await readFile('dist/app.html', 'utf8');
+  const app = await readFile('dist/assets/js/app.js', 'utf8');
+  assert.match(html, /<rhea-flower id="hydration-flower">/);
+  assert.match(html, /id="flower-sip-test"/);
+  assert.match(html, /id="flower-time-test"/);
+  assert.match(app, /customElements\.define\("rhea-flower"/);
+  assert.doesNotMatch(html, /poppy/i);
+});
 test('Google Analytics is a separate consent-gated production module', async () => {
   const consent = await readFile('dist/assets/js/legal-consent.js', 'utf8');
   const analytics = await readFile('dist/assets/js/analytics.js', 'utf8');
