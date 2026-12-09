@@ -209,6 +209,44 @@ p { margin: 0 0 1rem; }
 .device-event { padding: 1.25rem; border: 1px solid var(--line); border-radius: .5rem; }
 .device-event > p { font-size: var(--text-sm); }
 .device-event input { width: 100%; }
+.sim-public-note { margin-bottom: 1.5rem; border-color: var(--warning-ink); background: var(--warning-bg); }
+.sim-public-note p { margin: .5rem 0 0; color: var(--warning-ink); font-size: var(--text-sm); }
+.sim-dashboard { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.sim-dashboard > .card { padding: 1.35rem; }
+.sim-dashboard > .sim-card-wide { grid-column: 1 / -1; }
+.sim-dashboard .card-heading { align-items: center; margin-bottom: 1rem; }
+.sim-dashboard .card-heading h2 { font-size: 1.15rem; }
+.sim-dashboard p { color: var(--muted); font-size: var(--text-sm); }
+.sim-dashboard p strong { color: var(--ink); }
+.sim-badge { padding: .25rem .55rem; border-radius: 2rem; background: var(--green-pale); color: var(--green-dark); font-size: var(--text-xs); font-weight: 650; }
+#sim-status[data-tone="error"] { color: var(--danger); }
+#sim-status[data-tone="success"] { color: var(--green-dark); }
+#sim-status[data-tone="pending"] { color: var(--warning-ink); }
+.sim-volume-control { display: grid; grid-template-columns: minmax(0,1fr) 7rem; gap: 1rem; align-items: center; margin: .75rem 0; }
+.sim-volume-control input { width: 100%; }
+.sim-dashboard .device-fields { margin: 1rem 0; }
+.sim-dashboard .device-actions { margin: .75rem 0; }
+.sim-touch-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: .5rem; margin: 1rem 0; }
+.sim-channel { min-height: 2.5rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--surface-control); color: var(--ink); font-size: var(--text-xs); }
+.sim-channel.touched { border-color: var(--green); background: var(--green-pale); color: var(--green-dark); }
+.sim-reminder-status { padding: .75rem 1rem; border-radius: .5rem; background: var(--surface-subtle); }
+.sim-reminder-status p:last-of-type { margin-bottom: .5rem; }
+.sim-reminder-status strong { font-size: var(--text-sm); }
+.sim-checkbox { display: flex !important; align-items: center; gap: .5rem !important; }
+.sim-led-layout { display: grid; grid-template-columns: minmax(130px,190px) minmax(0,1fr); gap: 1.5rem; align-items: center; }
+.sim-led-ring { position: relative; width: min(100%,180px); aspect-ratio: 1; margin: auto; border-radius: 50%; background: radial-gradient(circle,var(--stage) 0 52%,transparent 53%); }
+.sim-led-dot { position: absolute; width: 11px; height: 11px; transform: translate(-50%,-50%); border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.sim-led-dot.touch-active { outline: 3px solid var(--warning-ink); outline-offset: 3px; }
+.sim-led-dot { animation-direction: normal; }
+@keyframes sim-breathe { 0%,100% { filter: brightness(.55); } 50% { filter: brightness(1.7); } }
+@keyframes sim-comet { 0%,100% { filter: brightness(.45); } 50% { filter: brightness(1.8); } }
+.sim-history { max-height: 22rem; overflow: auto; display: grid; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.sim-history li { display: grid; grid-template-columns: 5rem minmax(0,1fr); gap: .75rem; padding: .65rem .75rem; border-radius: .35rem; background: var(--surface-subtle); font-size: var(--text-xs); }
+.sim-history time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sim-history span { overflow-wrap: anywhere; }
+.sim-facts { margin: 0; padding-left: 1.25rem; color: var(--muted); font-size: var(--text-sm); }
+.sim-facts li + li { margin-top: .5rem; }
+.flower-test-controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
 .ble-event-log { max-height: 16rem; overflow: auto; display: grid; gap: .375rem; list-style: none; margin: 1rem 0; padding: 0; }
 .ble-event-log li { display: grid; grid-template-columns: 5rem 5rem minmax(0,1fr); gap: .75rem; padding: .65rem .75rem; border-radius: .25rem; background: var(--surface-subtle); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .ble-event-log time, .ble-event-log strong { color: var(--muted); font-size: var(--text-xs); }
@@ -366,6 +404,11 @@ html[data-theme="dark"] .button-secondary:hover { background: var(--surface-subt
   .device-readings > div { padding: 1.25rem; }
   .device-readings strong { font-size: 1.35rem; }
   .device-actions > button { flex: 1 1 100%; }
+  .sim-dashboard { grid-template-columns: 1fr; }
+  .sim-dashboard > .sim-card-wide { grid-column: auto; }
+  .sim-touch-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .sim-led-layout { grid-template-columns: 1fr; }
+  .sim-led-ring { width: 150px; }
   .ble-event-log li { grid-template-columns: 4.5rem minmax(0,1fr); gap: .25rem .5rem; }
   .ble-event-log li > span { grid-column: 1 / -1; }
   .ble-connection-badge { display: none; }

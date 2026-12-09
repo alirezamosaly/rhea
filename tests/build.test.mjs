@@ -30,6 +30,16 @@ test('app bundles the RHEA flower and its lifecycle controls instead of the Popp
   assert.match(app, /customElements\.define\("rhea-flower"/);
   assert.doesNotMatch(html, /poppy/i);
 });
+test('public developer board ships with its isolated simulator in the production app', async () => {
+  const html = await readFile('dist/app.html', 'utf8');
+  const app = await readFile('dist/assets/js/app.js', 'utf8');
+  const board = html.slice(html.indexOf('id="bottle-simulator"'), html.indexOf('id="community-view"'));
+  assert.match(html, /data-view="debug"/);
+  assert.match(board, /id="sim-storage-status"/);
+  assert.match(board, /id="sim-sensor-rows"/);
+  assert.match(board, /id="sim-bottle-reminder-state"/);
+  assert.match(app, /rhea-bottle-simulator-v1/);
+});
 test('Google Analytics is a separate consent-gated production module', async () => {
   const consent = await readFile('dist/assets/js/legal-consent.js', 'utf8');
   const analytics = await readFile('dist/assets/js/analytics.js', 'utf8');

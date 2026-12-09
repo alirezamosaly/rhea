@@ -12,6 +12,7 @@
 | `firmware/src/storage*.cpp` | Zwei NVS-Slots, Integrität, Einstellungen, Kalibrierung, Ereignisse und ACK |
 | `assets/js/ble/` | Gemeinsames Protokoll, Capacitor-Anbindung, Lebenszyklus und Befehlsbestätigungen |
 | `assets/js/device-panel.js` | Kalibrierung, Diagnose und manuelle Ereignisbestätigung |
+| `assets/js/bottle-simulator.js` | Isolierter, lokal gespeicherter öffentlicher Flaschen- und Erinnerungs-Simulator |
 | `assets/js/device-store.js` | Dauerhafte lokale Flaschenereignisse und Deduplizierung |
 | `assets/js/hydration.js` | Migration, Datum, Trinkfortschritt und idempotente Bestätigung |
 | `assets/js/diagnostics.js` | Begrenzter Recorder und CSV-Schutz/Escaping |
@@ -48,6 +49,21 @@ Die 3D-Ansicht wird nach Klick in einem nur für Skripte freigegebenen iframe
 geladen. Nachrichten zur Farbwahl werden dem eigenen iframe zugeordnet und auf
 bekannte Varianten begrenzt. Schließen entlädt den Kontext. WebGL-Ausfälle ändern
 weder Produktdaten noch die übrige Website.
+
+## Öffentliches Developer-Debug-Board
+
+Der Reiter „Developer“ ist absichtlich ohne Anmeldung erreichbar. Er simuliert
+BLE-Verbindung, Füllstand, Mehrpunktkalibrierung, Elektroden-Diagnose, Bewegung,
+I²C-Recovery, Filterkonfiguration, Wasserereignisse, RGB-Licht und Erinnerungen.
+Alle Sensordaten sind synthetisch; der Simulator speichert ausschließlich unter
+`rhea-bottle-simulator-v1` im lokalen Browser und schreibt weder Firebase- noch
+echte Hydrations-/Gerätedaten.
+
+Flaschen-LED- und Browser-Erinnerung sind getrennt. Die Firmware unterdrückt
+Flaschenlicht bei fehlender gültiger Füllstandsschätzung; Ruhezeit, Bewegung,
+Fehler und erreichtes Ziel sind weitere Sperrgründe. Die Browser-Erinnerung
+benötigt keine Füllstandsmessung, aber einen geöffneten App-Tab und ein aktiviertes
+Intervall. Eine simulierte Browser-Erinnerung sendet keine Systembenachrichtigung.
 
 ## Sensorverarbeitung und Qualität
 

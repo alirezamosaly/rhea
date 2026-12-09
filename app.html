@@ -17,6 +17,7 @@
       <symbol id="icon-bottle" viewBox="0 0 24 24"><path d="M9 3h6v4l3 4v9a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-9l3-4zM9 6h6M6 15h12"/></symbol>
       <symbol id="icon-note" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8m-8 4h6"/></symbol>
       <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M5.6 18.4l2.1-2.1m8.6-8.6 2.1-2.1"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+      <symbol id="icon-debug" viewBox="0 0 24 24"><path d="M8 8h8v11H8zM9 4h6l1 4H8zM5 11H2m20 0h-3M5 16H2m20 0h-3M10 12h4m-4 3h4"/></symbol>
     </defs></svg>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Hauptnavigation">
@@ -28,6 +29,7 @@
           <button class="nav-item active" data-view="today" aria-current="page"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-today"></use></svg></span><span>Heute</span></button>
           <button class="nav-item" data-view="insights"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg></span><span>Verlauf</span></button>
           <button class="nav-item" data-view="device"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bottle"></use></svg></span><span>Flasche</span></button>
+          <button class="nav-item" data-view="debug"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-debug"></use></svg></span><span>Developer</span></button>
           <button class="nav-item" data-view="community"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-note"></use></svg></span><span>Notizen</span></button>
         </nav>
         <div class="sidebar-spacer"></div>
@@ -101,10 +103,6 @@
                 <div class="flower-identity"><strong id="flower-name">Deine erste Blume</strong><span id="flower-strength"></span></div>
               </div>
               <div class="plant-message"><div><strong id="plant-status">Gib deiner ersten Blume einen Namen.</strong><p id="plant-message">Benenne deine erste Blume und probiere die Trinkblume aus.</p><progress id="flower-vitality" max="100" value="62" aria-label="Kraft der Blume"></progress><span id="flower-vitality-label" class="flower-vitality-label">62 / 100</span></div></div>
-              <div class="flower-test-controls" id="flower-test-controls" aria-label="Blumenanimation testen">
-                <button type="button" class="button-secondary" id="flower-sip-test">💧 Schluck simulieren</button>
-                <button type="button" class="button-secondary" id="flower-time-test">Zeit vorspulen</button>
-              </div>
               <div class="plant-footer"><span id="flower-unlock-note" role="status"></span><button class="text-button" id="flower-customize" type="button">Blume anlegen</button><button class="text-button" id="plant-info" type="button">So funktioniert’s</button></div>
             </section>
           </div>
@@ -246,8 +244,209 @@
 
             <p class="ble-data-note">Füllstandsschätzungen beruhen auf deiner Kalibrierung. Auflösung und Störfestigkeit müssen noch experimentell geprüft werden. Demo-Einträge bleiben als Testdaten getrennt gekennzeichnet.</p>
           </section>
-            <details class="card device-card"><summary>Testeintrag ohne Flasche</summary><div class="device-icon">◉</div><div><div class="eyebrow muted">MANUELLER TESTEINTRAG</div><h2 id="device-title">App ausprobieren</h2><p id="device-description">Fügt einen gekennzeichneten Testeintrag hinzu. Dein Tagesziel bleibt unverändert.</p></div><button class="button-secondary" id="bottle-sip">Testeintrag hinzufügen <span>＋</span></button><span class="demo-label">TESTDATEN</span></details>
           <p class="privacy-note">Messwerte sind Teil des Prototyps. Wasserentnahmen werden erst nach deiner Bestätigung als Trinkmenge gespeichert.</p>
+        </section>
+
+        <section class="view" id="debug-view" hidden>
+          <div class="welcome-row">
+            <div>
+              <div class="eyebrow">ÖFFENTLICHES ENTWICKLERWERKZEUG</div>
+              <h1>Flasche simulieren.</h1>
+              <p class="welcome-subtitle">Kalibrierung, Messwerte, Wasserereignisse, Bewegung, BLE, Licht und Erinnerungen ohne Hardware durchspielen.</p>
+            </div>
+          </div>
+          <section class="card sim-public-note">
+            <strong>Simulation – keine echte Flasche.</strong>
+            <p>Alle Werte sind synthetisch und bleiben nur lokal in diesem Browser. Sie verändern weder echte Flascheneinstellungen noch Trinkfortschritt, Firebase-Daten oder Kontodaten. Die öffentliche Oberfläche ist absichtlich ohne Anmeldung erreichbar.</p>
+          </section>
+          <div class="sim-dashboard" id="bottle-simulator">
+            <section class="card">
+              <div class="card-heading"><h2>Gerät &amp; Messstatus</h2><span class="sim-badge">SIMULATION</span></div>
+              <p><strong id="sim-connection">Getrennt · Simulation bereit</strong></p>
+              <p id="sim-measurement" role="status"></p>
+              <p id="sim-sensor-state"></p>
+              <p>Simulierte Geräte-ID: <code>D3B0E0000001</code> · Protokoll 1.1 · <span id="sim-clock"></span></p>
+              <p id="sim-i2c-state"></p>
+              <div class="device-actions">
+                <button class="button-primary" type="button" data-sim-action="connect">BLE verbinden</button>
+                <button class="button-secondary" type="button" data-sim-action="disconnect">Trennen</button>
+                <button class="button-secondary" type="button" data-sim-action="reset">Simulator zurücksetzen</button>
+              </div>
+              <p id="sim-status" role="status" aria-live="polite"></p>
+              <p id="sim-storage-status" role="status"></p>
+            </section>
+
+            <section class="card">
+              <div class="card-heading"><h2>Füllstand, Trinken &amp; Nachfüllen</h2></div>
+              <p><strong id="sim-fill-level"></strong> · <span id="sim-progress"></span></p>
+              <label for="sim-volume">Testfüllstand einstellen (Setup, erzeugt kein Ereignis)</label>
+              <div class="sim-volume-control">
+                <input id="sim-volume" type="range" min="0" max="1000" step="10" value="500">
+                <input id="sim-volume-number" type="number" min="0" max="1000" step="1" value="500" aria-label="Simulierter Füllstand in Millilitern">
+              </div>
+              <div class="device-fields">
+                <label for="sim-amount">Menge (ml)<input id="sim-amount" type="number" min="1" max="1000" value="250"></label>
+              </div>
+              <div class="device-actions">
+                <button class="button-secondary" id="sim-drink" type="button" data-sim-action="drink">Wasserentnahme simulieren</button>
+                <button class="button-secondary" id="sim-refill" type="button" data-sim-action="refill">Nachfüllung simulieren</button>
+              </div>
+              <p id="sim-pending-event" role="status"></p>
+              <div class="device-actions">
+                <button class="button-primary" id="sim-confirm-drink" type="button" data-sim-action="confirm-drink">Als getrunken bestätigen</button>
+                <button class="button-secondary" id="sim-discard-drink" type="button" data-sim-action="discard-drink">Ausgeschüttet / verwerfen</button>
+              </div>
+              <p>Nur bestätigte Entnahmen zählen im Simulator zum Tagesziel. Nachfüllungen und verworfene Entnahmen zählen nicht.</p>
+            </section>
+
+            <section class="card">
+              <div class="card-heading"><h2>Geführte Kalibrierung</h2><strong id="sim-calibration-state"></strong></div>
+              <p>Die Kalibrierung folgt dem realen Mehrpunktablauf. Für jeden Punkt Testfüllstand setzen, erfassen und abschließend speichern.</p>
+              <label for="sim-calibration-points">Kalibrierpunkte (2–12, 0 bis 1.000 ml)</label>
+              <input id="sim-calibration-points" value="0,200,400,600,800,1000" maxlength="70">
+              <p id="sim-calibration-step" role="status"></p>
+              <div class="device-actions">
+                <button class="button-secondary" type="button" data-sim-action="calibration-start">Kalibrierung starten</button>
+                <button class="button-secondary" id="sim-calibration-set-point" type="button" data-sim-action="calibration-set-point">Füllstand auf nächsten Punkt setzen</button>
+                <button class="button-secondary" id="sim-calibration-capture" type="button" data-sim-action="calibration-capture">Messpunkt erfassen</button>
+                <button class="button-primary" id="sim-calibration-save" type="button" data-sim-action="calibration-save">Prüfen &amp; speichern</button>
+                <button class="button-secondary" id="sim-calibration-cancel" type="button" data-sim-action="calibration-cancel">Abbrechen</button>
+                <button class="button-secondary" type="button" data-sim-action="calibration-clear">Kalibrierung löschen</button>
+              </div>
+              <p id="sim-electrode-calibration"></p>
+              <div class="device-actions">
+                <button class="button-secondary" type="button" data-sim-action="electrode-dry">Trockenreferenzen erfassen (0 ml)</button>
+                <button class="button-secondary" type="button" data-sim-action="electrode-wet">Nassreferenzen erfassen (1.000 ml)</button>
+                <button class="button-secondary" type="button" data-sim-action="electrode-clear">Elektrodenreferenzen löschen</button>
+              </div>
+            </section>
+
+            <section class="card sim-card-wide">
+              <div class="card-heading"><h2>Sensoren, Bewegung &amp; I²C</h2></div>
+              <div class="device-fields">
+                <label for="sim-signal-quality">Signalqualität
+                  <select id="sim-signal-quality"><option value="stable">Stabil</option><option value="unstable">Instabil</option></select>
+                </label>
+                <label for="sim-noise">Simuliertes Messrauschen (0–50)<input id="sim-noise" type="range" min="0" max="50" value="4"></label>
+                <label for="sim-recovery-mode">Automatische Recovery
+                  <select id="sim-recovery-mode"><option value="success">Erfolgreich</option><option value="fail">Fehlgeschlagen</option></select>
+                </label>
+              </div>
+              <div class="device-actions">
+                <button class="button-secondary" type="button" data-sim-action="motion-start">Bewegung starten</button>
+                <button class="button-secondary" type="button" data-sim-action="motion-set-down">Aufrecht abstellen</button>
+                <button class="button-secondary" type="button" data-sim-action="settle">2 s stabilisieren</button>
+                <button class="button-secondary" type="button" data-sim-action="i2c-fault">I²C-Timeout &amp; Recovery</button>
+                <button class="button-secondary" type="button" data-sim-action="sensor-recover">Recovery erneut versuchen</button>
+              </div>
+              <p>Der optionale Bewegungssensor ist simulierbar. Ohne ihn bleibt die kapazitive Messung nutzbar; Lage und Ruhe wären dann manuell zu bestätigen.</p>
+              <div class="sim-touch-grid" id="sim-touch-channels" aria-label="Diagnostische Touchkanäle"></div>
+              <p>Touch-Bits sind Diagnosewerte und verändern nicht die Füllstandsschätzung.</p>
+              <div class="sensor-table-wrap">
+                <table class="sensor-table">
+                  <caption>Synthetische Messwerte aller zwölf Elektroden</caption>
+                  <thead><tr><th>Kanal</th><th>Filtered</th><th>Baseline</th><th>Differenz</th><th>Schwankung</th><th>Touch</th></tr></thead>
+                  <tbody id="sim-sensor-rows"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="card">
+              <div class="card-heading"><h2>Abfrage- und Filterparameter</h2></div>
+              <p>Die anfänglichen Testwerte sind editierbar; die Simulation sendet nichts an Firmware.</p>
+              <div class="device-fields">
+                <label for="sim-sample-interval">Abfrageintervall (ms)<input id="sim-sample-interval" type="number" min="50" max="1000" value="50"></label>
+                <label for="sim-median-window">Medianfenster (ungerade)<input id="sim-median-window" type="number" min="1" max="9" step="2" value="5"></label>
+                <label for="sim-average-window">Mittelwertfenster<input id="sim-average-window" type="number" min="1" max="10" value="10"></label>
+                <label for="sim-debounce">Debounce (ms)<input id="sim-debounce" type="number" min="100" max="1000" value="400"></label>
+                <label for="sim-touch-threshold">Touch-Schwelle<input id="sim-touch-threshold" type="number" min="1" max="255" value="12"></label>
+                <label for="sim-release-threshold">Release-Schwelle<input id="sim-release-threshold" type="number" min="0" max="255" value="6"></label>
+              </div>
+              <button class="button-secondary" type="button" data-sim-action="apply-filters">Parameter übernehmen</button>
+            </section>
+
+            <section class="card sim-card-wide">
+              <div class="card-heading"><h2>Erinnerungen &amp; Zeit</h2></div>
+              <p>Flaschenlicht und Browser-Erinnerung verwenden getrennte Timer. Browser-Erinnerungen benötigen in der echten App einen geöffneten Tab; diese Vorschau erzeugt keine Systembenachrichtigung.</p>
+              <div class="device-fields">
+                <label for="sim-goal">Tagesziel (ml)<input id="sim-goal" type="number" min="250" max="6000" value="2000"></label>
+                <label for="sim-reminder-minutes">Flaschenintervall (Minuten, 0 = aus)<input id="sim-reminder-minutes" type="number" min="0" max="1440" value="60"></label>
+                <label for="sim-quiet-start">Flaschen-Ruhezeit ab<input id="sim-quiet-start" type="time" value="22:00"></label>
+                <label for="sim-quiet-end">Flaschen-Ruhezeit bis<input id="sim-quiet-end" type="time" value="08:00"></label>
+                <label for="sim-app-reminder-minutes">Browserintervall
+                  <select id="sim-app-reminder-minutes"><option value="60">60 Minuten</option><option value="90">90 Minuten</option><option value="120">120 Minuten</option></select>
+                </label>
+                <label class="sim-checkbox"><input id="sim-app-reminder-enabled" type="checkbox"> Browser-Erinnerung simulieren</label>
+              </div>
+              <p id="sim-quiet-note"></p>
+              <div class="sim-reminder-status">
+                <p id="sim-bottle-reminder-state" role="status"></p>
+                <p id="sim-app-reminder-state" role="status"></p>
+                <strong id="sim-reminder-count"></strong>
+              </div>
+              <div class="device-fields">
+                <label for="sim-advance-minutes">Zeit vorspulen (Minuten)<input id="sim-advance-minutes" type="number" min="1" max="1440" value="60"></label>
+              </div>
+              <div class="device-actions">
+                <button class="button-secondary" type="button" data-sim-action="set-reminders">Erinnerungen speichern</button>
+                <button class="button-primary" type="button" data-sim-action="advance-time">Zeit vorspulen</button>
+              </div>
+              <p>Die Flaschen-Firmware unterdrückt ihr LED-Signal bei fehlender Kalibrierung/Messung, Bewegung, Fehler, Ruhezeit oder erreichtem Tagesziel. Die Browser-Erinnerung ist davon unabhängig.</p>
+            </section>
+
+            <section class="card">
+              <div class="card-heading"><h2>LED-Ring</h2></div>
+              <div class="sim-led-layout">
+                <div class="sim-led-ring" id="sim-led-ring" aria-label="Simulierte Vorschau des LED-Rings"></div>
+                <div>
+                  <p id="sim-led-state"></p>
+                  <div class="device-fields">
+                    <label for="sim-led-mode">Lichtbetrieb<select id="sim-led-mode"><option value="OFF">Aus</option><option value="REMINDERS">Nur Erinnerungen</option><option value="CONTINUOUS">Dauerlicht</option></select></label>
+                    <label for="sim-led-pattern">Muster<select id="sim-led-pattern"><option value="SOLID">Einfarbig</option><option value="RAINBOW">Regenbogen</option><option value="COLOR_WAVE">Farbwelle</option><option value="BREATHING">Atmen</option><option value="COMET">Komet</option><option value="STATIC_GRADIENT">Farbverlauf</option><option value="AURORA">Polarlicht</option><option value="PROGRESS">Fortschritt</option></select></label>
+                    <label for="sim-led-primary">Primärfarbe<input id="sim-led-primary" type="color" value="#356a74"></label>
+                    <label for="sim-led-secondary">Sekundärfarbe<input id="sim-led-secondary" type="color" value="#d6a64a"></label>
+                    <label for="sim-led-brightness">Helligkeit <output id="sim-led-brightness-output">30</output><input id="sim-led-brightness" type="range" min="0" max="255" value="30"></label>
+                    <label for="sim-led-speed">Geschwindigkeit <output id="sim-led-speed-output">100</output><input id="sim-led-speed" type="range" min="1" max="255" value="100"></label>
+                    <label for="sim-led-direction">Richtung<select id="sim-led-direction"><option value="1">Vorwärts</option><option value="0">Rückwärts</option></select></label>
+                    <label for="sim-led-progress">Fortschritt (%)<input id="sim-led-progress" type="number" min="0" max="100" value="50"></label>
+                    <label class="sim-checkbox"><input id="sim-touch-feedback" type="checkbox"> Touch-Feedback separat aktivieren</label>
+                  </div>
+                  <div class="device-actions">
+                    <button class="button-secondary" type="button" data-sim-action="apply-led">Lichtkonfiguration übernehmen</button>
+                    <button class="button-secondary" type="button" data-sim-action="send-led-pulse">5-s-Lichtimpuls testen</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="card sim-card-wide">
+              <div class="card-heading"><h2>Bekannte Gerätefunktionen</h2></div>
+              <ul class="sim-facts">
+                <li>12 kapazitive MPR121-Elektroden; Füllstand basiert auf gefilterten Werten und Kalibrierung.</li>
+                <li>Touch-Zustände dienen nur der Diagnose; Messung standardmäßig mit 20 Hz, Median 5, Mittelwert 10 und 400 ms Debounce.</li>
+                <li>Optionale Lage-/Bewegungserkennung und 1.500 ms Stabilisierung nach dem Abstellen.</li>
+                <li>I²C-Wiederholungen und Sensor-Reinitialisierung nach Kommunikationsfehlern.</li>
+                <li>BLE-Gerätestatus, Kalibrierung, Ereignisse, Messreihen und konfigurierbare RGB-LED-Effekte.</li>
+                <li>Kein Batteriestand wird von der aktuellen Firmware bereitgestellt; die Simulation erfindet daher keinen Akkumesswert.</li>
+              </ul>
+            </section>
+
+            <section class="card sim-card-wide">
+              <div class="card-heading"><h2>Simulationsprotokoll</h2><span>Letzte 20 Ereignisse</span></div>
+              <ol class="sim-history" id="sim-history" aria-live="polite"></ol>
+              <button class="button-secondary" type="button" data-sim-action="export-events">Simulationsereignisse als CSV exportieren</button>
+            </section>
+
+            <section class="card">
+              <div class="card-heading"><h2>Bisherige App-Demos</h2><span>Von der Flaschenhardware getrennt</span></div>
+              <p>Diese bestehenden UI-Tests bleiben verfügbar. Der Demo-Schluck wird als Testdaten markiert und zählt nicht zum Tagesziel; die Blumensteuerung verändert nur den lokalen Blumen-Spielstand.</p>
+              <button class="button-secondary" type="button" id="bottle-sip">App-Demo-Schluck hinzufügen</button>
+              <div class="flower-test-controls" id="flower-test-controls" aria-label="Blumenanimation testen">
+                <button type="button" class="button-secondary" id="flower-sip-test">Schluck simulieren</button>
+                <button type="button" class="button-secondary" id="flower-time-test">Blumenzeit vorspulen</button>
+              </div>
+            </section>
+          </div>
         </section>
 
         <section class="view community-view" id="community-view" hidden>

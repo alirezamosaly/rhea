@@ -2,6 +2,7 @@ import { todayKey, dayTotal, daysBetween, migrateHydration, mergeBottleDrink } f
 import { availableFlowerLooks, changeFlowerVitality, createFlower, createFlowerState } from './flower-model.js';
 import { ACHIEVEMENTS, getAchievementContext } from './achievement-model.js';
 import { eventKey } from './device-store.js';
+import { createBottleSimulator } from './bottle-simulator.js';
 import './rhea-flower.js';
 
 const STORAGE_KEY = "rhea-hydration-v1";
@@ -435,12 +436,12 @@ $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", ()
     if (item === button) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
-  ["today", "insights", "device", "community"].forEach(name => {
+  ["today", "insights", "device", "debug", "community"].forEach(name => {
     const section = $(`#${name}-view`);
     section.hidden = view !== name;
     section.classList.toggle("active", view === name);
   });
-  $("#page-breadcrumb").textContent = { today: "Heute", insights: "Verlauf", device: "Flasche", community: "Notizen" }[view];
+  $("#page-breadcrumb").textContent = { today: "Heute", insights: "Verlauf", device: "Flasche", debug: "Developer-Debug", community: "Notizen" }[view];
 }));
 $("#achievements-more").addEventListener("click", () => {
   achievementsExpanded = !achievementsExpanded;
@@ -679,3 +680,5 @@ let renderedDay = todayKey();
 window.setInterval(() => {
   if (renderedDay !== todayKey()) { renderedDay = todayKey(); render(); }
 }, 30000);
+
+createBottleSimulator(document.getElementById('bottle-simulator'));
