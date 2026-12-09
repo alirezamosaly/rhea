@@ -103,12 +103,21 @@ bool migrateVersion2(const char* key, PersistentDataV2& old, PersistentData& can
   return validPersistentData(candidate,id,candidate.hardwareRevision);
 }
 }
+bool Storage::setTiltFeedback(bool enabled) {
+  const uint8_t value = enabled ? 1 : 0;
+  if (!ready_ || preferences.putBytes("ledTilt", &value, sizeof(value)) != sizeof(value)) return false;
+  tiltFeedback_ = enabled;
+  return true;
+}
 bool Storage::begin(const char* id) {
   invalid_=false;
   std::memcpy(data_.deviceId, id, sizeof(data_.deviceId));
   data_.hardwareRevision = HARDWARE_REVISION;
   ready_ = preferences.begin("rhea-v1", false);
   if (!ready_) return false;
+  uint8_t tilt = 1;
+  if (preferences.getBytesLength("ledTilt") == sizeof(tilt)) preferences.getBytes("ledTilt", &tilt, sizeof(tilt));
+  tiltFeedback_ = tilt != 0;
   bool loaded = false;
   PersistentData& candidate = beginCandidate;
   resetCandidate(candidate, id);

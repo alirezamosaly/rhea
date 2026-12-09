@@ -13,6 +13,8 @@ export function lightCommand(target, profile) {
 export function parseLightStatus(text) {
   const mode = /^LED MODE (OFF|REMINDERS|CONTINUOUS)$/.exec(text);
   if (mode) return { type: 'light-mode', mode: mode[1], text };
+  const tilt = /^LED TILT ([01])$/.exec(text);
+  if (tilt) return { type: 'light-tilt', enabled: tilt[1] === '1', text };
   const touch = /^LED TOUCH ([01])$/.exec(text);
   if (touch) return { type: 'light-touch', enabled: touch[1] === '1', text };
   const config = /^LX ([BR]) ([0-7]) (\d{1,3}) (\d{1,3}) ([01]) (\d{1,3})$/.exec(text);
@@ -22,6 +24,6 @@ export function parseLightStatus(text) {
   const colors = /^LC ([BR]) ([0-9a-f]{6}) ([0-9a-f]{6})$/i.exec(text);
   if (colors) return { type: 'light-profile', target: colors[1].toUpperCase(), profile: { primary: `#${colors[2]}`, secondary: `#${colors[3]}` }, text };
   if (text === 'LED CONFIG 1') return { type: 'light-capability', text };
-  if (/^(LX |LC |LED MODE |LED TOUCH |LED CONFIG )/.test(text)) return { type: 'invalid', error: 'Ungültige Lichteinstellungen.', text };
+  if (/^(LX |LC |LED MODE |LED TOUCH |LED TILT |LED CONFIG )/.test(text)) return { type: 'invalid', error: 'Ungültige Lichteinstellungen.', text };
   return null;
 }

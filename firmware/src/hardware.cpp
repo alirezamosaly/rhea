@@ -20,6 +20,7 @@ namespace rhea { namespace hardware {
 namespace {
 Adafruit_MPR121 capacitive;
 bool mprReady = false, mmaReady = false;
+int tiltXMg = 0, tiltYMg = 0;
 uint32_t lastRetry = 0;
 uint8_t readFailures = 0, touchThreshold = 12, releaseThreshold = 6;
 #if ENABLE_LED_RING
@@ -113,6 +114,12 @@ MotionState motion(uint32_t now) {
   int axes[] = {int(lroundf(event.acceleration.x*1000/9.80665f)),
                 int(lroundf(event.acceleration.y*1000/9.80665f)),
                 int(lroundf(event.acceleration.z*1000/9.80665f))};
+  // Compare to the displayed tilt so slow changes accumulate without flicker.
+  constexpr int deadbandMg = 50;
+  if (std::abs(axes[0]-tiltXMg) >= deadbandMg || std::abs(axes[1]-tiltYMg) >= deadbandMg) {
+    tiltXMg = std::abs(axes[0]) < deadbandMg ? 0 : axes[0];
+    tiltYMg = std::abs(axes[1]) < deadbandMg ? 0 : axes[1];
+  }
   MotionConfig config; config.uprightAxis = MOTION_UPRIGHT_AXIS; config.uprightSign = MOTION_UPRIGHT_SIGN;
   current = classifyMotion(axes[0], axes[1], axes[2], config, havePrevious ? previous : nullptr);
   for (unsigned i = 0; i < 3; ++i) previous[i] = axes[i]; havePrevious = true;
@@ -124,12 +131,12 @@ MotionState motion(uint32_t now) {
 #endif
   return result;
 }
-void light(const UserSettings& settings, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touchFeedbackMask) {
+void light(const UserSettings& settings, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touchFeedbackMask, bool tiltEnabled) {
 #if ENABLE_LED_RING
   static uint32_t pixels[LED_COUNT]{}; static uint32_t lastFrame=UINT32_MAX;
   const bool dynamic = settings.ledPattern != UserSettings::LedPattern::Solid || effect != LightEffect::None;
   if (dynamic && uint32_t(now-lastFrame) < 33) return;
-  led::render(settings,effect,now,pixels,LED_COUNT,epoch,touchFeedbackMask);
+  led::render(settings,effect,now,pixels,LED_COUNT,epoch,touchFeedbackMask, tiltEnabled && mmaReady ? tiltXMg : 0, tiltEnabled && mmaReady ? tiltYMg : 0);
   bool changed=dynamic || lastFrame==UINT32_MAX;
   for (size_t i=0;i<LED_COUNT;++i) { if (ring.getPixelColor(i)!=pixels[i]) changed=true; ring.setPixelColor(i,pixels[i]); }
   if (changed) ring.show(); lastFrame=now;

@@ -122,7 +122,7 @@ export function parseFirmwareMessage(text) {
   }
 
   if (text === "PONG") return { type: "pong", text };
-  if (/^OK LED (OFF|RGB|BRIGHT|AUTO|FX|BASE|REMIND|MODE|TOUCH)$/.test(text)) return { type: "command-response", text };
+  if (/^OK LED (OFF|RGB|BRIGHT|AUTO|FX|BASE|REMIND|MODE|TOUCH|TILT)$/.test(text)) return { type: "command-response", text };
   if (text === "ERR LED EFFECT") return { type: "firmware-error", text };
   if (KNOWN_ERROR.test(text)) return { type: "firmware-error", text };
   if (text === "RHEA TEST V3") return { type: "firmware", text };

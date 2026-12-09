@@ -29,10 +29,13 @@ class Storage {
   bool append(BottleEvent& event);
   bool acknowledge(uint32_t id);
   bool progress(uint32_t day, uint32_t totalMl);
+  bool tiltFeedback() const { return tiltFeedback_; }
+  bool setTiltFeedback(bool enabled);
   bool ready() const { return ready_; }
   bool recoveredInvalidData() const { return invalid_; }
  private:
   bool commit(PersistentData& candidate);
+  bool tiltFeedback_ = true;
   PersistentData data_{};
   bool ready_ = false, invalid_ = false;
 };

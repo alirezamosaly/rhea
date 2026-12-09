@@ -26,8 +26,6 @@ MotionState motion{};
 Model activeModel = Model::Analog;
 char deviceId[13]{};
 uint16_t touchMask = 0, capturingVolume = 0;
-uint32_t touchStarted[Channels]{};
-uint16_t touchFlashes = 0;
 bool rawCapture = false, calibrating = false, capturing = false, verifyRequired = false;
 bool previousAvailability = false, pendingEvent = false;
 bool endpointCapture = false, endpointWet = false, motionStill = false;
@@ -85,6 +83,7 @@ void reportStatus() {
   emitNumber("LED LIMIT", LED_BRIGHTNESS_LIMIT);
   ble::emit("LED CONFIG 1");
   ble::emit(s.ledOn ? "LED MODE CONTINUOUS" : s.automaticLights ? "LED MODE REMINDERS" : "LED MODE OFF");
+  emitNumber("LED TILT", storage.tiltFeedback() ? 1 : 0);
   emitNumber("LED TOUCH",s.touchFeedback ? 1 : 0);
   reportLightProfile('B',uint8_t(s.ledPattern),s.red,s.green,s.blue,s.secondaryRed,s.secondaryGreen,s.secondaryBlue,
                      s.brightness,s.effectSpeed,s.effectDirection,s.progress);
@@ -295,7 +294,7 @@ void handleCommand(const char* s) {
   }
   if (!strcmp(s, "LED OFF")) {
     settings.ledOn = false; settings.automaticLights = false;
-    lights.cancel(LightEffect::Reminder); touchFlashes=0;
+    lights.cancel(LightEffect::Reminder);
     if (saveSettings(settings, "OK LED OFF") && !ENABLE_LED_RING) ble::emit("LED DRY RUN"); return;
   }
   if (!strncmp(s,"LED MODE ",9)) {
@@ -303,12 +302,16 @@ void handleCommand(const char* s) {
     else if (!strcmp(s+9,"REMINDERS")) { settings.ledOn=false; settings.automaticLights=true; }
     else if (!strcmp(s+9,"CONTINUOUS")) { settings.ledOn=true; settings.automaticLights=true; }
     else { ble::emit("ERR LED MODE"); return; }
-    if (saveSettings(settings,"OK LED MODE")) { lights.cancel(LightEffect::Reminder); touchFlashes=0; }
+    if (saveSettings(settings,"OK LED MODE")) { lights.cancel(LightEffect::Reminder); }
+    return;
+  }
+  if (number(s,"LED TILT ",value,0,1)) {
+    ble::emit(storage.setTiltFeedback(value != 0) ? "OK LED TILT" : "ERR STORAGE");
     return;
   }
   if (number(s,"LED TOUCH ",value,0,1)) {
     settings.touchFeedback=value!=0;
-    if (saveSettings(settings,"OK LED TOUCH")) touchFlashes=0;
+    saveSettings(settings,"OK LED TOUCH");
     return;
   }
   if (!strncmp(s,"LED BASE ",9) || !strncmp(s,"LED REMIND ",11)) {
@@ -361,7 +364,6 @@ void sample(uint32_t now) {
   if (frame.available) {
     for (size_t i = 0; i < Channels; ++i) if ((frame.touchMask ^ touchMask) & (1U << i)) {
       char line[21]; snprintf(line, sizeof(line), "%u %s", unsigned(i), frame.touchMask & (1U << i) ? "touched" : "released"); ble::emit(line);
-      if (frame.touchMask & (1U<<i)) { touchStarted[i]=now; touchFlashes |= uint16_t(1U<<i); }
     }
     touchMask = frame.touchMask;
   }
@@ -486,8 +488,6 @@ void tick() {
   const bool goalReached = epoch && storage.data().progressDay == day && storage.data().confirmedTodayMl >= s.goalMl;
   const bool suppress = calibrating || !estimate.available || verifyRequired || pendingEvent || estimate.volumeMl <= config.minimumChangeMl;
   if (s.automaticLights && reminder.due(now, epoch, s, suppress, goalReached)) lights.request(LightEffect::Reminder, now, 5000);
-  for (size_t i=0;i<Channels;++i) if (uint32_t(now-touchStarted[i])>=650) touchFlashes &= uint16_t(~(1U<<i));
-  if (!hardware::sensorReady()) touchFlashes=0;
-  hardware::light(s, lights.active(now), now,epoch,touchFlashes);
+  hardware::light(s, lights.active(now), now,epoch,hardware::sensorReady() ? touchMask : 0, storage.tiltFeedback());
 }
 } // namespace rhea

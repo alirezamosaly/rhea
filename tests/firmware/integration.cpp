@@ -31,7 +31,7 @@ SensorFrame sample(uint32_t now) {
   for (size_t i=0;i<Channels;++i) { f.baseline[i]=800; f.filtered[i]=uint16_t(800-fake::volume/10); }
   return f;
 }
-void light(const UserSettings& s, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touch) {
+void light(const UserSettings& s, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touch, bool) {
   led::render(s,effect,now,fake::pixels,16,epoch,touch);
 }
 } namespace ble {
@@ -122,8 +122,8 @@ int main() {
     check(std::all_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel==0; }));
     fake::touchMask=uint16_t(1U<<channel); run(1);
     check(std::any_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel!=0; }));
-    run(8); // A held sensor must not retrigger indefinitely.
-    check(std::all_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel==0; }));
+    run(8); // Held touch stays visible.
+    check(std::any_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel!=0; }));
   }
   command("LED TOUCH 0","OK LED TOUCH"); fake::touchMask=0; run(1); fake::touchMask=0xfff; run(1);
   check(std::all_of(fake::pixels,fake::pixels+16,[](uint32_t pixel) { return pixel==0; }));

@@ -23,7 +23,7 @@ Color base(const UserSettings& s, size_t i, size_t n, float phase) {
   }
 }
 }
-void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* pixels, size_t n, uint32_t epoch, uint16_t touchMask) {
+void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* pixels, size_t n, uint32_t epoch, uint16_t touchMask, int tiltXMg, int tiltYMg) {
   if (!pixels || !n) return;
   const int64_t localMinutes=int64_t(epoch/60)+s.utcOffsetMinutes;
   const uint16_t minute=uint16_t((localMinutes%1440+1440)%1440);
@@ -59,6 +59,13 @@ void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* p
       default: break;
     }
     if (!active.ledOn) level=0;
+    if (!reminding && (tiltXMg || tiltYMg)) {
+      // LED 0 faces -X; increasing indices turn toward -Y.
+      const float angle = 6.283185f * float(i) / float(n);
+      const float projection = -tiltXMg * std::cos(angle) - tiltYMg * std::sin(angle);
+      level = std::max(0.0f, std::min(1.0f, projection / 1000.0f));
+      c = {active.red,active.green,active.blue};
+    }
     const size_t channel=i*Channels/n;
     if (touchMask & (1U<<channel)) { c=hsv(float(channel)/Channels,1,1); level=1; }
     const uint8_t brightness=std::min<uint8_t>(active.brightness,64); pixels[i]=((uint32_t(uint8_t(c.r*level))*brightness/255)<<16)|((uint32_t(uint8_t(c.g*level))*brightness/255)<<8)|(uint32_t(uint8_t(c.b*level))*brightness/255);

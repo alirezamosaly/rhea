@@ -235,8 +235,12 @@ import { lightCommand } from './lights.js';
     panel.handle(message);
     if (message.type === 'light-capability') {
       lightSupported = true;
-      $('#led-config-note').textContent = 'Lichtfunktionen verfügbar. Sensoren 0–11 haben eigene Farben und Ringpositionen; jede neue Berührung leuchtet 650 ms. Ruhezeiten und „Aus“ haben Vorrang.';
+      $('#led-config-note').textContent = 'Lichtfunktionen verfügbar. Sensoren 0–11 haben eigene Farben und Ringpositionen; berührte Sensoren leuchten bis zum Loslassen. Ruhezeiten und „Aus“ haben Vorrang.';
     } else if (message.type === 'light-mode') $('#led-mode').value = message.mode;
+    else if (message.type === 'light-tilt') {
+      $('#led-tilt-feedback').disabled = false;
+      $('#led-tilt-feedback').checked = message.enabled;
+    }
     else if (message.type === 'light-touch') $('#led-touch-feedback').checked = message.enabled;
     else if (message.type === 'light-profile') {
       Object.assign(lightProfiles[message.target],message.profile);
@@ -324,6 +328,8 @@ import { lightCommand } from './lights.js';
     const disconnectsBeforeConnect = disconnectCount;
     lastLedAcknowledgement = null;
     lightSupported = false;
+    $('#led-tilt-feedback').disabled = true;
+    $('#led-tilt-feedback').checked = false;
     $('#led-config-note').textContent = 'Lichtfunktionen werden von der Flasche geladen …';
 
     try {
@@ -387,7 +393,7 @@ import { lightCommand } from './lights.js';
   connectButton.addEventListener("click", connect);
   disconnectButton.addEventListener("click", disconnect);
   function sendDebugCommand(command) {
-    const allowed = /^(?:CAL (?:START|ABORT|SAVE|RESET|DRY|WET)|CAL POINT \d{1,4}|SAMPLE \d{2,4}|FILTER (?:MEDIAN \d|AVERAGE \d{1,2})|DEBOUNCE \d{3,4}|TOUCH \d{1,3} \d{1,3}|GOAL \d{3,4}|QUIET \d{1,4} \d{1,4}|REMINDER \d{1,4}|DIAG|RAW (?:ON|OFF)|LED (?:BASE|REMIND) (?:SOLID|RAINBOW|COLOR_WAVE|BREATHING|COMET|STATIC_GRADIENT|AURORA|PROGRESS) [0-9A-Fa-f]{6} [0-9A-Fa-f]{6} \d{1,3} \d{1,3} [01] \d{1,3}|LED TOUCH [01]|LED MODE (?:OFF|REMINDERS|CONTINUOUS))$/;
+    const allowed = /^(?:CAL (?:START|ABORT|SAVE|RESET|DRY|WET)|CAL POINT \d{1,4}|SAMPLE \d{2,4}|FILTER (?:MEDIAN \d|AVERAGE \d{1,2})|DEBOUNCE \d{3,4}|TOUCH \d{1,3} \d{1,3}|GOAL \d{3,4}|QUIET \d{1,4} \d{1,4}|REMINDER \d{1,4}|DIAG|RAW (?:ON|OFF)|LED (?:BASE|REMIND) (?:SOLID|RAINBOW|COLOR_WAVE|BREATHING|COMET|STATIC_GRADIENT|AURORA|PROGRESS) [0-9A-Fa-f]{6} [0-9A-Fa-f]{6} \d{1,3} \d{1,3} [01] \d{1,3}|LED (?:TOUCH|TILT) [01]|LED MODE (?:OFF|REMINDERS|CONTINUOUS))$/;
     if (typeof command !== 'string' || !allowed.test(command)) {
       return Promise.reject(new Error('Dieser Befehl ist für das Developer-Board nicht freigegeben.'));
     }
@@ -451,8 +457,10 @@ import { lightCommand } from './lights.js';
       lightProfiles[profileTarget] = readProfile();
       const base = lightCommand('BASE',lightProfiles.B), reminder = lightCommand('REMIND',lightProfiles.R);
       const mode = $('#led-mode').value, touch = $('#led-touch-feedback').checked;
+      const tilt = $('#led-tilt-feedback').disabled ? null : $('#led-tilt-feedback').checked;
       await sendCommand(base); await sendCommand(reminder);
       await sendCommand(`LED TOUCH ${touch ? 1 : 0}`);
+      if (tilt !== null) await sendCommand(`LED TILT ${tilt ? 1 : 0}`);
       await sendCommand(`LED MODE ${mode}`);
       setStatus('Beide Lichtmuster und Lichtbetrieb wurden von der Flasche gespeichert.', 'success');
     })().catch(error => { setStatus(describeError(error),'error'); addLog('App',describeError(error),'error'); });
