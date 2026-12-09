@@ -47,6 +47,14 @@ export function parseFirmwareMessage(text) {
     }
     return { type: "invalid", error: "Rohwerte außerhalb des MPR121-Messbereichs." };
   }
+  const diagnostic = /^D,(\d{1,2}),(-?\d{1,4}),(\d{1,4})$/.exec(text);
+  if (diagnostic) {
+    const [channel, delta, fluctuation] = diagnostic.slice(1).map(Number);
+    if (channel < BLE_PROTOCOL.touchChannelCount && Math.abs(delta) <= 1023 && fluctuation <= 1023) {
+      return { type: "raw-diagnostic", channel, delta, fluctuation, text };
+    }
+    return { type: "invalid", error: "Elektrodendiagnose außerhalb des Messbereichs." };
+  }
   const volume = /^V,(\d{1,4}),(\d{1,4}),([01])$/.exec(text);
   if (volume && Number(volume[1]) <= 1000 && Number(volume[2]) <= 1000) {
     return { type: "volume", volumeMl: Number(volume[1]), uncertaintyMl: Number(volume[2]), stale: volume[3] === "1", text };
@@ -67,15 +75,15 @@ export function parseFirmwareMessage(text) {
   }
   const point = /^CAL POINT (\d{1,4})$/.exec(text);
   if (point && Number(point[1]) <= 1000) return { type: "calibration-point", volumeMl: Number(point[1]), text };
-  if (/^(CAL (READY|REQUIRED|CAPTURING|DRAFT)|CAL POINTS \d{1,2})$/.test(text)) return { type: "calibration", text };
-  if (/^OK (CAL (START|POINT|ABORT|SAVE|RESET|VERIFY)|RAW (ON|OFF|\d+)|TIME|ZONE|GOAL|REMINDER|QUIET|PROGRESS|DRANK|ACK|SYNC|SAMPLE|MODEL)$/.test(text)) {
+  if (/^(CAL (READY|REQUIRED|CAPTURING|DRAFT|DRY (READY|REQUIRED)|WET (READY|REQUIRED))|CAL POINTS \d{1,2})$/.test(text)) return { type: "calibration", text };
+  if (/^OK (CAL (START|POINT|ABORT|SAVE|RESET|VERIFY|DRY|WET)|RAW (ON|OFF|\d+)|TIME|ZONE|GOAL|REMINDER|QUIET|PROGRESS|DRANK|ACK|SYNC|SAMPLE|MODEL|DEBOUNCE|TOUCH|FILTER (MEDIAN|AVERAGE))$/.test(text)) {
     return { type: "command-response", text };
   }
   if (/^ERR [A-Z0-9 .]+$/.test(text)) return { type: "firmware-error", text };
   if (/^MODEL (ANALOG|BINARY|COMBINED)$/.test(text)) return { type: 'status', text };
   if (/^LAYOUT (WARN|NO WARNING)$/.test(text)) return { type: 'status', text };
-  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
-  if (/^(R,|F,|V,|E,|T,|ID |Q |CAL POINT )/.test(text)) return { type: "invalid", error: "Ungültiges Datenpaket.", text };
+  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|SAMPLE \d+|FILTER \d+ \d+|DEBOUNCE \d+|TOUCH \d+ \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
+  if (/^(R,|D,|F,|V,|E,|T,|ID |Q |CAL POINT )/.test(text)) return { type: "invalid", error: "Ungültiges Datenpaket.", text };
 
   const touch = TOUCH_EVENT.exec(text);
   if (touch) {

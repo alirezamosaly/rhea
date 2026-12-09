@@ -29,10 +29,22 @@ template<class Settings> struct OldRecord {
   BottleEvent events[EventCapacity]{}; uint32_t nextEventId = 1, progressDay = 0, confirmedTodayMl = 0;
   uint8_t eventCount = 0; bool eventGap = false; uint32_t checksum = 0;
 };
+struct PersistentDataV2 {
+  uint32_t version = 2, hardwareRevision = 0, generation = 0;
+  char deviceId[13]{};
+  Calibration calibration{};
+  UserSettings settings{};
+  BottleEvent events[EventCapacity]{};
+  uint32_t nextEventId = 1, progressDay = 0, confirmedTodayMl = 0;
+  uint8_t eventCount = 0;
+  bool eventGap = false;
+  uint32_t checksum = 0;
+};
 // Journal candidates are large; keep migration scratch out of loopTask's stack.
 PersistentData beginCandidate{};
 OldRecord<LegacySettings> legacyCandidate{};
 OldRecord<EffectSettingsV1> effectCandidate{};
+PersistentDataV2 version2Candidate{};
 template<class Record> uint32_t legacyChecksum(const Record& data) {
   const auto* bytes=reinterpret_cast<const uint8_t*>(&data); uint32_t hash=2166136261U;
   for (size_t i=0;i<offsetof(Record,checksum);++i) hash=(hash^bytes[i])*16777619U;
@@ -40,10 +52,11 @@ template<class Record> uint32_t legacyChecksum(const Record& data) {
 }
 void resetCandidate(PersistentData& candidate, const char* id) {
   std::memset(&candidate, 0, sizeof(candidate));
-  candidate.version = 2;
+  candidate.version = 3;
   candidate.hardwareRevision = HARDWARE_REVISION;
   std::memcpy(candidate.deviceId, id, sizeof(candidate.deviceId));
   candidate.calibration.enabledMask = uint16_t((1U << Channels)-1);
+  candidate.electrodeCalibration.enabledMask = uint16_t((1U << Channels)-1);
   candidate.settings = UserSettings{};
   candidate.nextEventId = 1;
 }
@@ -76,6 +89,19 @@ template<class Record> bool migrate(const char* key, Record& old, PersistentData
   candidate.checksum=storageChecksum(candidate);
   return validPersistentData(candidate,id,candidate.hardwareRevision);
 }
+bool migrateVersion2(const char* key, PersistentDataV2& old, PersistentData& candidate, const char* id) {
+  if (preferences.getBytesLength(key)!=sizeof(old) ||
+      preferences.getBytes(key,&old,sizeof(old))!=sizeof(old) || old.version!=2 ||
+      old.checksum!=legacyChecksum(old) || std::memcmp(old.deviceId,id,sizeof(old.deviceId))) return false;
+  resetCandidate(candidate,id);
+  candidate.hardwareRevision=old.hardwareRevision; candidate.generation=old.generation;
+  candidate.calibration=old.calibration; candidate.settings=old.settings;
+  std::memcpy(candidate.events,old.events,sizeof(candidate.events)); candidate.nextEventId=old.nextEventId;
+  candidate.progressDay=old.progressDay; candidate.confirmedTodayMl=old.confirmedTodayMl;
+  candidate.eventCount=old.eventCount; candidate.eventGap=old.eventGap;
+  candidate.checksum=storageChecksum(candidate);
+  return validPersistentData(candidate,id,candidate.hardwareRevision);
+}
 }
 bool Storage::begin(const char* id) {
   invalid_=false;
@@ -90,7 +116,10 @@ bool Storage::begin(const char* id) {
     const size_t size = preferences.getBytesLength(key);
     if (!size) continue;
     if (size != sizeof(candidate)) {
-      if (!migrate(key,effectCandidate,candidate,id) && !migrate(key,legacyCandidate,candidate,id)) { invalid_=true; continue; }
+      if (!migrateVersion2(key,version2Candidate,candidate,id) &&
+          !migrate(key,effectCandidate,candidate,id) && !migrate(key,legacyCandidate,candidate,id)) {
+        invalid_=true; continue;
+      }
     } else if (preferences.getBytes(key, &candidate, sizeof(candidate)) != sizeof(candidate) ||
         !validPersistentData(candidate, id, candidate.hardwareRevision)) { invalid_ = true; continue; }
     if (!loaded || int32_t(candidate.generation-data_.generation) > 0) { data_ = candidate; loaded = true; }
@@ -104,6 +133,7 @@ bool Storage::begin(const char* id) {
       // already issued event IDs, pending history or user settings.
       candidate = data_; candidate.hardwareRevision = HARDWARE_REVISION;
       resetCalibration(candidate.calibration);
+      candidate.electrodeCalibration = ElectrodeCalibration{};
       if (!commit(candidate)) ready_ = false;
     }
     return ready_;
@@ -126,6 +156,15 @@ bool Storage::commit(PersistentData& candidate) {
 }
 bool Storage::calibration(const Calibration& value) {
   PersistentData candidate = data_; candidate.calibration = value; return commit(candidate);
+}
+bool Storage::calibration(const Calibration& value, const ElectrodeCalibration& electrodes) {
+  PersistentData candidate = data_;
+  candidate.calibration = value;
+  candidate.electrodeCalibration = electrodes;
+  return commit(candidate);
+}
+bool Storage::electrodeCalibration(const ElectrodeCalibration& value) {
+  PersistentData candidate = data_; candidate.electrodeCalibration = value; return commit(candidate);
 }
 bool Storage::settings(const UserSettings& value) {
   if (!validSettings(value)) return false;

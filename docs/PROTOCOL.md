@@ -27,7 +27,8 @@ Ein erfolgreicher GATT-Write allein bestätigt keine Befehlsausführung.
 | `STATE 0x003` | Zwölf Bit; Bits 0 und 1 aktiv |
 | `ID AABBCCDDEEFF` | Stabile, aus eFuse abgeleitete Geräte-ID |
 | `F,00001000` | Beginn einer Rohaufnahme; Firmware-`millis()` in Hex |
-| `R,0,750,800,1` | Kanal, Filtered, Baseline, Touch; Differenz ist Baseline−Filtered |
+| `D,0,50,3` | Kanal, Differenz (Baseline−Filtered), Schwankungsbereich des Elektrodenwerts |
+| `R,0,750,800,1` | Kanal, median-/mittelwertgefiltertes MPR121-Filtered, Baseline, Touch |
 | `V,400,100,0` | Geschätzte ml, Modellunsicherheit ml, veraltet (0/1) |
 | `V UNKNOWN` | Kein darstellbarer letzter Füllstand |
 | `Q ESTIMATED` | Qualität; weitere Werte: UNSTABLE, UNKNOWN, SENSOR_ERROR, CAL_REQUIRED |
@@ -39,12 +40,15 @@ Ein erfolgreicher GATT-Write allein bestätigt keine Befehlsausführung.
 | `CAL POINTS 6` | Anzahl fertig erfasster Punkte |
 | `ERR ...`, `WARN ...` | Explizite Fehler bzw. Warnungen |
 
-Rohkanäle werden aus einem Snapshot einzeln im 15-ms-Raster gesendet, ohne
-blockierende Paketpausen. Ein Snapshot enthält Frame-Marker und zwölf Kanäle.
-Die tatsächlich erreichbare Framerate ist daher langsamer als ein angefordertes
-100-ms-Intervall. Während einer laufenden Snapshotübertragung wird kein zweiter
-Snapshot eingemischt. Status/Antworten haben Vorrang. Frühe Firmwarestände
-liefern Rohkanäle ohne `F`; deren Firmware-Messzeit bleibt im CSV leer.
+Rohkanäle werden aus einem Snapshot im 15-ms-Raster gesendet: Frame-Marker `F`,
+danach je Elektrode ein `D`- und das kompatible `R`-Paket. Ein Snapshot enthält
+damit 25 Notifications und läuft währenddessen nicht mit der angeforderten
+Aufnahmefrequenz. Während einer laufenden Übertragung wird kein zweiter Snapshot
+eingemischt. Status/Antworten haben Vorrang. `DIAG` löst einen einmaligen
+Snapshot über das vorhandene Rohdaten-Merkmal aus; `RAW ON` startet wiederholte
+Snapshots. Die Web-Diagnose fügt `D`-Daten zu den `R`-Zeilen der CSV hinzu.
+Ältere Firmwarestände liefern Rohkanäle ohne `F`/`D`; deren Firmware-Messzeit
+bleibt im CSV leer und die Schwankungsspalte bleibt leer.
 
 ## Befehle
 
@@ -52,7 +56,7 @@ liefern Rohkanäle ohne `F`; deren Firmware-Messzeit bleibt im CSV leer.
 |---|---|
 | `PING` | `PONG` |
 | `STATUS`, `STATE`, `VOLUME` | Statusfolge, Maske bzw. letzter Füllstand/Qualität |
-| `DIAG` | HEAP, MINHEAP, UPTIME, Layoutdiagnose und Status |
+| `DIAG` | HEAP, MINHEAP, UPTIME, Layoutdiagnose, Status und einmaliger Sensor-Snapshot |
 | `LED RGB r g b` | Je 0..255, manuelle Dauerfarbe; `OK LED RGB` |
 | `LED BRIGHT n` | 0..255 intern, Ausgabe mit Helligkeitsdeckel; `OK LED BRIGHT` |
 | `LED OFF`, `LED AUTO` | Alles aus / automatische Signale wieder aktiv; entsprechende OK-Antwort |
@@ -62,8 +66,14 @@ liefern Rohkanäle ohne `F`; deren Firmware-Messzeit bleibt im CSV leer.
 | `LED REMIND muster rgb rgb2 helligkeit tempo richtung fortschritt` | Unabhängiges Erinnerungsprofil speichern; `OK LED REMIND` |
 | `RAW ON`, `RAW OFF` | Diagnoseübertragung an/aus; entsprechende OK-Antwort |
 | `RAW INTERVAL n` | 100..60000 ms; `OK RAW n` |
-| `SAMPLE n` | Sensorintervall 50..1000 ms, nicht persistent; `OK SAMPLE` |
-| `MODEL ANALOG`, `MODEL BINARY`, `MODEL COMBINED` | Experimentelles Modell, nicht persistent; `OK MODEL` |
+| `SAMPLE n` | Sensorintervall 50..1000 ms (Standard 50); `OK SAMPLE` |
+| `FILTER MEDIAN n` | Ungerade Fenstergröße 1..9 (Standard 5); `OK FILTER MEDIAN` |
+| `FILTER AVERAGE n` | Gleitendes Mittel 1..10 (Standard 10); `OK FILTER AVERAGE` |
+| `DEBOUNCE n` | Zustandsdauer 100..1000 ms (Standard 400); `OK DEBOUNCE` |
+| `TOUCH n release` | MPR121-Touch-Schwelle 1..255, Release 0..255 und ≤ Touch; `OK TOUCH` |
+| `MODEL ANALOG` | Gefilterte Elektrodenwerte als Füllstandsmodell; `OK MODEL` |
+| `MODEL BINARY`, `MODEL COMBINED` | Abgelehnt (`ERR MODEL TOUCH`); Touch bleibt Diagnose |
+| `CAL DRY`, `CAL WET` | 20 stabile Messungen der separaten Trocken-/Nassreferenz erfassen |
 | `CAL START` | Neuer RAM-Entwurf; `OK CAL START` |
 | `CAL POINT n` | Gesamtfüllmenge 0..1000; `OK CAL POINT`, später `CAL POINT n` oder Fehler |
 | `CAL STATUS` | Status und Anzahl fertig erfasster Punkte |
@@ -81,9 +91,17 @@ liefern Rohkanäle ohne `F`; deren Firmware-Messzeit bleibt im CSV leer.
 | `SYNC` | Pufferanzahl und `OK SYNC`; unbestätigte Ereignisse werden ohnehin wiederholt |
 | `ACK 00000001` | Genau acht Hexzeichen; dauerhaft gespeichertes Ereignis entfernen; `OK ACK` |
 
-Punkte beginnen bei 0 und steigen bis 1000 ml. Der zuletzt erfasste Punkt kann
-erneut aufgenommen werden. Ein Fehler oder Abbruch ersetzt nie die aktive
-Kalibrierung. `CAL RESET` ist absichtlich kein automatisch ausgeführter App-Schritt.
+`CAL DRY` und `CAL WET` melden nach erfolgreicher Aufnahme `CAL DRY READY` bzw.
+`CAL WET READY`; währenddessen folgt jeweils eine Bestätigung `OK CAL DRY/WET`.
+Die Schwellen starten bei Touch=12/Release=6; Laufzeitänderungen gelten bis zum Neustart.
+Filter-, Abtast-, Debounce- und Touch-Schwellenänderungen sind ebenfalls nicht persistent.
+Punkte beginnen bei 0 und steigen bis 1000 ml. Der bestehende geführte Ablauf
+übernimmt die Punkte 0 und 1.000 ml zugleich als persistente Trocken-/Nassreferenz
+je Elektrode. `CAL DRY`/`CAL WET` erfassen diese Referenzen auch unabhängig.
+Fertigmeldungen sind `CAL DRY READY` und `CAL WET READY`. Der zuletzt erfasste
+Volumenpunkt kann erneut aufgenommen werden. Ein Fehler oder Abbruch ersetzt nie
+die aktive Kalibrierung. `CAL RESET` löscht beide Kalibrierungen und ist
+absichtlich kein automatisch ausgeführter App-Schritt.
 
 ## Lichtprofile und Prioritäten
 

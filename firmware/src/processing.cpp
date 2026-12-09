@@ -13,14 +13,6 @@ float rmsDistance(const float* a, const float* b, uint16_t mask) {
   }
   return count ? std::sqrt(sum / count) : INFINITY;
 }
-float feature(float delta, bool touched, Model model) {
-#if RHEA_EXPERIMENTAL_MODELS
-  if (model == Model::Binary) return touched ? 32.f : 0.f;
-  return delta + (model == Model::Combined && touched ? 16.f : 0.f);
-#else
-  return delta;
-#endif
-}
 }
 
 void SignalProcessor::reset() { *this = SignalProcessor{}; }
@@ -33,20 +25,66 @@ Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingCo
     if (frame.filtered[i] > 1023 || frame.baseline[i] > 1020) result.valid = false;
   }
   if (!result.valid) { reset(); return result; }
-  bool quiet = initialized_;
+  const uint8_t medianWindow = config.medianWindow >= 1 && config.medianWindow <= 9 &&
+    config.medianWindow % 2 ? config.medianWindow : 5;
+  const uint8_t averageWindow = config.averageWindow >= 1 && config.averageWindow <= 10 ?
+    config.averageWindow : 10;
+  for (size_t i = 0; i < Channels; ++i) rawHistory_[i][historyIndex_] = frame.filtered[i];
+  if (historyCount_ < 10) ++historyCount_;
+  const bool windowsReady = historyCount_ >= medianWindow && historyCount_ >= averageWindow;
+  bool quiet = initialized_ && windowsReady && filterReady_;
+  if (!windowsReady) stableSince_ = frame.timestampMs;
+  else if (!filterReady_) { filterReady_ = true; stableSince_ = frame.timestampMs; quiet = false; }
   for (size_t i = 0; i < Channels; ++i) {
     const uint16_t bit = 1U << i;
-    const float delta = float(frame.baseline[i]) - frame.filtered[i];
-    // EMA reduces jitter, while raw step detection prevents smearing disturbances
-    // into an apparently stable measurement.
-    if ((config.enabledMask & bit) && std::fabs(delta - previous_[i]) > config.noiseLimit) quiet = false;
-    previous_[i] = initialized_ ? previous_[i] + .25f*(delta - previous_[i]) : delta;
-    result.delta[i] = previous_[i];
-    if (bool(frame.touchMask & bit) == bool(mask_ & bit)) streak_[i] = 0;
-    else if (++streak_[i] >= config.debounceSamples) {
-      mask_ ^= bit; streak_[i] = 0; quiet = false;
+    uint16_t values[9]{};
+    const uint8_t medianCount = std::min(historyCount_, medianWindow);
+    for (uint8_t n = 0; n < medianCount; ++n) {
+      const uint8_t index = uint8_t((historyIndex_ + 10 - 1 - n) % 10);
+      values[n] = rawHistory_[i][index];
+    }
+    std::sort(values, values + medianCount);
+    const uint16_t median = values[medianCount/2];
+    medianHistory_[i][historyIndex_] = median;
+
+    const uint8_t averageCount = std::min(historyCount_, averageWindow);
+    uint32_t sum = 0;
+    for (uint8_t n = 0; n < averageCount; ++n) {
+      const uint8_t index = uint8_t((historyIndex_ + 10 - n) % 10);
+      sum += medianHistory_[i][index];
+    }
+    const uint16_t filtered = uint16_t((sum + averageCount/2) / averageCount);
+    uint16_t minimum = UINT16_MAX, maximum = 0;
+    for (uint8_t n = 0; n < averageCount; ++n) {
+      const uint8_t index = uint8_t((historyIndex_ + 10 - 1 - n) % 10);
+      minimum = std::min(minimum, rawHistory_[i][index]);
+      maximum = std::max(maximum, rawHistory_[i][index]);
+    }
+    result.raw.filtered[i] = filtered;
+    result.raw.fluctuation[i] = uint16_t(maximum - minimum);
+    result.filtered[i] = float(filtered);
+    if (!(config.enabledMask & bit)) continue;
+    if (initialized_ && (std::fabs(result.filtered[i] - previous_[i]) > config.noiseLimit ||
+        result.raw.fluctuation[i] > config.fluctuationLimit)) quiet = false;
+    previous_[i] = result.filtered[i];
+
+    const bool touched = frame.touchMask & bit;
+    const bool debounced = mask_ & bit;
+    if (touched == debounced) {
+      touchPendingMask_ &= uint16_t(~bit);
+      continue;
+    }
+    if (!(touchPendingMask_ & bit) || bool(touchCandidateMask_ & bit) != touched) {
+      touchPendingMask_ |= bit;
+      if (touched) touchCandidateMask_ |= bit; else touchCandidateMask_ &= uint16_t(~bit);
+      touchSince_[i] = frame.timestampMs;
+    } else if (uint32_t(frame.timestampMs - touchSince_[i]) >= config.debounceMs) {
+      if (touched) mask_ |= bit; else mask_ &= uint16_t(~bit);
+      touchPendingMask_ &= uint16_t(~bit);
+      quiet = false;
     }
   }
+  historyIndex_ = uint8_t((historyIndex_ + 1) % 10);
   if (!quiet) stableSince_ = frame.timestampMs;
   initialized_ = true;
   result.debouncedMask = mask_;
@@ -70,19 +108,17 @@ void CalibrationCapture::start(uint16_t volumeMl) {
 }
 bool CalibrationCapture::add(const Measurement& measurement, const ProcessingConfig& config) {
   if (!measurement.valid || !measurement.stable) return false;
-  const uint16_t activeMask = measurement.debouncedMask & config.enabledMask;
-  if (count_ && mask_ != activeMask) { start(volumeMl_); return false; }
   if (count_ >= 20) return true;
-  mask_ = activeMask;
+  mask_ = measurement.debouncedMask & config.enabledMask;
   ++count_;
   for (size_t i = 0; i < Channels; ++i) {
     if (!(config.enabledMask & (1U << i))) continue;
-    const float value = float(measurement.raw.baseline[i]) - measurement.raw.filtered[i];
+    const float value = measurement.raw.filtered[i];
     const float d = value - mean_[i];
     mean_[i] += d/count_;
     m2_[i] += d*(value - mean_[i]);
     baseline_[i] += (measurement.raw.baseline[i] - baseline_[i])/count_;
-    if ((config.enabledMask & (1U << i)) && count_ > 2 && std::sqrt(m2_[i]/(count_-1)) > config.noiseLimit) {
+    if (count_ > 2 && std::sqrt(m2_[i]/(count_-1)) > config.noiseLimit) {
       start(volumeMl_); return false;
     }
   }
@@ -93,7 +129,7 @@ bool CalibrationCapture::finish(CalibrationPoint& point, const ProcessingConfig&
   point = CalibrationPoint{};
   point.volumeMl = volumeMl_; point.touchMask = mask_;
   for (size_t i = 0; i < Channels; ++i) {
-    point.delta[i] = mean_[i]; point.baseline[i] = baseline_[i];
+    point.filtered[i] = mean_[i]; point.baseline[i] = baseline_[i];
     if (config.enabledMask & (1U << i)) point.noise = std::max(point.noise, std::sqrt(m2_[i]/(count_-1)));
   }
   return point.noise <= config.noiseLimit;
@@ -108,52 +144,61 @@ bool validateCalibration(const Calibration& calibration, const ProcessingConfig&
     if (!std::isfinite(point.noise) || point.noise < 0 || point.noise > config.noiseLimit || point.touchMask > 0xfff) return false;
     if (p && point.volumeMl <= calibration.points[p-1].volumeMl) return false;
     for (size_t i = 0; i < Channels; ++i) {
-      if (!std::isfinite(point.delta[i]) || std::fabs(point.delta[i]) > 1023 ||
+      if (!std::isfinite(point.filtered[i]) || std::fabs(point.filtered[i]) > 1023 ||
           !std::isfinite(point.baseline[i]) || point.baseline[i] < 0 || point.baseline[i] > 1020) return false;
     }
     for (size_t q = 0; q < p; ++q) {
-      if (rmsDistance(point.delta, calibration.points[q].delta, config.enabledMask) < config.minSeparation) return false;
+      if (rmsDistance(point.filtered, calibration.points[q].filtered, config.enabledMask) < config.minSeparation) return false;
     }
   }
   return true;
 }
+bool validateElectrodeCalibration(const ElectrodeCalibration& calibration,
+                                  const ProcessingConfig& config, bool requireBoth) {
+  if (calibration.enabledMask != config.enabledMask || !config.enabledMask ||
+      (requireBoth && (!calibration.dryValid || !calibration.wetValid))) return false;
+  for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) {
+    if (calibration.dryValid && (!std::isfinite(calibration.dryFiltered[i]) ||
+        calibration.dryFiltered[i] < 0 || calibration.dryFiltered[i] > 1023 ||
+        !std::isfinite(calibration.noise[i]) || calibration.noise[i] < 0 ||
+        calibration.noise[i] > config.noiseLimit)) return false;
+    if (calibration.wetValid && (!std::isfinite(calibration.wetFiltered[i]) ||
+        calibration.wetFiltered[i] < 0 || calibration.wetFiltered[i] > 1023 ||
+        !std::isfinite(calibration.noise[i]) || calibration.noise[i] < 0 ||
+        calibration.noise[i] > config.noiseLimit)) return false;
+    if (requireBoth && std::fabs(calibration.wetFiltered[i]-calibration.dryFiltered[i]) <
+        config.minSeparation) return false;
+  }
+  return true;
+}
 Estimate estimateVolume(const Measurement& measurement, const Calibration& calibration,
-                        const ProcessingConfig& config, Orientation orientation, Model model) {
+                        const ElectrodeCalibration& electrodes, const ProcessingConfig& config,
+                        Orientation orientation, Model model) {
   Estimate result{};
-#if !RHEA_EXPERIMENTAL_MODELS
   if (model != Model::Analog) { result.quality = Quality::Unknown; return result; }
-#endif
   if (!measurement.valid) { result.quality = Quality::SensorError; return result; }
   if (!measurement.stable || (orientation != Orientation::Unknown && orientation != Orientation::Upright)) {
     result.quality = Quality::Unstable; return result;
   }
-  if (!validateCalibration(calibration, config)) return result;
-  if (model != Model::Analog) {
-    // Analog separation alone cannot prove that binary/combined features are
-    // distinguishable. Equal touch patterns must not collapse full to 200 ml.
-    for (size_t p = 0; p < calibration.count; ++p) for (size_t q = 0; q < p; ++q) {
-      float a[Channels]{}, b[Channels]{};
-      for (size_t i = 0; i < Channels; ++i) {
-        a[i] = feature(calibration.points[p].delta[i], calibration.points[p].touchMask & (1U << i), model);
-        b[i] = feature(calibration.points[q].delta[i], calibration.points[q].touchMask & (1U << i), model);
-      }
-      if (rmsDistance(a, b, config.enabledMask) < config.minSeparation) { result.quality = Quality::Unknown; return result; }
-    }
-  }
+  if (!validateCalibration(calibration, config) ||
+      !validateElectrodeCalibration(electrodes, config)) return result;
   float best = INFINITY, nextDistance[MaxCalibrationPoints]{}, volumes[MaxCalibrationPoints]{};
   size_t bestSegment = 0;
-  bool drift = false;
+  unsigned enabledChannels = 0;
+  for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) ++enabledChannels;
+  const float minimumDenominator = config.minFeatureSeparation*config.minFeatureSeparation*enabledChannels;
   for (size_t p = 0; p + 1 < calibration.count; ++p) {
     float numerator = 0, denominator = 0, a[Channels]{}, b[Channels]{}, x[Channels]{};
     const auto& first = calibration.points[p];
     const auto& second = calibration.points[p+1];
     for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) {
-      a[i] = feature(first.delta[i], first.touchMask & (1U << i), model);
-      b[i] = feature(second.delta[i], second.touchMask & (1U << i), model);
-      x[i] = feature(measurement.delta[i], measurement.debouncedMask & (1U << i), model);
+      const float span = electrodes.wetFiltered[i]-electrodes.dryFiltered[i];
+      a[i] = (first.filtered[i]-electrodes.dryFiltered[i])/span;
+      b[i] = (second.filtered[i]-electrodes.dryFiltered[i])/span;
+      x[i] = (measurement.filtered[i]-electrodes.dryFiltered[i])/span;
       numerator += (x[i]-a[i])*(b[i]-a[i]); denominator += (b[i]-a[i])*(b[i]-a[i]);
     }
-    if (denominator < 1) { nextDistance[p] = INFINITY; continue; }
+    if (denominator < minimumDenominator) { nextDistance[p] = INFINITY; continue; }
     const float t = std::max(0.f, std::min(1.f, numerator/denominator));
     float predicted[Channels]{};
     for (size_t i = 0; i < Channels; ++i) predicted[i] = a[i] + t*(b[i]-a[i]);
@@ -164,16 +209,11 @@ Estimate estimateVolume(const Measurement& measurement, const Calibration& calib
     result.volumeMl = volumes[p];
     // A conservative model-resolution estimate, not a measured confidence interval.
     const float span = float(second.volumeMl-first.volumeMl);
-    result.uncertaintyMl = std::max(span/2, span*(best+config.noiseLimit)/std::sqrt(denominator));
-    drift = false;
-    for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) {
-      const float baseline = first.baseline[i] + t*(second.baseline[i]-first.baseline[i]);
-      if (std::fabs(measurement.raw.baseline[i]-baseline) > config.baselineDriftLimit) drift = true;
-    }
+    result.uncertaintyMl = std::max(span/2, span*(best+config.featureNoiseLimit)/std::sqrt(denominator));
   }
-  if (!std::isfinite(best) || best > config.residualLimit || drift) { result.quality = Quality::Unknown; return result; }
+  if (!std::isfinite(best) || best > config.residualLimit) { result.quality = Quality::Unknown; return result; }
   for (size_t p = 0; p + 1 < calibration.count; ++p) {
-    if (p == bestSegment || nextDistance[p] > best+config.noiseLimit) continue;
+    if (p == bestSegment || nextDistance[p] > best+config.featureNoiseLimit) continue;
     if (std::fabs(volumes[p]-result.volumeMl) > result.uncertaintyMl) {
       result.quality = Quality::Unknown; return result;
     }
@@ -229,7 +269,7 @@ bool EventDetector::update(const Estimate& estimate, uint32_t nowMs,
   if (!candidateActive_ || std::fabs(estimate.volumeMl-candidateMl_) > config.minimumChangeMl/2.f) {
     candidateMl_ = estimate.volumeMl; since_ = nowMs; candidateActive_ = true; return false;
   }
-  if (uint32_t(nowMs-since_) < config.settlingMs) return false;
+  if (uint32_t(nowMs-since_) < config.debounceMs) return false;
   event = BottleEvent{};
   event.amountMl = uint16_t(std::lround(std::fabs(change)));
   event.kind = change > 0 ? EventKind::Refill : EventKind::Removal;

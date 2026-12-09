@@ -21,7 +21,7 @@ export function createDevicePanel({ ble, send }) {
   let lastMessageAt = 0, tableTimer = null, captureMetadata = null;
   let acceleration = null;
   let model = 'ANALOG';
-  const raw = Array(12).fill(null), incoming = new Map(), acknowledging = new Set();
+  const raw = Array(12).fill(null), rawDiagnostics = new Map(), incoming = new Map(), acknowledging = new Set();
   function note(text) { $('sensor-note').textContent = text; }
   function instruction() {
     $('calibration-instruction').textContent = !draft ? `Kalibrierstatus: ${calibration}.` : capturing
@@ -47,7 +47,7 @@ export function createDevicePanel({ ble, send }) {
   function drawTable() {
     $('raw-table').replaceChildren(...raw.map((sample, channel) => {
       const row = document.createElement('tr');
-      for (const [index, value] of [channel, sample?.filtered ?? '–', sample?.baseline ?? '–', sample?.delta ?? '–', sample ? sample.touched ? 'Ja' : 'Nein' : '–'].entries()) {
+      for (const [index, value] of [channel, sample?.filtered ?? '–', sample?.baseline ?? '–', sample?.delta ?? '–', sample?.fluctuation ?? '–', sample ? sample.touched ? 'Ja' : 'Nein' : '–'].entries()) {
         const cell = document.createElement('td'); cell.textContent = String(value);
         if (index === 3 && sample) { cell.dataset.delta = ''; cell.style.setProperty('--signal', `${Math.min(100, Math.abs(sample.delta))}%`); }
         row.append(cell);
@@ -120,14 +120,19 @@ export function createDevicePanel({ ble, send }) {
       loadDraft(); instruction(); renderEvents();
       for (const id of incoming.keys()) void acceptEvent(id);
     } else if (message.text === 'PROTO 1.1') { version = '1.1'; }
-    else if (message.type === 'frame') frameMs = message.timestampMs;
+    else if (message.type === 'frame') { frameMs = message.timestampMs; rawDiagnostics.clear(); }
+    else if (message.type === 'raw-diagnostic') rawDiagnostics.set(message.channel, message);
     else if (message.type === 'raw') {
-      raw[message.channel] = message;
+      const diagnostic = rawDiagnostics.get(message.channel);
+      const sampleData = { ...message, delta: diagnostic?.delta ?? message.delta, fluctuation: diagnostic?.fluctuation ?? null };
+      rawDiagnostics.delete(message.channel);
+      raw[message.channel] = sampleData;
       const sample = {
         receivedAt: new Date().toISOString(), deviceId, session: captureMetadata?.session ?? '',
         knownVolumeMl: captureMetadata?.knownVolumeMl ?? null, experiment: captureMetadata?.experiment ?? '',
         frameMs, channel: message.channel, filtered: message.filtered, baseline: message.baseline,
-        delta: message.delta, touched: Number(message.touched), estimatedVolumeMl: currentVolume?.volumeMl ?? null,
+        delta: sampleData.delta, fluctuation: sampleData.fluctuation ?? null,
+        touched: Number(message.touched), estimatedVolumeMl: currentVolume?.volumeMl ?? null,
         quality: currentQuality, volumeStale: currentVolume?.stale ?? true, pose: POSES[pose], uprightConfirmed: captureMetadata?.uprightConfirmed ?? false, calibration, model,
         systemState: draft || capturing || ['CAL CAPTURING','CAL DRAFT'].includes(calibration) ? 'CALIBRATING' : currentQuality === 'SENSOR_ERROR' ? 'ERROR' : 'MEASURING',
         accelerationXmg: acceleration?.x ?? null, accelerationYmg: acceleration?.y ?? null, accelerationZmg: acceleration?.z ?? null,
@@ -150,7 +155,7 @@ export function createDevicePanel({ ble, send }) {
       $('device-quiet-start').value = format(start); $('device-quiet-end').value = format(end);
     }
     else if (message.type === 'calibration') {
-      if (!message.text.startsWith('CAL POINTS ')) calibration = message.text;
+      if (['CAL READY', 'CAL REQUIRED', 'CAL CAPTURING', 'CAL DRAFT'].includes(message.text)) calibration = message.text;
       if (message.text === 'CAL REQUIRED' || message.text === 'CAL READY') { draft = null; capturing = false; }
       if (message.text === 'CAL CAPTURING') capturing = true;
       if (message.text === 'CAL DRAFT') capturing = false;
@@ -211,7 +216,7 @@ export function createDevicePanel({ ble, send }) {
   bind('raw-stop', async () => { recorder.stop(); counts(); await send('RAW OFF'); });
   bind('raw-export', () => { if (!recorder.count) throw new Error('Noch keine Messwerte vorhanden.'); download('rhea-messreihe.csv', recorder.csv()); });
   bind('raw-clear', () => { if (recorder.active) throw new Error('Aufzeichnung zuerst stoppen.'); if (recorder.count && !window.confirm('Aufgezeichnete Messwerte aus dem Arbeitsspeicher löschen? Zuerst CSV exportieren.')) return; recorder.clear(); counts(); });
-  bind('sensor-diagnostics', () => send('DIAG'));
+  bind('sensor-diagnostics', async () => { await ble.subscribeRaw(); await send('DIAG'); });
   bind('sensor-model-send', async () => { extended(); await send(`MODEL ${$('sensor-model').value}`); model = $('sensor-model').value; note('Experimentelles Messmodell übernommen. Ergebnisse mit einer unabhängigen Messreihe vergleichen.'); });
   bind('device-events-export', () => download('rhea-flaschenereignisse.csv', toCsv(store.load())));
   bind('device-settings-send', async () => {

@@ -24,6 +24,7 @@ CommandHandler onCommand = nullptr;
 StatusHandler onStatus = nullptr;
 SensorFrame rawFrame{};
 uint8_t rawChannel = Channels+1;
+bool rawDiagnosticPhase = false;
 class ServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer*) override { isConnected.store(true); }
   void onDisconnect(BLEServer*) override { isConnected.store(false); restartAdvertising.store(true); }
@@ -82,7 +83,7 @@ void emit(const char* text) {
 void raw(const SensorFrame& frame) {
   // Keep a coherent snapshot; never mix channels from different sample cycles.
   if (!available || !connected() || !rawSubscription->getNotifications() || rawChannel <= Channels) return;
-  rawFrame = frame; rawChannel = 0;
+  rawFrame = frame; rawChannel = 0; rawDiagnosticPhase = false;
 }
 void acceleration(const char* text) {
   if (!available) return;
@@ -120,13 +121,22 @@ void service(uint32_t now) {
   }
   if (rawChannel <= Channels && rawSubscription->getNotifications()) {
     char packet[21];
-    if (!rawChannel) std::snprintf(packet, sizeof(packet), "F,%08lX", (unsigned long)rawFrame.timestampMs);
-    else {
+    if (!rawChannel) {
+      std::snprintf(packet, sizeof(packet), "F,%08lX", (unsigned long)rawFrame.timestampMs);
+      rawChannel = 1;
+    } else if (!rawDiagnosticPhase) {
+      const uint8_t channel = rawChannel-1;
+      const int difference = int(rawFrame.baseline[channel])-int(rawFrame.filtered[channel]);
+      std::snprintf(packet, sizeof(packet), "D,%u,%d,%u", channel, difference,
+                    rawFrame.fluctuation[channel]);
+      rawDiagnosticPhase = true;
+    } else {
       const uint8_t channel = rawChannel-1;
       std::snprintf(packet, sizeof(packet), "R,%u,%u,%u,%u", channel,
         rawFrame.filtered[channel], rawFrame.baseline[channel], (rawFrame.touchMask >> channel)&1U);
+      rawDiagnosticPhase = false; ++rawChannel;
     }
-    rawSamples->setValue(packet); rawSamples->notify(); ++rawChannel; lastSend = now;
+    rawSamples->setValue(packet); rawSamples->notify(); lastSend = now;
   }
 }
 } }

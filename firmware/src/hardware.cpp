@@ -21,6 +21,7 @@ namespace {
 Adafruit_MPR121 capacitive;
 bool mprReady = false, mmaReady = false;
 uint32_t lastRetry = 0;
+uint8_t readFailures = 0, touchThreshold = 12, releaseThreshold = 6;
 #if ENABLE_LED_RING
 Adafruit_NeoPixel ring(LED_COUNT, LED_PIN, NEO_GRB+NEO_KHZ800);
 #endif
@@ -28,17 +29,25 @@ Adafruit_NeoPixel ring(LED_COUNT, LED_PIN, NEO_GRB+NEO_KHZ800);
 Adafruit_MMA8451 mma;
 #endif
 bool readRegisters(uint8_t address, uint8_t* bytes, uint8_t count) {
-  Wire.beginTransmission(MPR_ADDRESS); Wire.write(address);
-  if (Wire.endTransmission(false)) return false;
-  if (Wire.requestFrom(uint8_t(MPR_ADDRESS), count) != count) {
-    while (Wire.available()) Wire.read(); return false;
+  for (uint8_t attempt = 0; attempt < 2; ++attempt) {
+    Wire.beginTransmission(MPR_ADDRESS); Wire.write(address);
+    if (Wire.endTransmission(false)) continue;
+    if (Wire.requestFrom(uint8_t(MPR_ADDRESS), count) != count) {
+      while (Wire.available()) Wire.read();
+      continue;
+    }
+    for (uint8_t i = 0; i < count; ++i) bytes[i] = Wire.read();
+    return true;
   }
-  for (uint8_t i = 0; i < count; ++i) bytes[i] = Wire.read();
-  return true;
+  return false;
 }
 bool initializeMpr() {
   const bool ready = capacitive.begin(MPR_ADDRESS, &Wire);
-  if (ready) capacitive.setAutoconfig(true);
+  if (ready) {
+    capacitive.setAutoconfig(true);
+    capacitive.setThresholds(touchThreshold, releaseThreshold);
+    readFailures = 0;
+  }
   return ready;
 }
 }
@@ -53,18 +62,33 @@ void begin() {
   ring.begin(); ring.clear(); ring.show();
 #endif
 }
-bool sensorReady() { return mprReady; }
+bool sensorReady() { return mprReady && !readFailures; }
 bool motionReady() { return mmaReady; }
+bool setTouchThresholds(uint8_t touch, uint8_t release) {
+  if (!touch || release > touch) return false;
+  touchThreshold = touch;
+  releaseThreshold = release;
+  if (mprReady) capacitive.setThresholds(touchThreshold, releaseThreshold);
+  return true;
+}
+void touchThresholds(uint8_t& touch, uint8_t& release) {
+  touch = touchThreshold;
+  release = releaseThreshold;
+}
 SensorFrame sample(uint32_t now) {
   SensorFrame result{}; result.timestampMs = now;
   if (!mprReady) {
-    if (uint32_t(now-lastRetry) >= 2000) { lastRetry = now; mprReady = initializeMpr(); }
+    if (uint32_t(now-lastRetry) >= 1000) { lastRetry = now; mprReady = initializeMpr(); }
     return result;
   }
   uint8_t touch[2], filtered[24], baseline[12], ecr;
-  mprReady = readRegisters(0x5e, &ecr, 1) && (ecr&15) == Channels &&
+  const bool readOk = readRegisters(0x5e, &ecr, 1) && (ecr&15) == Channels &&
     readRegisters(0, touch, 2) && readRegisters(4, filtered, 24) && readRegisters(0x1e, baseline, 12);
-  if (!mprReady) return result;
+  if (!readOk) {
+    if (++readFailures >= 3) { mprReady = false; lastRetry = now; }
+    return result;
+  }
+  readFailures = 0;
   result.available = true;
   result.touchMask = (uint16_t(touch[1]) << 8 | touch[0]) & 0xfff;
   for (size_t i = 0; i < Channels; ++i) {

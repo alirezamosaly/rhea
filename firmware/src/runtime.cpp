@@ -30,8 +30,9 @@ uint32_t touchStarted[Channels]{};
 uint16_t touchFlashes = 0;
 bool rawCapture = false, calibrating = false, capturing = false, verifyRequired = false;
 bool previousAvailability = false, pendingEvent = false;
+bool endpointCapture = false, endpointWet = false, motionStill = false;
 BottleEvent unsavedEvent{};
-uint32_t rawIntervalMs = RAW_CAPTURE_INTERVAL_MS, captureStarted = 0;
+uint32_t rawIntervalMs = RAW_CAPTURE_INTERVAL_MS, captureStarted = 0, motionStillSince = 0;
 uint64_t uptimeMs = 0, clockBaseMs = 0;
 uint32_t clockBaseEpoch = 0, lastTick = 0;
 
@@ -53,8 +54,11 @@ void reportVolume() {
 }
 void reportCalibration() {
   if (calibrating) ble::emit(capturing ? "CAL CAPTURING" : "CAL DRAFT");
-  else ble::emit(validateCalibration(storage.data().calibration, config) ? "CAL READY" : "CAL REQUIRED");
+  else ble::emit(validateCalibration(storage.data().calibration, config) &&
+      validateElectrodeCalibration(storage.data().electrodeCalibration, config) ? "CAL READY" : "CAL REQUIRED");
   emitNumber("CAL POINTS", calibrating ? draft.count : storage.data().calibration.count);
+  ble::emit(storage.data().electrodeCalibration.dryValid ? "CAL DRY READY" : "CAL DRY REQUIRED");
+  ble::emit(storage.data().electrodeCalibration.wetValid ? "CAL WET READY" : "CAL WET REQUIRED");
 }
 void reportState() {
   char line[21]; snprintf(line, sizeof(line), "STATE 0x%03X", touchMask); ble::emit(line);
@@ -87,6 +91,11 @@ void reportStatus() {
   const auto& p=s.reminderLight;
   reportLightProfile('R',p.pattern,p.red,p.green,p.blue,p.secondaryRed,p.secondaryGreen,p.secondaryBlue,p.brightness,p.speed,p.direction,p.progress);
   snprintf(line, sizeof(line), "RAW %s %lu", rawCapture ? "ON" : "OFF", (unsigned long)rawIntervalMs); ble::emit(line);
+  emitNumber("SAMPLE", config.sampleIntervalMs);
+  snprintf(line, sizeof(line), "FILTER %u %u", config.medianWindow, config.averageWindow); ble::emit(line);
+  emitNumber("DEBOUNCE", config.debounceMs);
+  uint8_t touch = 0, release = 0; hardware::touchThresholds(touch, release);
+  snprintf(line, sizeof(line), "TOUCH %u %u", touch, release); ble::emit(line);
   ble::emit(storage.ready() ? "STORE READY" : "ERR STORAGE");
   if (storage.recoveredInvalidData()) ble::emit("WARN STORE RECOVERY");
   emitNumber("EVENTS", storage.data().eventCount);
@@ -150,7 +159,7 @@ bool saveSettings(const UserSettings& s, const char* reply) {
   ble::emit(reply); return true;
 }
 void abortCalibration(const char* response) {
-  calibrating = capturing = false; draft = Calibration{}; detector.reset(); processor.reset();
+  calibrating = capturing = endpointCapture = false; draft = Calibration{}; detector.reset(); processor.reset();
   lights.cancel(LightEffect::Calibration); ble::emit(response);
 }
 void handleCommand(const char* s) {
@@ -161,16 +170,15 @@ void handleCommand(const char* s) {
   if (!strcmp(s, "VOLUME")) { reportVolume(); return; }
   if (!strcmp(s, "CAL STATUS")) { reportCalibration(); return; }
   if (!strcmp(s, "MODEL ANALOG") || !strcmp(s, "MODEL BINARY") || !strcmp(s, "MODEL COMBINED")) {
-#if !RHEA_EXPERIMENTAL_MODELS
-    if (strcmp(s, "MODEL ANALOG")) { ble::emit("ERR MODEL DISABLED"); return; }
-#endif
-    activeModel = !strcmp(s, "MODEL ANALOG") ? Model::Analog : !strcmp(s, "MODEL BINARY") ? Model::Binary : Model::Combined;
+    if (strcmp(s, "MODEL ANALOG")) { ble::emit("ERR MODEL TOUCH"); return; }
+    activeModel = Model::Analog;
     detector.reset(); lastGood = Estimate{}; ble::emit("OK MODEL"); return;
   }
   if (!strcmp(s, "DIAG")) {
     emitNumber("HEAP", ESP.getFreeHeap()); emitNumber("MINHEAP", ESP.getMinFreeHeap());
     emitNumber("UPTIME", uint32_t(uptimeMs/1000));
     ble::emit(measurement.layoutWarning ? "LAYOUT WARN" : "LAYOUT NO WARNING");
+    if (measurement.valid) ble::raw(measurement.raw);
     reportStatus(); return;
   }
   if (!strcmp(s, "RAW OFF")) { rawCapture = false; ble::emit("OK RAW OFF"); return; }
@@ -184,14 +192,43 @@ void handleCommand(const char* s) {
   if (number(s, "SAMPLE ", value, 50, 1000)) {
     config.sampleIntervalMs = value; processor.reset(); detector.reset(); ble::emit("OK SAMPLE"); return;
   }
+  if (number(s, "FILTER MEDIAN ", value, 1, 9)) {
+    if (!(value % 2)) { ble::emit("ERR FILTER"); return; }
+    config.medianWindow = uint8_t(value); processor.reset(); detector.reset(); ble::emit("OK FILTER MEDIAN"); return;
+  }
+  if (number(s, "FILTER AVERAGE ", value, 1, 10)) {
+    config.averageWindow = uint8_t(value); processor.reset(); detector.reset(); ble::emit("OK FILTER AVERAGE"); return;
+  }
+  if (number(s, "DEBOUNCE ", value, 100, 1000)) {
+    config.debounceMs = uint32_t(value); processor.reset(); detector.reset(); ble::emit("OK DEBOUNCE"); return;
+  }
+  long thresholds[2]{};
+  if (numbers(s, "TOUCH ", thresholds, 2)) {
+    if (thresholds[0] < 1 || thresholds[0] > 255 || thresholds[1] < 0 ||
+        thresholds[1] > thresholds[0] || thresholds[1] > 255 ||
+        !hardware::setTouchThresholds(uint8_t(thresholds[0]), uint8_t(thresholds[1]))) {
+      ble::emit("ERR TOUCH"); return;
+    }
+    ble::emit("OK TOUCH"); return;
+  }
+  if (!strcmp(s, "CAL DRY") || !strcmp(s, "CAL WET")) {
+    if (calibrating || capturing || endpointCapture) { ble::emit("ERR CAL STATE"); return; }
+    if (!hardware::sensorReady()) { ble::emit("ERR MPR NOT READY"); return; }
+    endpointWet = !strcmp(s, "CAL WET");
+    endpointCapture = true; captureStarted = millis();
+    capture.start(endpointWet ? protocol::capacityMl : 0);
+    processor.reset(); detector.reset();
+    ble::emit(endpointWet ? "OK CAL WET" : "OK CAL DRY"); return;
+  }
   if (!strcmp(s, "CAL START")) {
     if (pendingEvent) { ble::emit("ERR EVENT BUFFER"); return; }
+    if (endpointCapture) { ble::emit("ERR CAL STATE"); return; }
     draft = Calibration{}; draft.enabledMask = config.enabledMask;
-    calibrating = true; capturing = false; detector.reset(); ble::emit("OK CAL START"); return;
+    calibrating = true; capturing = false; processor.reset(); detector.reset(); ble::emit("OK CAL START"); return;
   }
   if (!strcmp(s, "CAL ABORT")) { abortCalibration("OK CAL ABORT"); return; }
   if (!strcmp(s, "CAL RESET")) {
-    if (!storage.calibration(Calibration{})) { ble::emit("ERR STORAGE"); return; }
+    if (!storage.calibration(Calibration{}, ElectrodeCalibration{})) { ble::emit("ERR STORAGE"); return; }
     lastGood = Estimate{}; abortCalibration("OK CAL RESET"); return;
   }
   if (!strcmp(s, "CAL VERIFY")) {
@@ -208,7 +245,25 @@ void handleCommand(const char* s) {
   }
   if (!strcmp(s, "CAL SAVE")) {
     if (!calibrating || capturing || !validateCalibration(draft, config)) { ble::emit("ERR CAL MODEL"); return; }
-    if (!storage.calibration(draft)) { ble::emit("ERR STORAGE"); return; }
+    ElectrodeCalibration electrodes = storage.data().electrodeCalibration;
+    electrodes.enabledMask = config.enabledMask;
+    for (size_t p = 0; p < draft.count; ++p) {
+      const auto& point = draft.points[p];
+      if (point.volumeMl == 0) {
+        electrodes.dryValid = true;
+        for (size_t i = 0; i < Channels; ++i) {
+          electrodes.dryFiltered[i] = point.filtered[i]; electrodes.noise[i] = point.noise;
+        }
+      }
+      if (point.volumeMl == protocol::capacityMl) {
+        electrodes.wetValid = true;
+        for (size_t i = 0; i < Channels; ++i) {
+          electrodes.wetFiltered[i] = point.filtered[i]; electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);
+        }
+      }
+    }
+    if (!validateElectrodeCalibration(electrodes, config)) { ble::emit("ERR CAL ELECTRODES"); return; }
+    if (!storage.calibration(draft, electrodes)) { ble::emit("ERR STORAGE"); return; }
     verifyRequired = false; lastGood = Estimate{}; abortCalibration("OK CAL SAVE");
     return;
   }
@@ -299,6 +354,7 @@ void sample(uint32_t now) {
   if (previousAvailability && !frame.available) {
     verifyRequired = true; ble::emit("MPR ERROR"); detector.reset();
     if (capturing) { capturing = false; ble::emit("ERR CAL SENSOR"); }
+    if (endpointCapture) { endpointCapture = false; ble::emit("ERR CAL SENSOR"); }
   }
   if (!previousAvailability && frame.available) ble::emit("MPR READY");
   previousAvailability = frame.available;
@@ -310,12 +366,65 @@ void sample(uint32_t now) {
     touchMask = frame.touchMask;
   }
   measurement = processor.update(frame, config);
+  if (motion.available) {
+    if (motion.orientation == Orientation::Moving) {
+      motionStill = false;
+      motionStillSince = now;
+    } else if (!motionStill) {
+      motionStill = true;
+      motionStillSince = now;
+    }
+  }
+  const bool motionSettled = !motion.available ||
+    (motionStill && uint32_t(now-motionStillSince) >= config.motionSettlingMs);
+  if (endpointCapture) {
+    detector.reset();
+    estimate = Estimate{}; estimate.quality = Quality::Unstable;
+    if (uint32_t(now-captureStarted) > 30000) {
+      endpointCapture = false; ble::emit("ERR CAL UNSTABLE"); return;
+    }
+    if (!measurement.stable || !motionSettled ||
+        (motion.orientation != Orientation::Unknown && motion.orientation != Orientation::Upright)) {
+      capture.start(endpointWet ? protocol::capacityMl : 0); return;
+    }
+    if (capture.add(measurement, config)) {
+      CalibrationPoint point;
+      if (!capture.finish(point, config)) { capture.start(endpointWet ? protocol::capacityMl : 0); return; }
+      ElectrodeCalibration electrodes = storage.data().electrodeCalibration;
+      electrodes.enabledMask = config.enabledMask;
+      if (endpointWet) {
+        electrodes.wetValid = true;
+        for (size_t i = 0; i < Channels; ++i) {
+          electrodes.wetFiltered[i] = point.filtered[i];
+          electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);
+        }
+      } else {
+        electrodes.dryValid = true;
+        for (size_t i = 0; i < Channels; ++i) {
+          electrodes.dryFiltered[i] = point.filtered[i];
+          electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);
+        }
+      }
+      if (!validateElectrodeCalibration(electrodes, config, false) ||
+          (electrodes.dryValid && electrodes.wetValid &&
+           !validateElectrodeCalibration(electrodes, config))) {
+        endpointCapture = false; ble::emit("ERR CAL ELECTRODES"); return;
+      }
+      if (!storage.electrodeCalibration(electrodes)) {
+        endpointCapture = false; ble::emit("ERR STORAGE"); return;
+      }
+      endpointCapture = false; processor.reset();
+      ble::emit(endpointWet ? "CAL WET READY" : "CAL DRY READY");
+    }
+    return;
+  }
   if (calibrating) {
     detector.reset();
     estimate = Estimate{}; estimate.quality = Quality::Unstable;
     if (!capturing) return;
     if (uint32_t(now-captureStarted) > 30000) { capturing = false; ble::emit("ERR CAL UNSTABLE"); return; }
-    if (!measurement.stable || (motion.orientation != Orientation::Unknown && motion.orientation != Orientation::Upright)) {
+    if (!measurement.stable || !motionSettled ||
+        (motion.orientation != Orientation::Unknown && motion.orientation != Orientation::Upright)) {
       capture.start(capturingVolume); return;
     }
     if (capture.add(measurement, config)) {
@@ -326,7 +435,10 @@ void sample(uint32_t now) {
     }
     return;
   }
-  estimate = estimateVolume(measurement, storage.data().calibration, config, motion.orientation, activeModel);
+  if (!motionSettled) {
+    estimate = Estimate{}; estimate.quality = Quality::Unstable;
+  } else estimate = estimateVolume(measurement, storage.data().calibration,
+      storage.data().electrodeCalibration, config, motion.orientation, activeModel);
   if (estimate.available) lastGood = estimate;
   if (!verifyRequired && !pendingEvent && storage.ready()) {
     BottleEvent event;

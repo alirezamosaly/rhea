@@ -23,6 +23,8 @@ namespace rhea { namespace hardware {
 void begin() {}
 bool sensorReady() { return fake::sensor; }
 bool motionReady() { return false; }
+bool setTouchThresholds(uint8_t, uint8_t) { return true; }
+void touchThresholds(uint8_t& touch, uint8_t& release) { touch=12; release=6; }
 MotionState motion(uint32_t) { return MotionState{}; }
 SensorFrame sample(uint32_t now) {
   SensorFrame f{}; f.available=fake::sensor; f.timestampMs=now; f.touchMask=fake::touchMask;
@@ -50,6 +52,13 @@ void run(unsigned cycles=80) { for (unsigned i=0;i<cycles;++i) { fake::now+=100;
 int main() {
   rhea::begin();
   command("PING","PONG");
+  command("FILTER MEDIAN 4","ERR FILTER");
+  command("FILTER MEDIAN 5","OK FILTER MEDIAN");
+  command("FILTER AVERAGE 10","OK FILTER AVERAGE");
+  command("DEBOUNCE 400","OK DEBOUNCE");
+  command("TOUCH 12 6","OK TOUCH");
+  command("TOUCH 0 0","ERR TOUCH");
+  command("MODEL BINARY","ERR MODEL TOUCH");
   command("LED RGB 255 0 0","OK LED RGB");
   for (const char* pattern : {"SOLID", "RAINBOW", "COLOR_WAVE", "BREATHING", "COMET", "STATIC_GRADIENT", "AURORA", "PROGRESS"}) {
     const std::string effect=std::string("LED FX ")+pattern+" ffffff 123abc 255 255 1 100";
@@ -88,6 +97,7 @@ int main() {
   }
   command("CAL SAVE","OK CAL SAVE"); run();
   rhea::Storage inspect; check(inspect.begin("123456789ABC")); check(inspect.data().calibration.count==6);
+  check(inspect.data().electrodeCalibration.dryValid && inspect.data().electrodeCalibration.wetValid);
   command("CAL START","OK CAL START"); command("CAL ABORT","OK CAL ABORT"); command("CAL STATUS","CAL READY"); run();
   fake::volume=600; run();
   check(inspect.begin("123456789ABC") && inspect.data().eventCount==1);

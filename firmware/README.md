@@ -18,10 +18,20 @@ aktiviert zusätzlich den optionalen MMA8451. Kein Upload wurde durchgeführt.
 - USB-Serial: 115200 Baud; kein Warten auf einen geöffneten Monitor.
 
 Die MPR121-Autokonfiguration und bisherigen UUIDs/Touchtexte bleiben erhalten.
-Sensorwerte werden nun alle 100 ms erfasst; Wiederherstellung eines ausgefallenen
-MPR121 wird alle zwei Sekunden versucht. Letzter Füllstand bleibt bei Fehlern nur
-als veraltet darstellbar. Nach Wiederherstellung ist eine explizite Sensorprüfung
-oder Neukalibrierung erforderlich.
+Der Sensor wird standardmäßig alle 50 ms (20 Hz) abgefragt. Für die
+Füllstandsschätzung werden die MPR121-Filtered-Werte pro Elektrode mit einem
+Medianfilter (5 Werte) und anschließendem gleitenden Mittelwert (10 Werte)
+geglättet. Touch-Bits lösen keine Füllstandsänderung aus; sie bleiben
+Diagnosewerte und werden nach 400 ms entprellt. Eine Messung muss ebenfalls
+mindestens 400 ms stabil sein. Ist der optionale MMA8451 vorhanden, wartet die
+Schätzung nach dem Ende erkannter Bewegung weitere 1.500 ms. Ohne MMA8451 läuft
+die kapazitive Sensorik unverändert weiter.
+
+I²C-Registerlesungen werden je zweimal versucht. Nach drei fehlgeschlagenen
+Messzyklen wird der MPR121 neu initialisiert; weitere Wiederanläufe erfolgen
+spätestens jede Sekunde. Nach einem Kommunikationsausfall bleibt der letzte
+Füllstand nur als veraltet darstellbar. Nach Wiederherstellung ist eine
+explizite Sensorprüfung oder Neukalibrierung erforderlich.
 
 ## Konfiguration
 
@@ -31,17 +41,29 @@ Hardware-Revision, LED-Helligkeitsdeckel und die noch unbekannte MMA-Einbauricht
 am realen Einbau geprüft sind. Ohne diese Information wird keine aufrechte Lage
 behauptet. MMA-Ausfälle blockieren die kapazitive Sensorik und BLE nicht.
 
-[ProcessingConfig](include/processing.h) enthält experimentelle Filter-,
-Stabilitäts-, Kalibrier- und Ereignisgrenzen, aktive Elektroden sowie optionale
-reale Positionen. Höhe, Winkel und Erfassungsbereich sind derzeit nicht bekannt.
-Nach mechanischen/elektrischen Änderungen Hardware-Revision erhöhen und neu
-kalibrieren. Für Builds ohne binäre/kombinierte Vergleichsmodelle kann
-`-DRHEA_EXPERIMENTAL_MODELS=0` gesetzt werden.
+[ProcessingConfig](include/processing.h) enthält Filterfenster, Stabilitäts-,
+Kalibrier- und Ereignisgrenzen, aktive Elektroden sowie optionale reale
+Positionen. Laufzeitbefehle `SAMPLE`, `FILTER MEDIAN`, `FILTER AVERAGE`,
+`DEBOUNCE` und `TOUCH` sind in der BLE-Protokolldokumentation beschrieben.
+Trocken- und Nassreferenzen werden je Elektrode dauerhaft gespeichert.
+`CAL DRY`/`CAL WET` erfassen Referenzen einzeln; der geführte Volumenablauf
+übernimmt dafür automatisch die Messpunkte bei 0 und 1.000 ml. Höhe, Winkel und
+Erfassungsbereich sind weiterhin unbekannt. Nach mechanischen/elektrischen
+Änderungen Hardware-Revision erhöhen und neu kalibrieren.
+
+Die Sensorverarbeitung wurde geändert und die Hardware-Revision auf 2 erhöht.
+Vorhandene Ereignisse und Einstellungen bleiben bei der Migration erhalten;
+alte Füllstandskalibrierungen werden absichtlich ungültig und müssen neu
+aufgenommen werden.
 
 ## Nutzung und Diagnose
 
 In der Web-App unter Flasche verbinden. Zuerst STATUS/PING, dann die geführte
-Kalibrierung und eine unabhängige Messreihe durchführen. Alle Befehle und Pakete:
+Kalibrierung und eine unabhängige Messreihe durchführen. Die Diagnoseansicht
+zeigt gefilterte Werte, Baselines, Differenzen, Schwankungen und Touch-Bits.
+`DIAG` löst einen einmaligen Snapshot über das bestehende Rohdaten-BLE-Merkmal
+aus; `RAW ON` startet eine fortlaufende Übertragung für den CSV-Export. Alle
+Befehle und Pakete:
 [BLE-Protokoll](../docs/PROTOCOL.md). Architektur und Einschränkungen:
 [Technische Dokumentation](../docs/ARCHITECTURE.md).
 

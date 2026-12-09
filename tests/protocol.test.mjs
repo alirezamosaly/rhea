@@ -19,15 +19,20 @@ test('raw frames, device IDs, volume, quality, calibration and event times', () 
   assert.equal(parse('ID ABCDEF123456').id, 'ABCDEF123456');
   assert.equal(parse('F,FFFFFFFF').timestampMs, 0xffffffff);
   assert.equal(parse('R,11,750,800,1').delta, 50);
+  assert.deepEqual(
+    (({ type, channel, delta, fluctuation }) => ({ type, channel, delta, fluctuation }))(parse('D,11,-20,4')),
+    { type: 'raw-diagnostic', channel: 11, delta: -20, fluctuation: 4 },
+  );
   assert.equal(parse('V,1000,100,1').stale, true);
   assert.equal(parse('Q CAL_REQUIRED').quality, 'CAL_REQUIRED');
+  assert.equal(parse('CAL DRY READY').type, 'calibration');
   assert.equal(parse('CAL POINT 1000').volumeMl, 1000);
   assert.equal(parse('E,FFFFFFFF,U,1000').kind, 'removal');
   assert.equal(parse('T,FFFFFFFF,00000000').epochSeconds, null);
   assert.equal(parse('ERR CAL MODEL').type, 'firmware-error');
 });
 test('malformed, oversized and out-of-range packets are rejected', () => {
-  for (const text of ['', '12 touched', 'STATE 0xFFFF', 'R,12,4,8,1', 'R,0,1024,800,0', 'V,1001,5,0', 'T,00000000,00000000', 'E,00000001,R,0', 'A,2001,0,0', 'PONG\n', 'x'.repeat(21)]) {
+  for (const text of ['', '12 touched', 'STATE 0xFFFF', 'R,12,4,8,1', 'R,0,1024,800,0', 'D,12,0,0', 'D,0,-1024,0', 'V,1001,5,0', 'T,00000000,00000000', 'E,00000001,R,0', 'A,2001,0,0', 'PONG\n', 'x'.repeat(21)]) {
     assert.equal(parse(text).type, 'invalid', text);
   }
   assert.equal(decodeFirmwareMessage(new DataView(new Uint8Array([0xff]).buffer)).type, 'invalid');
@@ -40,6 +45,8 @@ test('command confirmations match the requested operation', () => {
   assert.equal(expectedReply('LED FX RAINBOW 60866e 00aaff 30 100 1 0', parse('OK LED FX')), true);
   assert.equal(expectedReply('RAW INTERVAL 1000', parse('OK RAW 1000')), true);
   assert.equal(expectedReply('CAL POINT 200', parse('OK CAL POINT')), true);
+  assert.equal(expectedReply('FILTER MEDIAN 5', parse('OK FILTER MEDIAN')), true);
+  assert.equal(expectedReply('TOUCH 12 6', parse('OK TOUCH')), true);
   assert.equal(expectedReply('PING', parse('ERR EVENT BUFFER')), false);
 });
 test('commands serialize, reject write failures and cancel on disconnect', async () => {

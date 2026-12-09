@@ -4,9 +4,10 @@
 namespace rhea {
 constexpr size_t EventCapacity = 32;
 struct PersistentData {
-  uint32_t version = 2, hardwareRevision = 0, generation = 0;
+  uint32_t version = 3, hardwareRevision = 0, generation = 0;
   char deviceId[13]{};
   Calibration calibration{};
+  ElectrodeCalibration electrodeCalibration{};
   UserSettings settings{};
   BottleEvent events[EventCapacity]{};
   uint32_t nextEventId = 1;
@@ -22,6 +23,8 @@ class Storage {
   bool begin(const char* deviceId);
   const PersistentData& data() const { return data_; }
   bool calibration(const Calibration& value);
+  bool calibration(const Calibration& value, const ElectrodeCalibration& electrodes);
+  bool electrodeCalibration(const ElectrodeCalibration& value);
   bool settings(const UserSettings& value);
   bool append(BottleEvent& event);
   bool acknowledge(uint32_t id);

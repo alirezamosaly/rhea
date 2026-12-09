@@ -60,10 +60,33 @@ nicht als scheinbar gültige Nullwerte behandelt. Eine Messung enthält zwölf
 Filtered-/Baseline-Werte, Touchmaske und `millis()` zum Beginn des Messzyklus.
 Die Registerblöcke werden nacheinander gelesen; dies ist keine atomare Hardwareaufnahme.
 
-Eine EMA glättet Differenzwerte; rohe Abweichungen zur EMA setzen die Ruhezeit
-zurück. Touchstatus für die Auswertung wird über mehrere Messzyklen entprellt.
-Die bisherigen ungefilterten `touched`-/`released`-Nachrichten bleiben kompatibel.
-Rohdaten werden standardmäßig alle 100 ms erfasst. Laufzeitänderung: `SAMPLE`.
+Die Abfrage läuft standardmäßig mit 20 Hz. Die zwölf MPR121-`filteredData`-Werte
+durchlaufen pro Elektrode einen Medianfilter über fünf und danach einen
+gleitenden Mittelwert über zehn Messungen. Alle Fenster sind zur späteren
+Optimierung per BLE veränderbar. Touch-Bits und ihre individuell konfigurierbaren
+MPR121-Schwellen werden ausschließlich diagnostisch verwendet; Touchstatus wird
+nach 400 ms entprellt. Die bisherigen `touched`-/`released`-Nachrichten bleiben
+als Diagnose kompatibel. Baseline, Differenz und Schwankungsbereich der letzten
+Messwerte werden mit jedem Rohdaten-Snapshot exportiert.
+
+Für die Schätzung werden keine Baseline- oder Touchwerte verwendet. Jede
+Elektrode erhält dauerhaft gespeicherte Trocken-/Nassreferenzen aus ihren
+gefilterten Werten. Die Kalibrierpunkte bei 0 und 1.000 ml liefern diese
+Referenzen im bestehenden geführten Ablauf; `CAL DRY` und `CAL WET` erlauben
+eine getrennte Aufnahme. Der relative Elektrodenvektor wird mit dem vorhandenen
+empirischen Mehrpunktmodell abgeglichen. Der dynamische MPR121-Baselinewert
+bleibt Diagnoseinformation und kann deshalb nicht mehr eine Messung allein
+ungültig machen. Kalibrierwerte werden auf Rauschen, Trennung, Residuum und
+Stabilität geprüft; Touch-basierte Volumenmodelle sind deaktiviert.
+
+Der Standard-Debounce für Zustandsänderungen beträgt 400 ms. Bei verfügbarer
+Bewegungserkennung müssen nach erkannter Bewegung zusätzlich 1.500 ms ohne
+Bewegung vergehen. Ohne Bewegungssensor entfällt nur diese Zusatzwartezeit.
+I²C-Registerlesungen werden je zweimal wiederholt; nach drei fehlgeschlagenen
+Messzyklen initialisiert die Firmware den MPR121 neu und versucht es danach
+mindestens jede Sekunde erneut. Laufzeitparameter und Diagnosebefehle:
+`SAMPLE`, `FILTER MEDIAN`, `FILTER AVERAGE`, `DEBOUNCE`, `TOUCH`, `DIAG` und
+`RAW ON/OFF`.
 
 `ProcessingConfig` enthält experimentelle Filter-, Stabilitäts-, Trennungs- und
 Ereignisschwellen, aktive Kanäle und optionale reale Elektrodenpositionen.
@@ -82,24 +105,25 @@ stattgefunden hat. Ein mechanischer Modulwechsel wird damit nicht nachgewiesen.
 
 ## Kalibrierung und Füllstandsmodell
 
-Die Firmware sammelt pro Gesamtfüllmenge 20 aufeinanderfolgende stabile Messungen.
-Sie berechnet Mittelwert und Standardabweichung per Welford ohne Messwertlisten.
-Touchwechsel, Bewegung, Instabilität und ein 30-Sekunden-Timeout verhindern eine
-stille Übernahme ungeeigneter Punkte. Bis zu zwölf Punkte müssen von 0 bis
-1.000 ml streng ansteigen; alle analogen Punktpaare müssen ausreichend getrennt sein.
+Die Firmware sammelt pro Trocken-/Nassreferenz und Gesamtfüllmenge 20
+aufeinanderfolgende stabile gefilterte Messungen. Sie berechnet Mittelwert und
+Standardabweichung per Welford ohne Messwertlisten. Instabilität, Bewegung und
+ein 30-Sekunden-Timeout verhindern eine stille Übernahme ungeeigneter Punkte.
+Bis zu zwölf Volumenpunkte müssen von 0 bis 1.000 ml streng ansteigen; alle
+Punktpaare müssen ausreichend getrennt sein.
 
-Der Schätzer projiziert den zwölfdimensionalen Messvektor auf die kalibrierten
-Strecken zwischen benachbarten Punkten. Dadurch wird keine lineare Beziehung
-zwischen Flüssigkeitshöhe und Flaschenvolumen vorausgesetzt. Mehrdeutige Strecken,
-zu große Restabweichung und Baseline-Drift ergeben `UNKNOWN`.
+Der Schätzer normiert die zwölf gefilterten Elektrodenwerte anhand der jeweils
+gespeicherten Trocken-/Nassreferenz und projiziert den resultierenden Messvektor
+auf die kalibrierten Strecken zwischen benachbarten Punkten. Dadurch wird keine lineare Beziehung
+zwischen Flüssigkeitshöhe und Flaschenvolumen vorausgesetzt. Mehrdeutige Strecken
+und zu große Restabweichung ergeben `UNKNOWN`.
 Die ausgewiesene Unsicherheit beträgt mindestens die halbe Stützstellenweite;
 sie ist eine konservative **Modellauflösung, kein gemessenes Konfidenzintervall**.
 Die Anzeige rundet auf 10 ml; das belegt keine Auflösung von 10 ml.
 
-Analog ist der Standard. Binäre und kombinierte Merkmale sind für Vergleiche
-wählbar. Ihre Gewichtungen (32 bzw. 16 Rohwerteinheiten) sind experimentell;
-identische Touchmuster können keine Volumina unterscheiden. Mit
-`-DRHEA_EXPERIMENTAL_MODELS=0` lassen sich diese Verfahren aus einem Build entfernen.
+Das Analogmodell über gefilterte Werte ist der einzige Füllstandsweg.
+Binäre/kombinierte Auswahlbefehle werden abgelehnt, da Touchsignale nur der
+Diagnose dienen.
 
 Eine neue Kalibrierung bleibt zunächst ein RAM-Entwurf. `CAL SAVE` prüft das Modell
 und übernimmt es erst nach erfolgreicher NVS-Speicherung. Abbruch und Fehler
@@ -117,7 +141,8 @@ Sensorfehler, Modellwechsel und unbrauchbare Messwerte verwerfen die Kontinuitä
 Nach einem Neustart wird grundsätzlich eine neue Referenz gebildet.
 
 Eine Änderung muss die Mindeständerung **und** die Summe der beiden
-Modellunsicherheiten überschreiten und stabil bleiben. Der Detektor erzeugt
+Modellunsicherheiten überschreiten und stabil bleiben. Die Ereignisänderung
+muss mindestens die konfigurierte Debouncezeit bestehen. Der Detektor erzeugt
 `Removal` oder `Refill`. Eine Wasserentnahme ist kein Nachweis für Trinken,
 auch nicht bei vorhandener Bewegungserkennung. Die App fragt Menge und Zeitpunkt
 ab und erlaubt Verwerfen/Ausschütten. Nur die Bestätigung zählt für Tagesziel,

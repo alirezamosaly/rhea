@@ -12,14 +12,19 @@ struct ElectrodePosition {
 };
 // Experimental software defaults, not measured physical accuracy.
 struct ProcessingConfig {
-  uint32_t sampleIntervalMs = 100;
-  uint32_t settlingMs = 1500;
+  uint32_t sampleIntervalMs = 50;
+  uint32_t settlingMs = 400;
+  uint32_t motionSettlingMs = 1500;
+  uint32_t debounceMs = 400;
+  uint8_t medianWindow = 5;
+  uint8_t averageWindow = 10;
   float noiseLimit = 4;
+  float fluctuationLimit = 12;
   float minSeparation = 6;
-  float residualLimit = 8;
-  float baselineDriftLimit = 12;
+  float minFeatureSeparation = 0.05f;
+  float residualLimit = 0.20f;
+  float featureNoiseLimit = 0.05f;
   uint16_t minimumChangeMl = 30;
-  uint8_t debounceSamples = 3;
   uint16_t enabledMask = 0xfff;
   ElectrodePosition positions[Channels]{};
 };
@@ -30,12 +35,13 @@ struct SensorFrame {
   uint32_t timestampMs = 0;
   uint16_t filtered[Channels]{};
   uint16_t baseline[Channels]{};
+  uint16_t fluctuation[Channels]{};
   uint16_t touchMask = 0;
   bool available = false;
 };
 struct Measurement {
   SensorFrame raw{};
-  float delta[Channels]{};
+  float filtered[Channels]{};
   uint16_t debouncedMask = 0;
   bool stable = false;
   bool valid = false;
@@ -44,7 +50,7 @@ struct Measurement {
 struct CalibrationPoint {
   uint16_t volumeMl = 0;
   uint16_t touchMask = 0;
-  float delta[Channels]{};
+  float filtered[Channels]{};
   float baseline[Channels]{};
   float noise = 0;
 };
@@ -52,6 +58,11 @@ struct Calibration {
   uint16_t enabledMask = 0xfff;
   uint8_t count = 0;
   CalibrationPoint points[MaxCalibrationPoints]{};
+};
+struct ElectrodeCalibration {
+  uint16_t enabledMask = 0xfff;
+  bool dryValid = false, wetValid = false;
+  float dryFiltered[Channels]{}, wetFiltered[Channels]{}, noise[Channels]{};
 };
 struct Estimate {
   Quality quality = Quality::CalibrationRequired;
@@ -64,11 +75,13 @@ class SignalProcessor {
   Measurement update(const SensorFrame& frame, const ProcessingConfig& config);
   void reset();
  private:
+  uint16_t rawHistory_[Channels][10]{}, medianHistory_[Channels][10]{};
   float previous_[Channels]{};
-  uint8_t streak_[Channels]{};
-  uint16_t mask_ = 0;
+  uint32_t touchSince_[Channels]{};
+  uint16_t mask_ = 0, touchCandidateMask_ = 0, touchPendingMask_ = 0;
+  uint8_t historyCount_ = 0, historyIndex_ = 0;
   uint32_t stableSince_ = 0;
-  bool initialized_ = false;
+  bool initialized_ = false, filterReady_ = false;
 };
 class CalibrationCapture {
  public:
@@ -82,8 +95,10 @@ class CalibrationCapture {
   float mean_[Channels]{}, m2_[Channels]{}, baseline_[Channels]{};
 };
 bool validateCalibration(const Calibration& calibration, const ProcessingConfig& config);
+bool validateElectrodeCalibration(const ElectrodeCalibration& calibration,
+                                  const ProcessingConfig& config, bool requireBoth = true);
 Estimate estimateVolume(const Measurement& measurement, const Calibration& calibration,
-                        const ProcessingConfig& config, Orientation orientation,
+                        const ElectrodeCalibration& electrodes, const ProcessingConfig& config, Orientation orientation,
                         Model model = Model::Analog);
 const char* qualityName(Quality quality);
 
