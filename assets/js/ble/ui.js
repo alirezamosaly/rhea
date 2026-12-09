@@ -230,6 +230,7 @@ import { lightCommand } from './lights.js';
   }
 
   function handleFirmwareMessage(message) {
+    window.dispatchEvent(new CustomEvent('rhea-bottle-debug-message', { detail: message }));
     commands.handle(message);
     panel.handle(message);
     if (message.type === 'light-capability') {
@@ -298,6 +299,7 @@ import { lightCommand } from './lights.js';
   function setBusy(value) {
     busy = value;
     updateButtons();
+    notifyDebugState();
   }
 
   async function sendCommand(command) {
@@ -336,6 +338,7 @@ import { lightCommand } from './lights.js';
           $("#ble-touch-sync").textContent = "Letzter bekannter Zustand – nach Wiederverbindung synchronisieren";
           addLog("App", "Bluetooth-Verbindung getrennt.", "error");
           updateButtons();
+          notifyDebugState();
         },
         onCleanupError: error => {
           addLog("App", `BLE-Listener konnten nicht vollständig entfernt werden: ${describeError(error)}`, "error");
@@ -346,6 +349,7 @@ import { lightCommand } from './lights.js';
       }
       connected = true;
       await panel.connected();
+      notifyDebugState();
       if (!lightSupported) $('#led-config-note').textContent = 'Für die neuen Lichteinstellungen bitte die aktuelle Firmware per USB laden und neu verbinden.';
       setStatus(`Verbunden mit ${device.name || "RHEA"}; Notifications aktiv.`, "success");
       $("#ble-touch-sync").textContent = "Warte auf aktuelle Zustandsmaske …";
@@ -367,6 +371,7 @@ import { lightCommand } from './lights.js';
       panel.disconnected();
       await ble.disconnect();
       connected = false;
+      notifyDebugState();
       setStatus("Getrennt.", "");
       $("#ble-touch-sync").textContent = "Letzter bekannter Zustand – nach Wiederverbindung synchronisieren";
       addLog("App", "Verbindung und Notifications beendet.");
@@ -381,6 +386,31 @@ import { lightCommand } from './lights.js';
 
   connectButton.addEventListener("click", connect);
   disconnectButton.addEventListener("click", disconnect);
+  function sendDebugCommand(command) {
+    const allowed = /^(?:CAL (?:START|ABORT|SAVE|RESET|DRY|WET)|CAL POINT \d{1,4}|SAMPLE \d{2,4}|FILTER (?:MEDIAN \d|AVERAGE \d{1,2})|DEBOUNCE \d{3,4}|TOUCH \d{1,3} \d{1,3}|GOAL \d{3,4}|QUIET \d{1,4} \d{1,4}|REMINDER \d{1,4}|DIAG|RAW (?:ON|OFF)|LED (?:BASE|REMIND) (?:SOLID|RAINBOW|COLOR_WAVE|BREATHING|COMET|STATIC_GRADIENT|AURORA|PROGRESS) [0-9A-Fa-f]{6} [0-9A-Fa-f]{6} \d{1,3} \d{1,3} [01] \d{1,3}|LED TOUCH [01]|LED MODE (?:OFF|REMINDERS|CONTINUOUS))$/;
+    if (typeof command !== 'string' || !allowed.test(command)) {
+      return Promise.reject(new Error('Dieser Befehl ist für das Developer-Board nicht freigegeben.'));
+    }
+    return sendCommand(command);
+  }
+  window.RheaBottleDebugApi = Object.freeze({
+    connect,
+    disconnect,
+    sendCommand: sendDebugCommand,
+    subscribeRaw: () => ble.subscribeRaw(),
+    startCalibration: points => panel.startCalibration(points),
+    captureCalibration: () => panel.captureCalibration(),
+    saveCalibration: () => panel.saveCalibration(),
+    abortCalibration: () => panel.abortCalibration(),
+    resetCalibration: () => panel.resetCalibration(),
+    isConnected: () => ble.isConnected(),
+  });
+  window.dispatchEvent(new Event('rhea-bottle-debug-ready'));
+  function notifyDebugState() {
+    window.dispatchEvent(new CustomEvent('rhea-bottle-debug-state', {
+      detail: { connected: ble.isConnected(), busy, deviceName: connected ? 'RHEA' : null },
+    }));
+  }
   logNewerButton.addEventListener("click", showLatestLogPage);
   logOlderButton.addEventListener("click", showOlderLogPage);
   logExportButton.addEventListener("click", async () => {

@@ -1,15 +1,15 @@
 import { calibrationPoints } from './device-panel.js';
-import { LIGHT_PATTERNS } from './ble/lights.js';
+import { lightCommand, LIGHT_PATTERNS } from './ble/lights.js';
 import { download, toCsv } from './diagnostics.js';
 
 export const BOTTLE_SIMULATOR_STORAGE_KEY = 'rhea-bottle-simulator-v1';
-export const SIMULATED_BOTTLE_ID = 'D3B0E0000001';
+export const SIMULATED_COMPONENTS = ['sensor', 'volume', 'calibration', 'motion', 'events', 'reminders', 'appReminders', 'led'];
 const MAX_EVENTS = 120;
 const MINIMUM_REMINDER_VOLUME_ML = 20;
 
 export function createInitialBottleSimulation(now = Date.now()) {
   return {
-    connected: false,
+    components: Object.fromEntries(SIMULATED_COMPONENTS.map(component => [component, true])),
     volumeMl: 500,
     calibrated: false,
     calibrationPoints: [0, 200, 400, 600, 800, 1000],
@@ -72,9 +72,13 @@ export function normalizeBottleSimulation(saved, now = Date.now()) {
     typeof event.at === 'string' && Number.isFinite(Date.parse(event.at))
   ).slice(-MAX_EVENTS) : [];
   const time = value => Number.isFinite(value) && value >= 0 ? value : now;
+  const components = Object.fromEntries(SIMULATED_COMPONENTS.map(component => [
+    component,
+    saved.components && typeof saved.components[component] === 'boolean' ? saved.components[component] : true,
+  ]));
   return {
     ...initial,
-    connected: saved.connected === true,
+    components,
     volumeMl: boundedInteger(saved.volumeMl, initial.volumeMl, 0, 1000),
     calibrated: saved.calibrated === true,
     calibrationPoints: points.length >= 2 && points.length <= 12 ? points : initial.calibrationPoints,
@@ -124,6 +128,144 @@ export function normalizeBottleSimulation(saved, now = Date.now()) {
     eventSequence: boundedInteger(saved.eventSequence, 0, 0, 1000000),
     events,
   };
+}
+
+export function createLiveBottleState() {
+  return {
+    connected: false,
+    deviceId: null,
+    protocol: null,
+    channels: Array(12).fill(null),
+    diagnostics: Array(12).fill(null),
+    volume: null,
+    quality: null,
+    pose: null,
+    acceleration: null,
+    calibrationReady: false,
+    calibrationDryReady: false,
+    calibrationWetReady: false,
+    calibrationActive: false,
+    calibrationPointCount: 0,
+    calibrationSamples: [],
+    pendingCalibrationPoint: null,
+    events: [],
+    messages: [],
+    reminderMinutes: null,
+    goalMl: null,
+    quiet: null,
+    lightMode: null,
+    rawStreaming: null,
+    moving: false,
+    settleUntil: 0,
+    sensorFault: false,
+  };
+}
+
+export function applyLiveBottleMessage(live, message, now = Date.now()) {
+  if (!message || typeof message.type !== 'string') return;
+  if (message.type === 'frame') {
+    live.channels = Array(12).fill(null);
+    live.diagnostics = Array(12).fill(null);
+  } else if (message.type === 'device-id') {
+    live.deviceId = message.id;
+  } else if (message.type === 'raw' && Number.isInteger(message.channel) && message.channel >= 0 && message.channel < 12) {
+    const diagnostic = live.diagnostics[message.channel];
+    live.channels[message.channel] = {
+      channel: message.channel,
+      filtered: message.filtered,
+      baseline: message.baseline,
+      delta: diagnostic?.delta ?? message.delta,
+      fluctuation: diagnostic?.fluctuation ?? null,
+      touched: message.touched === true,
+    };
+  } else if (message.type === 'raw-diagnostic' && Number.isInteger(message.channel) && message.channel >= 0 && message.channel < 12) {
+    live.diagnostics[message.channel] = { delta: message.delta, fluctuation: message.fluctuation };
+    if (live.channels[message.channel]) {
+      live.channels[message.channel].delta = message.delta;
+      live.channels[message.channel].fluctuation = message.fluctuation;
+    }
+  } else if (message.type === 'volume') {
+    live.volume = { volumeMl: message.volumeMl, stale: message.stale === true, uncertaintyMl: message.uncertaintyMl ?? null };
+  } else if (message.type === 'quality') {
+    live.quality = message.quality;
+    live.sensorFault = message.quality === 'SENSOR_ERROR';
+  } else if (message.type === 'acceleration') {
+    live.acceleration = { x: message.x, y: message.y, z: message.z, unit: message.unit };
+  } else if (message.type === 'bottle-event') {
+    live.events = [...(live.events || []), { ...message, at: new Date(now).toISOString() }].slice(-MAX_EVENTS);
+  } else if (message.type === 'light-mode') {
+    live.lightMode = message.mode;
+  } else if (message.text) {
+    const pose = /^POSE ([0-5])$/.exec(message.text);
+    const reminder = /^REMINDER (\d+)$/.exec(message.text);
+    const goal = /^GOAL (\d+)$/.exec(message.text);
+    const quiet = /^QUIET (\d+) (\d+)$/.exec(message.text);
+    const calibrationCount = /^CAL POINTS (\d+)$/.exec(message.text);
+    const rawMode = /^RAW (ON|OFF)(?: \d+)?$/.exec(message.text);
+    if (message.text === 'PROTO 1.1') live.protocol = '1.1';
+    else if (pose) {
+      if (live.moving && Number(pose[1]) !== 5) live.settleUntil = now + 1500;
+      live.pose = Number(pose[1]);
+      live.moving = live.pose === 5;
+      if (live.moving) live.settleUntil = 0;
+    } else if (reminder) live.reminderMinutes = Number(reminder[1]);
+    else if (goal) live.goalMl = Number(goal[1]);
+    else if (quiet) live.quiet = { start: Number(quiet[1]), end: Number(quiet[2]) };
+    else if (calibrationCount) live.calibrationPointCount = Number(calibrationCount[1]);
+    else if (rawMode) live.rawStreaming = rawMode[1] === 'ON';
+    else if (message.text === 'OK RAW ON') live.rawStreaming = true;
+    else if (message.text === 'OK RAW OFF') live.rawStreaming = false;
+    else if (message.text === 'CAL READY') live.calibrationReady = true;
+    else if (message.text === 'CAL REQUIRED') live.calibrationReady = false;
+    else if (message.text === 'CAL DRY READY') live.calibrationDryReady = true;
+    else if (message.text === 'CAL DRY REQUIRED') live.calibrationDryReady = false;
+    else if (message.text === 'CAL WET READY') live.calibrationWetReady = true;
+    else if (message.text === 'CAL WET REQUIRED') live.calibrationWetReady = false;
+    else if (message.text === 'CAL DRAFT' || message.text === 'CAL CAPTURING') live.calibrationActive = true;
+    else if (message.text === 'OK CAL SAVE') {
+      live.calibrationReady = true;
+      live.calibrationActive = false;
+    } else if (message.text === 'OK CAL ABORT' || message.text === 'OK CAL RESET') {
+      live.calibrationActive = false;
+      live.calibrationReady = false;
+      live.calibrationPointCount = 0;
+      live.calibrationSamples = [];
+      live.pendingCalibrationPoint = null;
+    } else if (message.type === 'firmware-error' && /^ERR CAL\b/.test(message.text)) {
+      live.pendingCalibrationPoint = null;
+    } else if (message.type === 'calibration-point') {
+      live.calibrationSamples = [...live.calibrationSamples, message.volumeMl];
+      live.calibrationPointCount = live.calibrationSamples.length;
+      live.pendingCalibrationPoint = null;
+    }
+  }
+
+  if (message.text || message.error) {
+    live.messages = [...(live.messages || []), {
+      at: new Date(now).toISOString(),
+      type: message.type,
+      text: message.text || message.error,
+    }].slice(-MAX_EVENTS);
+  }
+}
+
+export function getLiveBottleMeasurementStatus(live, {
+  connected = live.connected,
+  moving = live.moving,
+  settleUntil = live.settleUntil,
+  now = Date.now(),
+} = {}) {
+  if (!connected) return { available: false, reason: 'Echte Flasche nicht verbunden.' };
+  if (live.calibrationActive) return { available: false, reason: 'Live-Kalibrierung läuft.' };
+  if (moving) return { available: false, reason: 'Flasche wird bewegt.' };
+  if (settleUntil > now) return { available: false, reason: 'Stabilisierung nach Bewegung läuft.' };
+  if (live.quality !== 'ESTIMATED') {
+    return { available: false, reason: `Live-Messqualität: ${live.quality || 'unbekannt'}.` };
+  }
+  if (!live.volume || live.volume.volumeMl === null || live.volume.stale) {
+    return { available: false, reason: 'Kein aktueller Live-Füllstand verfügbar.' };
+  }
+  return { available: true, reason: 'Gültiger Live-Messwert von der Flasche.', volumeMl: live.volume.volumeMl };
 }
 
 function localMinuteOfDay(timestamp) {
@@ -226,7 +368,11 @@ function pushEvent(state, kind, message, at = state.simulatedAt) {
   }].slice(-MAX_EVENTS);
 }
 
-export function advanceSimulation(state, minutes) {
+export function advanceSimulation(state, minutes, {
+  bottleReminders = true,
+  appReminders = true,
+  isBottleReminderBlocked = getBottleReminderBlock,
+} = {}) {
   if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
     throw new Error('Zeitvorsprung muss zwischen 1 und 1.440 Minuten liegen.');
   }
@@ -243,14 +389,14 @@ export function advanceSimulation(state, minutes) {
       pushEvent(next, 'system', 'Simulierter Tageswechsel: Trinkfortschritt zurückgesetzt.');
     }
 
-    if (!getBottleReminderBlock(next, next.simulatedAt)) {
+    if (bottleReminders && !isBottleReminderBlocked(next, next.simulatedAt)) {
       next.lastBottleReminderAt = next.simulatedAt;
       next.ledActiveUntil = next.simulatedAt + 5000;
       next.reminders.push({ kind: 'bottle', at: new Date(next.simulatedAt).toISOString() });
       pushEvent(next, 'reminder', 'Flaschen-Erinnerung ausgelöst: LED-Ring 5 Sekunden.', next.simulatedAt);
     }
 
-    if (!getAppReminderBlock(next, next.simulatedAt)) {
+    if (appReminders && !getAppReminderBlock(next, next.simulatedAt)) {
       next.lastAppReminderAt = next.simulatedAt;
       next.reminders.push({ kind: 'app', at: new Date(next.simulatedAt).toISOString() });
       pushEvent(next, 'app-reminder', 'Browser-Erinnerung ausgelöst (Simulation, keine echte Benachrichtigung).', next.simulatedAt);
@@ -267,6 +413,10 @@ function appendHistory(state, kind, message) {
 export function createBottleSimulator(root) {
   if (!root) throw new Error('Das Developer-Debug-Board fehlt im Dokument.');
   let state = createInitialBottleSimulation();
+  const live = createLiveBottleState();
+  let debugApi = window.RheaBottleDebugApi || null;
+  let debugBusy = false;
+  let hardwareCalibrationPoints = [];
   let storageMessage = '';
   let storageWritable = true;
   try {
@@ -282,6 +432,95 @@ export function createBottleSimulator(root) {
     $('sim-status').textContent = message;
     $('sim-status').dataset.tone = tone;
   };
+  function syncBridge() {
+    debugApi = window.RheaBottleDebugApi || debugApi;
+    if (debugApi) live.connected = debugApi.isConnected();
+    draw();
+  }
+  window.addEventListener('rhea-bottle-debug-ready', syncBridge);
+  window.addEventListener('rhea-bottle-debug-message', event => {
+    applyLiveBottleMessage(live, event.detail);
+    draw();
+  });
+  window.addEventListener('rhea-bottle-debug-state', event => {
+    const connected = event.detail?.connected === true;
+    if (!connected && live.connected) {
+      const messages = live.messages;
+      Object.assign(live, createLiveBottleState(), { messages });
+    } else {
+      live.connected = connected;
+    }
+    debugBusy = event.detail?.busy === true;
+    draw();
+  });
+
+  function sendToBottle(command) {
+    if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+    if (!debugApi.isConnected()) throw new Error('Zuerst die echte Flasche über BLE verbinden.');
+    return debugApi.sendCommand(command);
+  }
+
+  function sendSequence(commands) {
+    return commands.reduce((promise, command) => promise.then(() => sendToBottle(command)), Promise.resolve());
+  }
+
+  function liveMeasurementStatus() {
+    const moving = state.components.motion ? state.moving : live.moving;
+    const settleUntil = state.components.motion ? state.settleUntil : live.settleUntil;
+    return getLiveBottleMeasurementStatus(live, { moving, settleUntil });
+  }
+
+  function selectedSimulationState() {
+    return {
+      ...state,
+      calibrated: state.components.calibration ? state.calibrated : live.calibrationReady,
+      calibrating: state.components.calibration ? state.calibrating : live.calibrationActive,
+      moving: state.components.motion ? state.moving : live.moving,
+      settleUntil: state.components.motion ? state.settleUntil : live.settleUntil,
+      sensorFault: state.components.sensor ? state.sensorFault : live.sensorFault,
+      signalQuality: state.components.sensor
+        ? state.signalQuality
+        : ['ESTIMATED', 'CAL_REQUIRED'].includes(live.quality) ? 'stable' : 'unstable',
+    };
+  }
+
+  function selectedMeasurementStatus() {
+    if (!state.components.volume) return liveMeasurementStatus();
+    if (!state.components.sensor && !live.connected) {
+      return { available: false, reason: 'Echte Sensorwerte nicht verbunden.' };
+    }
+    const now = state.components.motion ? state.simulatedAt : Date.now();
+    return getMeasurementStatus(selectedSimulationState(), now);
+  }
+
+  function selectedBottleReminderBlock(modelState = state, now = modelState.simulatedAt) {
+    const liveMeasurement = modelState.components.volume ? null : liveMeasurementStatus();
+    if (liveMeasurement && !liveMeasurement.available) return liveMeasurement.reason;
+    const simulatedState = {
+      ...selectedSimulationState(),
+      ...modelState,
+      calibrated: modelState.components.volume && modelState.components.calibration
+        ? modelState.calibrated
+        : modelState.components.volume ? live.calibrationReady : true,
+      calibrating: modelState.components.calibration ? modelState.calibrating : live.calibrationActive,
+      moving: modelState.components.motion ? modelState.moving : live.moving,
+      settleUntil: modelState.components.motion ? modelState.settleUntil : live.settleUntil,
+      sensorFault: modelState.components.sensor ? modelState.sensorFault : live.sensorFault,
+      signalQuality: modelState.components.sensor
+        ? modelState.signalQuality
+        : ['ESTIMATED', 'CAL_REQUIRED'].includes(live.quality) ? 'stable' : 'unstable',
+      volumeMl: modelState.components.volume ? modelState.volumeMl : liveMeasurement.volumeMl,
+      ledMode: modelState.components.led ? modelState.ledMode : live.lightMode || 'OFF',
+    };
+    return getBottleReminderBlock(simulatedState, now);
+  }
+
+  function selectedElectrodes() {
+    if (state.components.sensor) return getElectrodeReadings(state);
+    return live.channels.map((sample, channel) => sample || {
+      channel, filtered: '—', baseline: '—', delta: '—', fluctuation: '—', touched: false,
+    });
+  }
 
   function persist() {
     if (!storageWritable) return;
@@ -295,66 +534,126 @@ export function createBottleSimulator(root) {
   }
 
   function draw() {
-    const measurement = getMeasurementStatus(state);
-    const sensor = getSensorStatus(state);
+    const measurement = selectedMeasurementStatus();
+    const sensor = state.components.sensor
+      ? getSensorStatus(state)
+      : {
+          available: live.connected && !live.sensorFault,
+          reason: live.sensorFault ? 'Live-Sensor meldet einen Fehler.' : live.connected
+            ? `Live-Sensor: ${live.quality || 'warte auf Messqualität'} · Lage ${live.pose === null ? 'unbekannt' : ['unbekannt', 'aufrecht', 'geneigt', 'horizontal', 'umgedreht', 'in Bewegung'][live.pose]}.`
+            : 'Echte Flasche nicht verbunden.',
+        };
     const calibrationSensor = getSensorStatus({ ...state, calibrating: false });
-    const bottleBlock = getBottleReminderBlock(state);
+    const bottleBlock = state.components.reminders ? selectedBottleReminderBlock() : null;
     const appBlock = getAppReminderBlock(state);
     const bottleJustTriggered = state.reminders.some(item =>
       item.kind === 'bottle' && Date.parse(item.at) === state.simulatedAt
     );
-    $('sim-connection').textContent = state.connected ? `Verbunden · ${SIMULATED_BOTTLE_ID}` : 'Getrennt · Simulation bereit';
+    const sensorReadyForCapture = state.components.sensor
+      ? calibrationSensor.available
+      : live.connected && live.channels.every(Boolean) && !live.sensorFault &&
+        live.quality !== 'UNSTABLE' && live.quality !== 'SENSOR_ERROR';
+    const calibrationIsSimulated = state.components.calibration;
+    const calibrationSamples = calibrationIsSimulated ? state.calibrationSamples : live.calibrationSamples;
+    const calibrationActive = calibrationIsSimulated ? state.calibrating : live.calibrationActive;
+    const calibrationReady = calibrationIsSimulated ? state.calibrated : live.calibrationReady;
+    const currentPoint = (calibrationIsSimulated ? state.calibrationPoints : hardwareCalibrationPoints)[calibrationSamples.length];
+    $('sim-connection').textContent = live.connected ? 'Echte Flasche verbunden · Live-BLE aktiv' : 'BLE getrennt · lokale Simulation bereit';
+    $('sim-device-id').textContent = live.deviceId || 'Warte auf ID';
+    $('sim-protocol').textContent = live.protocol || 'unbekannt';
+    $('sim-live-activity').textContent = live.messages.length
+      ? `Letzte Nachricht: ${new Date(live.messages[live.messages.length - 1].at).toLocaleTimeString('de-DE')} · ${live.messages.length} empfangen`
+      : 'Noch keine Live-Gerätenachrichten empfangen.';
     $('sim-measurement').textContent = measurement.available ? `ca. ${measurement.volumeMl} ml · gültig` : `Kein gültiger Messwert · ${measurement.reason}`;
     $('sim-sensor-state').textContent = sensor.reason;
-    $('sim-fill-level').textContent = `${state.volumeMl.toLocaleString('de-DE')} / 1.000 ml`;
+    $('sim-fill-level').textContent = state.components.volume
+      ? `${state.volumeMl.toLocaleString('de-DE')} / 1.000 ml · Simulation`
+      : measurement.available ? `${measurement.volumeMl.toLocaleString('de-DE')} / 1.000 ml · Live`
+        : 'Live-Füllstand unbekannt';
     $('sim-progress').textContent = `${state.confirmedTodayMl.toLocaleString('de-DE')} / ${state.goalMl.toLocaleString('de-DE')} ml heute bestätigt`;
-    $('sim-calibration-state').textContent = state.calibrated
-      ? `Kalibriert · ${state.calibrationPoints.length} Punkte`
-      : state.calibrating
-        ? `Kalibrierung · ${state.calibrationSamples.length}/${state.calibrationPoints.length} Messpunkte erfasst`
+    $('sim-calibration-state').textContent = calibrationReady
+      ? `Kalibriert · ${calibrationIsSimulated ? state.calibrationPoints.length : live.calibrationPointCount || calibrationSamples.length} Punkte${calibrationIsSimulated ? ' · Simulation' : ' · Live'}`
+      : calibrationActive
+        ? `Kalibrierung · ${calibrationSamples.length}/${(calibrationIsSimulated ? state.calibrationPoints : hardwareCalibrationPoints).length} Messpunkte erfasst`
         : 'Nicht kalibriert';
-    $('sim-electrode-calibration').textContent = `Elektrodenreferenzen: trocken ${state.electrodeDry.length}/12 · nass ${state.electrodeWet.length}/12`;
-    const currentPoint = state.calibrationPoints[state.calibrationSamples.length];
-    $('sim-calibration-step').textContent = state.calibrating
+    $('sim-electrode-calibration').textContent = calibrationIsSimulated
+      ? `Elektrodenreferenzen: trocken ${state.electrodeDry.length}/12 · nass ${state.electrodeWet.length}/12 · Simulation`
+      : `Live-Referenzen: trocken ${live.calibrationDryReady ? 'bereit' : 'fehlen'} · nass ${live.calibrationWetReady ? 'bereit' : 'fehlen'}`;
+    $('sim-calibration-step').textContent = calibrationActive
       ? currentPoint === undefined ? 'Alle Messpunkte erfasst; Kalibrierung speichern.' : `Nächster Messpunkt: ${currentPoint} ml.`
-      : 'Eine Testkalibrierung speichert ihre Punkte nur im Simulator.';
-    $('sim-calibration-capture').disabled = !state.calibrating || currentPoint === undefined || !calibrationSensor.available;
-    $('sim-calibration-set-point').disabled = !state.calibrating || currentPoint === undefined;
-    $('sim-calibration-save').disabled = !state.calibrating || state.calibrationSamples.length !== state.calibrationPoints.length;
-    $('sim-calibration-cancel').disabled = !state.calibrating;
-    $('sim-drink').disabled = !measurement.available || state.events.some(event => event.kind === 'removal' && event.resolution === 'pending');
-    $('sim-refill').disabled = !measurement.available;
-    const pending = [...state.events].reverse().find(event => event.kind === 'removal' && event.resolution === 'pending');
+      : calibrationIsSimulated ? 'Simulationskalibrierung bleibt lokal.' : 'Live-Modus: die Flasche muss physisch auf den bekannten Füllstand gebracht werden.';
+    $('sim-calibration-capture').disabled = !calibrationActive || currentPoint === undefined ||
+      (calibrationIsSimulated ? !sensorReadyForCapture : !live.connected || debugBusy || live.pendingCalibrationPoint !== null);
+    $('sim-calibration-set-point').disabled = !calibrationActive || currentPoint === undefined || !calibrationIsSimulated;
+    $('sim-calibration-save').disabled = !calibrationActive ||
+      calibrationSamples.length !== (calibrationIsSimulated ? state.calibrationPoints.length : hardwareCalibrationPoints.length) || debugBusy;
+    $('sim-calibration-cancel').disabled = !calibrationActive || debugBusy;
+    $('sim-drink').disabled = !state.components.events || !state.components.volume ||
+      !selectedMeasurementStatus().available || state.events.some(event => event.kind === 'removal' && event.resolution === 'pending');
+    $('sim-refill').disabled = !state.components.events || !state.components.volume || !selectedMeasurementStatus().available;
+    const pending = state.components.events
+      ? [...state.events].reverse().find(event => event.kind === 'removal' && event.resolution === 'pending')
+      : null;
     $('sim-confirm-drink').disabled = !pending;
     $('sim-discard-drink').disabled = !pending;
     $('sim-pending-event').textContent = pending
       ? `${pending.amountMl} ml Entnahme wartet auf Bestätigung.`
       : 'Keine offene Entnahme.';
-    $('sim-i2c-state').textContent = `${state.i2cErrors} I²C-Fehlversuche · ${state.recoveryAttempts} Recovery-Versuche`;
-    $('sim-bottle-reminder-state').textContent = bottleJustTriggered
+    $('sim-i2c-state').textContent = state.components.sensor
+      ? `${state.i2cErrors} simulierte I²C-Fehlversuche · ${state.recoveryAttempts} simulierte Recovery-Versuche`
+      : `${live.messages.filter(item => /(?:I2C|MPR).*(?:ERR|ERROR|FAIL)|(?:ERR|ERROR|FAIL).*(?:I2C|MPR)/i.test(item.text)).length} gemeldete Live-I²C/MPR-Fehler · Recovery-Status siehe Live-Protokoll`;
+    $('sim-bottle-reminder-state').textContent = !state.components.reminders
+      ? `Live-Modus · Firmwareintervall ${live.reminderMinutes === null ? 'unbekannt' : `${live.reminderMinutes} Min.`} · LED ${live.lightMode || 'unbekannt'}`
+      : bottleJustTriggered
       ? 'Ausgelöst: Das Flaschenlicht läuft für 5 Sekunden; das Intervall beginnt neu.'
       : bottleBlock
         ? `Gesperrt: ${bottleBlock}`
       : 'Bereit: Das Flaschenlicht würde jetzt für 5 Sekunden aktiviert.';
-    $('sim-app-reminder-state').textContent = appBlock
+    $('sim-app-reminder-state').textContent = !state.components.appReminders
+      ? 'Browser-Erinnerungssimulation pausiert.'
+      : appBlock
       ? `Wartet: ${appBlock}`
       : 'Bereit: Die Browser-Erinnerung würde jetzt ausgelöst.';
     $('sim-reminder-count').textContent = `${state.reminders.filter(item => item.kind === 'bottle').length} Flaschen- · ${state.reminders.filter(item => item.kind === 'app').length} Browser-Erinnerungen simuliert`;
     $('sim-quiet-note').textContent = state.quietStart === state.quietEnd
       ? 'Ruhezeit deaktiviert (Start und Ende identisch).'
       : 'Die Flaschen-Firmware unterdrückt Licht während der Ruhezeit.';
-    $('sim-led-state').textContent = state.ledMode === 'OFF'
+    $('sim-led-state').textContent = !state.components.led
+      ? `Live-Gerät: LED-Modus ${live.lightMode || 'noch nicht gemeldet'}; Vorschau bleibt lokal.`
+      : state.ledMode === 'OFF'
       ? 'LED ausgeschaltet.'
       : state.ledActiveUntil > state.simulatedAt && state.ledMode !== 'OFF'
         ? 'Erinnerungslicht aktiv (5-Sekunden-Effekt).'
         : state.ledMode === 'CONTINUOUS' ? 'Dauerlicht aktiv; Erinnerung hat Vorrang.' : 'Nur Trinkerinnerungen; sonst aus.';
     $('sim-clock').textContent = new Date(state.simulatedAt).toLocaleString('de-DE');
     $('sim-storage-status').textContent = storageMessage || 'Nur in diesem Browser gespeichert; keine Firebase- oder Kontodaten.';
+    $('sim-live-message-count').textContent = String(live.messages.length);
+    $('sim-connect').disabled = !debugApi || live.connected || debugBusy;
+    $('sim-disconnect').disabled = !debugApi || !live.connected || debugBusy;
+    $('sim-diagnostics-snapshot').disabled = !live.connected || debugBusy;
+    $('sim-diagnostics-start').disabled = !live.connected || debugBusy || live.rawStreaming === true;
+    $('sim-diagnostics-stop').disabled = !live.connected || debugBusy || live.rawStreaming === false;
+    for (const component of SIMULATED_COMPONENTS) {
+      $(`sim-mode-${component}`).checked = state.components[component];
+    }
+    for (const id of ['sim-signal-quality', 'sim-noise', 'sim-recovery-mode']) {
+      $(id).disabled = !state.components.sensor;
+    }
+    for (const action of ['motion-start', 'motion-set-down', 'settle']) {
+      root.querySelector(`[data-sim-action="${action}"]`).disabled = !state.components.motion;
+    }
+    for (const action of ['i2c-fault', 'sensor-recover']) {
+      root.querySelector(`[data-sim-action="${action}"]`).disabled = !state.components.sensor;
+    }
+    $('sim-advance-minutes').disabled = !state.components.reminders && !state.components.appReminders;
+    $('sim-app-reminder-enabled').disabled = !state.components.appReminders;
+    $('sim-app-reminder-minutes').disabled = !state.components.appReminders;
 
-    const points = state.calibrationPoints.join(',');
+    const points = (calibrationIsSimulated || !hardwareCalibrationPoints.length
+      ? state.calibrationPoints
+      : hardwareCalibrationPoints).join(',');
     if (document.activeElement !== $('sim-calibration-points')) $('sim-calibration-points').value = points;
     $('sim-volume').value = String(state.volumeMl);
-    $('sim-volume-number').value = String(state.volumeMl);
     $('sim-volume-number').value = String(state.volumeMl);
     $('sim-amount').value = $('sim-amount').value || '250';
     $('sim-goal').value = String(state.goalMl);
@@ -383,7 +682,10 @@ export function createBottleSimulator(root) {
     $('sim-led-brightness-output').textContent = String(state.ledBrightness);
     $('sim-led-speed-output').textContent = String(state.ledSpeed);
 
-    $('sim-sensor-rows').replaceChildren(...getElectrodeReadings(state).map(sample => {
+    $('sim-sensor-caption').textContent = state.components.sensor
+      ? 'Simulierte Messwerte aller zwölf Elektroden'
+      : 'Live-Messwerte der echten Flasche; noch nicht empfangene Kanäle bleiben leer';
+    $('sim-sensor-rows').replaceChildren(...selectedElectrodes().map(sample => {
       const row = document.createElement('tr');
       for (const value of [sample.channel, sample.filtered, sample.baseline, sample.delta, sample.fluctuation, sample.touched ? 'Ja' : 'Nein']) {
         const cell = document.createElement('td');
@@ -395,10 +697,12 @@ export function createBottleSimulator(root) {
     $('sim-touch-channels').replaceChildren(...Array.from({ length: 12 }, (_, channel) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = `sim-channel${state.touchChannels.includes(channel) ? ' touched' : ''}`;
-      button.textContent = `E${channel} · ${state.touchChannels.includes(channel) ? 'Touch' : 'frei'}`;
-      button.setAttribute('aria-pressed', String(state.touchChannels.includes(channel)));
+      const touched = state.components.sensor ? state.touchChannels.includes(channel) : live.channels[channel]?.touched === true;
+      button.className = `sim-channel${touched ? ' touched' : ''}`;
+      button.textContent = `E${channel} · ${touched ? 'Touch' : 'frei'}`;
+      button.setAttribute('aria-pressed', String(touched));
       button.dataset.channel = String(channel);
+      button.disabled = !state.components.sensor;
       return button;
     }));
     $('sim-led-ring').replaceChildren(...Array.from({ length: 12 }, (_, index) => {
@@ -443,25 +747,53 @@ export function createBottleSimulator(root) {
       item.append(time, text);
       return item;
     }));
+    $('sim-live-log').replaceChildren(...live.messages.slice(-20).reverse().map(message => {
+      const item = document.createElement('li');
+      const time = document.createElement('time');
+      const text = document.createElement('span');
+      time.dateTime = message.at;
+      time.textContent = new Date(message.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      text.textContent = `${message.type.toUpperCase()} · ${message.text}`;
+      item.append(time, text);
+      return item;
+    }));
   }
 
   function update(action) {
     try {
-      action();
+      const result = action();
       persist();
       draw();
+      if (result && typeof result.then === 'function') {
+        status('Befehl wird über die gemeinsame BLE-Verbindung gesendet …', 'pending');
+        result.then(() => {
+          persist();
+          draw();
+        }).catch(error => status(error.message, 'error'));
+      }
     } catch (error) {
       status(error.message, 'error');
     }
   }
 
-  function requireConnection() {
-    if (!state.connected) throw new Error('Zuerst die simulierte Bluetooth-Verbindung herstellen.');
+  function requireSimulated(component, label) {
+    if (!state.components[component]) throw new Error(`${label} ist auf Live-Gerät gestellt; diese Aktion ist nur lokal simulierbar.`);
   }
 
   function sensorCanCapture() {
+    if (!state.components.sensor) {
+      if (!live.connected || !live.channels.every(Boolean)) throw new Error('Es werden Live-Sensordaten aller zwölf Elektroden benötigt.');
+      if (live.sensorFault || live.quality === 'UNSTABLE' || live.quality === 'SENSOR_ERROR') {
+        throw new Error(`Live-Sensor ist nicht stabil: ${live.quality || 'Fehler'}.`);
+      }
+      return;
+    }
     const sensor = getSensorStatus({ ...state, calibrating: false });
     if (!sensor.available) throw new Error(sensor.reason);
+  }
+
+  function captureReadings() {
+    return selectedElectrodes().map(sample => sample.filtered);
   }
 
   function setVolume(value) {
@@ -475,6 +807,7 @@ export function createBottleSimulator(root) {
     if (channelButton && root.contains(channelButton)) {
       const channel = Number(channelButton.dataset.channel);
       update(() => {
+        requireSimulated('sensor', 'Sensorwerte');
         state.touchChannels = state.touchChannels.includes(channel)
           ? state.touchChannels.filter(item => item !== channel)
           : [...state.touchChannels, channel];
@@ -487,27 +820,53 @@ export function createBottleSimulator(root) {
     update(() => {
       switch (button.dataset.simAction) {
         case 'connect':
-          state.connected = true;
-          appendHistory(state, 'ble', `Simulierte BLE-Verbindung zu ${SIMULATED_BOTTLE_ID} hergestellt.`);
-          status('Simulierte Flasche verbunden.', 'success');
-          break;
+          if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+          return debugApi.connect().then(() => status('Echte Flasche verbunden; Live-Nachrichten werden geteilt.', 'success'));
         case 'disconnect':
-          state.connected = false;
-          appendHistory(state, 'ble', 'Simulierte BLE-Verbindung getrennt; autonome Gerätefunktionen bleiben verfügbar.');
-          status('Simulierte Flasche getrennt.');
-          break;
+          if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+          return debugApi.disconnect().then(() => status('Echte Flasche getrennt; lokale Simulation bleibt verfügbar.'));
+        case 'diagnostics-snapshot':
+          if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+          return debugApi.subscribeRaw().then(() => sendToBottle('DIAG')).then(() => {
+            status('Diagnose-Snapshot angefordert; Live-Werte folgen über BLE.', 'success');
+          });
+        case 'diagnostics-start':
+          if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+          return debugApi.subscribeRaw().then(() => sendToBottle('RAW ON')).then(() => {
+            live.rawStreaming = true;
+            status('Live-Rohdatenstream läuft. Er wird mit dem Messreihenmodus geteilt.', 'success');
+            draw();
+          });
+        case 'diagnostics-stop':
+          return sendToBottle('RAW OFF').then(() => {
+            live.rawStreaming = false;
+            status('Live-Rohdatenstream gestoppt.', 'success');
+            draw();
+          });
         case 'calibration-start': {
-          requireConnection();
-          sensorCanCapture();
-          state.calibrationPoints = calibrationPoints($('sim-calibration-points').value);
-          state.calibrationSamples = [];
-          state.calibrating = true;
-          appendHistory(state, 'kalibrierung', `Kalibrierung gestartet (${state.calibrationPoints.length} Punkte).`);
-          status('Kalibrierung gestartet.', 'success');
-          break;
+          const points = calibrationPoints($('sim-calibration-points').value);
+          if (state.components.calibration) {
+            sensorCanCapture();
+            state.calibrationPoints = points;
+            state.calibrationSamples = [];
+            state.calibrating = true;
+            appendHistory(state, 'kalibrierung', `Simulationskalibrierung gestartet (${points.length} Punkte).`);
+            status('Simulationskalibrierung gestartet.', 'success');
+            break;
+          }
+          if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+          return debugApi.startCalibration(points).then(() => {
+            hardwareCalibrationPoints = points;
+            live.calibrationSamples = [];
+            live.calibrationPointCount = 0;
+            live.calibrationActive = true;
+            appendHistory(state, 'kalibrierung', `Live-Kalibrierung gestartet (${points.length} Punkte).`);
+            status('Live-Kalibrierung gestartet. Füllstand physisch einstellen und Messpunkte erfassen.', 'success');
+            draw();
+          });
         }
         case 'calibration-set-point': {
-          requireConnection();
+          requireSimulated('calibration', 'Kalibrierung');
           const point = state.calibrationPoints[state.calibrationSamples.length];
           if (!state.calibrating || point === undefined) throw new Error('Kein offener Kalibrierungspunkt.');
           setVolume(point);
@@ -515,60 +874,111 @@ export function createBottleSimulator(root) {
           break;
         }
         case 'calibration-capture': {
-          requireConnection();
-          sensorCanCapture();
-          const point = state.calibrationPoints[state.calibrationSamples.length];
-          if (!state.calibrating || point === undefined) throw new Error('Kein offener Kalibrierungspunkt.');
-          if (state.volumeMl !== point) throw new Error(`Für diesen Messpunkt zuerst den Testfüllstand auf ${point} ml setzen.`);
-          state.calibrationSamples.push(state.volumeMl);
-          if (point === 0) state.electrodeDry = getElectrodeReadings(state).map(sample => sample.filtered);
-          if (point === 1000) state.electrodeWet = getElectrodeReadings(state).map(sample => sample.filtered);
-          appendHistory(state, 'kalibrierung', `Messpunkt ${state.volumeMl} ml erfasst.`);
-          break;
+          if (state.components.calibration) {
+            sensorCanCapture();
+            const point = state.calibrationPoints[state.calibrationSamples.length];
+            if (!state.calibrating || point === undefined) throw new Error('Kein offener Kalibrierungspunkt.');
+            if (state.volumeMl !== point) throw new Error(`Für diesen Messpunkt zuerst den Testfüllstand auf ${point} ml setzen.`);
+            state.calibrationSamples.push(state.volumeMl);
+            if (point === 0) state.electrodeDry = captureReadings();
+            if (point === 1000) state.electrodeWet = captureReadings();
+            appendHistory(state, 'kalibrierung', `Simulationsmesspunkt ${state.volumeMl} ml erfasst.`);
+            break;
+          }
+          const point = hardwareCalibrationPoints[live.calibrationSamples.length];
+          if (!live.calibrationActive || point === undefined || live.pendingCalibrationPoint !== null) {
+            throw new Error('Kein offener Live-Kalibrierungspunkt oder eine Erfassung läuft bereits.');
+          }
+          return debugApi.captureCalibration().then(() => {
+            live.pendingCalibrationPoint = point;
+            appendHistory(state, 'kalibrierung', `Live-Erfassung für ${point} ml läuft; auf Firmware-Messpunkt warten.`);
+            draw();
+          });
         }
         case 'calibration-save':
-          requireConnection();
-          if (!state.calibrating || state.calibrationSamples.length !== state.calibrationPoints.length) throw new Error('Zuerst alle Kalibrierungspunkte erfassen.');
-          state.calibrated = true;
-          state.calibrating = false;
-          state.lastBottleReminderAt = state.simulatedAt;
-          appendHistory(state, 'kalibrierung', 'Testkalibrierung geprüft und im Simulator gespeichert.');
-          status('Testkalibrierung gespeichert; echte Gerätewerte bleiben unverändert.', 'success');
-          break;
+          if (state.components.calibration) {
+            if (!state.calibrating || state.calibrationSamples.length !== state.calibrationPoints.length) throw new Error('Zuerst alle Kalibrierungspunkte erfassen.');
+            state.calibrated = true;
+            state.calibrating = false;
+            state.lastBottleReminderAt = state.simulatedAt;
+            appendHistory(state, 'kalibrierung', 'Testkalibrierung geprüft und lokal gespeichert.');
+            status('Testkalibrierung gespeichert; echte Gerätewerte bleiben unverändert.', 'success');
+            break;
+          }
+          if (!live.calibrationActive || live.pendingCalibrationPoint !== null ||
+              live.calibrationSamples.length !== hardwareCalibrationPoints.length) {
+            throw new Error('Zuerst alle Live-Kalibrierungspunkte erfassen und den letzten Messwert abwarten.');
+          }
+          return debugApi.saveCalibration().then(() => {
+            live.calibrationReady = true;
+            live.calibrationActive = false;
+            appendHistory(state, 'kalibrierung', 'Live-Kalibrierung von der Flasche gespeichert.');
+            status('Live-Kalibrierung gespeichert.', 'success');
+            draw();
+          });
         case 'calibration-cancel':
-          state.calibrating = false;
-          state.calibrationSamples = [];
-          appendHistory(state, 'kalibrierung', 'Kalibrierung abgebrochen.');
-          break;
+          if (state.components.calibration) {
+            state.calibrating = false;
+            state.calibrationSamples = [];
+            appendHistory(state, 'kalibrierung', 'Simulationskalibrierung abgebrochen.');
+            break;
+          }
+          return debugApi.abortCalibration().then(() => {
+            live.calibrationActive = false;
+            live.calibrationSamples = [];
+            live.pendingCalibrationPoint = null;
+            appendHistory(state, 'kalibrierung', 'Live-Kalibrierung abgebrochen.');
+            draw();
+          });
         case 'calibration-clear':
-          state.calibrated = false;
-          state.calibrating = false;
-          state.calibrationSamples = [];
-          state.electrodeDry = [];
-          state.electrodeWet = [];
-          appendHistory(state, 'kalibrierung', 'Simulierte Kalibrierung gelöscht.');
-          break;
+          if (state.components.calibration) {
+            state.calibrated = false;
+            state.calibrating = false;
+            state.calibrationSamples = [];
+            state.electrodeDry = [];
+            state.electrodeWet = [];
+            appendHistory(state, 'kalibrierung', 'Simulierte Kalibrierung gelöscht.');
+            break;
+          }
+          if (!window.confirm('Die gespeicherte Kalibrierung und Trocken-/Nassreferenzen der echten Flasche werden dauerhaft gelöscht. Fortfahren?')) break;
+          if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
+          return debugApi.resetCalibration().then(() => {
+            live.calibrationReady = false;
+            live.calibrationDryReady = false;
+            live.calibrationWetReady = false;
+            appendHistory(state, 'kalibrierung', 'Gespeicherte Live-Kalibrierung zurückgesetzt.');
+            draw();
+          });
         case 'electrode-dry':
         case 'electrode-wet': {
-          requireConnection();
-          sensorCanCapture();
           const isDry = button.dataset.simAction === 'electrode-dry';
-          if (state.volumeMl !== (isDry ? 0 : 1000)) {
-            throw new Error(`Für ${isDry ? 'Trocken-' : 'Nass-'}Referenzen den Testfüllstand auf ${isDry ? 0 : 1000} ml setzen.`);
+          if (!state.components.calibration) {
+            return sendToBottle(isDry ? 'CAL DRY' : 'CAL WET').then(() => {
+              appendHistory(state, 'kalibrierung', `Live-${isDry ? 'Trocken-' : 'Nass-'}referenz wird von der Flasche erfasst.`);
+              status('Referenzerfassung gestartet; auf Firmware-Rückmeldung warten.', 'pending');
+              draw();
+            });
           }
-          const readings = getElectrodeReadings(state).map(sample => sample.filtered);
+          sensorCanCapture();
+          if (state.volumeMl !== (isDry ? 0 : 1000)) {
+            throw new Error(`Für ${isDry ? 'Trocken-' : 'Nass-'}referenzen den Testfüllstand auf ${isDry ? 0 : 1000} ml setzen.`);
+          }
+          const readings = captureReadings();
           if (isDry) state.electrodeDry = readings;
           else state.electrodeWet = readings;
-          appendHistory(state, 'kalibrierung', `${isDry ? 'Trockene' : 'Nasse'} Referenzen für alle zwölf Elektroden erfasst.`);
+          appendHistory(state, 'kalibrierung', `Simulierte ${isDry ? 'Trocken-' : 'Nass-'}referenz für zwölf Elektroden erfasst.`);
           break;
         }
         case 'electrode-clear':
+          requireSimulated('calibration', 'Kalibrierung');
           state.electrodeDry = [];
           state.electrodeWet = [];
           appendHistory(state, 'kalibrierung', 'Individuelle Elektrodenreferenzen gelöscht.');
           break;
         case 'drink': {
-          const measurement = getMeasurementStatus(state);
+          requireSimulated('events', 'Trink-/Nachfüllereignisse');
+          requireSimulated('volume', 'Füllstand');
+          const measurement = selectedMeasurementStatus();
           if (!measurement.available) throw new Error(measurement.reason);
           if (state.events.some(item => item.kind === 'removal' && item.resolution === 'pending')) throw new Error('Zuerst die offene Entnahme bestätigen oder verwerfen.');
           const amount = Number($('sim-amount').value);
@@ -588,6 +998,7 @@ export function createBottleSimulator(root) {
           break;
         }
         case 'confirm-drink': {
+          requireSimulated('events', 'Trink-/Nachfüllereignisse');
           const pending = [...state.events].reverse().find(item => item.kind === 'removal' && item.resolution === 'pending');
           if (!pending) throw new Error('Keine offene Wasserentnahme vorhanden.');
           pending.resolution = 'drink';
@@ -598,6 +1009,7 @@ export function createBottleSimulator(root) {
           break;
         }
         case 'discard-drink': {
+          requireSimulated('events', 'Trink-/Nachfüllereignisse');
           const pending = [...state.events].reverse().find(item => item.kind === 'removal' && item.resolution === 'pending');
           if (!pending) throw new Error('Keine offene Wasserentnahme vorhanden.');
           pending.resolution = 'discarded';
@@ -606,7 +1018,9 @@ export function createBottleSimulator(root) {
           break;
         }
         case 'refill': {
-          const measurement = getMeasurementStatus(state);
+          requireSimulated('events', 'Trink-/Nachfüllereignisse');
+          requireSimulated('volume', 'Füllstand');
+          const measurement = selectedMeasurementStatus();
           if (!measurement.available) throw new Error(measurement.reason);
           const amount = Number($('sim-amount').value);
           if (!Number.isInteger(amount) || amount < 1 || state.volumeMl + amount > 1000) throw new Error('Nachfüllmenge muss passen; die Flasche fasst höchstens 1.000 ml.');
@@ -615,21 +1029,25 @@ export function createBottleSimulator(root) {
           break;
         }
         case 'motion-start':
+          requireSimulated('motion', 'Bewegung');
           state.moving = true;
           state.settleUntil = 0;
           appendHistory(state, 'bewegung', 'Bewegung erkannt; Messung und Flaschenerinnerung gesperrt.');
           break;
         case 'motion-set-down':
+          requireSimulated('motion', 'Bewegung');
           state.moving = false;
           state.settleUntil = state.simulatedAt + 1500;
           appendHistory(state, 'bewegung', 'Flasche abgestellt; 1.500 ms Stabilisierung gestartet.');
           break;
         case 'settle':
+          requireSimulated('motion', 'Bewegung');
           state.simulatedAt += 2000;
           state.settleUntil = Math.min(state.settleUntil, state.simulatedAt);
           appendHistory(state, 'bewegung', 'Stabilisierungszeit von 2 Sekunden simuliert.');
           break;
         case 'i2c-fault': {
+          requireSimulated('sensor', 'Sensor');
           const mode = $('sim-recovery-mode').value;
           state.i2cErrors += 3;
           state.recoveryAttempts++;
@@ -639,12 +1057,12 @@ export function createBottleSimulator(root) {
           break;
         }
         case 'sensor-recover':
+          requireSimulated('sensor', 'Sensor');
           state.recoveryAttempts++;
           state.sensorFault = false;
           appendHistory(state, 'i2c', 'Manueller Recovery-Versuch erfolgreich; Sensor neu initialisiert.');
           break;
         case 'apply-filters': {
-          requireConnection();
           const sample = Number($('sim-sample-interval').value);
           const median = Number($('sim-median-window').value);
           const average = Number($('sim-average-window').value);
@@ -663,8 +1081,20 @@ export function createBottleSimulator(root) {
             sampleIntervalMs: sample, medianWindow: median, averageWindow: average,
             debounceMs: debounce, touchThreshold: touch, releaseThreshold: release,
           });
-          appendHistory(state, 'konfiguration', `Filterparameter gesetzt: ${sample} ms / Median ${median} / Mittelwert ${average} / Debounce ${debounce} ms.`);
-          break;
+          if (state.components.sensor) {
+            appendHistory(state, 'konfiguration', `Simulationsfilter gesetzt: ${sample} ms / Median ${median} / Mittelwert ${average} / Debounce ${debounce} ms.`);
+            break;
+          }
+          return sendSequence([
+            `SAMPLE ${sample}`,
+            `FILTER MEDIAN ${median}`,
+            `FILTER AVERAGE ${average}`,
+            `DEBOUNCE ${debounce}`,
+            `TOUCH ${touch} ${release}`,
+          ]).then(() => {
+            appendHistory(state, 'konfiguration', `Live-Filterparameter bestätigt: ${sample} ms / Median ${median} / Mittelwert ${average} / Debounce ${debounce} ms.`);
+            status('Filterparameter von der echten Flasche bestätigt.', 'success');
+          });
         }
         case 'set-reminders': {
           const interval = Number($('sim-reminder-minutes').value);
@@ -682,18 +1112,36 @@ export function createBottleSimulator(root) {
           state.quietEnd = $('sim-quiet-end').value;
           state.lastBottleReminderAt = state.simulatedAt;
           state.lastAppReminderAt = state.simulatedAt;
-          appendHistory(state, 'konfiguration', `Erinnerungen gesetzt: Flasche ${interval} Min.; Browser ${state.appReminderEnabled ? `${appInterval} Min.` : 'aus'}.`);
-          break;
+          const minutes = value => {
+            const match = /^(\d{2}):(\d{2})$/.exec(value);
+            if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) throw new Error('Ruhezeit prüfen.');
+            return Number(match[1]) * 60 + Number(match[2]);
+          };
+          appendHistory(state, 'konfiguration', `${state.components.reminders ? 'Simulierte' : 'Live'} Flaschenerinnerungen ${interval} Min.; Browser ${state.appReminderEnabled ? `${appInterval} Min.` : 'aus'}.`);
+          if (state.components.reminders) break;
+          return sendSequence([
+            `GOAL ${goal}`,
+            `QUIET ${minutes(state.quietStart)} ${minutes(state.quietEnd)}`,
+            `REMINDER ${interval}`,
+          ]).then(() => {
+            live.goalMl = goal;
+            live.quiet = { start: minutes(state.quietStart), end: minutes(state.quietEnd) };
+            live.reminderMinutes = interval;
+            status('Tagesziel und Flaschenerinnerungen von der echten Flasche bestätigt.', 'success');
+          });
         }
         case 'advance-time': {
           const minutes = Number($('sim-advance-minutes').value);
-          state = advanceSimulation(state, minutes);
+          state = advanceSimulation(state, minutes, {
+            bottleReminders: state.components.reminders,
+            appReminders: state.components.appReminders,
+            isBottleReminderBlocked: (next, at) => selectedBottleReminderBlock(next, at),
+          });
           const due = state.events.filter(item => item.at >= new Date(state.simulatedAt - minutes * 60000).toISOString() && item.kind.includes('reminder')).length;
           status(`${minutes} Simulationsminuten vorgespult.${due ? ` ${due} Erinnerung(en) ausgelöst.` : ' Kein Erinnerungsimpuls.'}`, due ? 'success' : '');
           break;
         }
         case 'apply-led': {
-          requireConnection();
           state.ledMode = $('sim-led-mode').value;
           state.touchFeedbackEnabled = $('sim-touch-feedback').checked;
           state.ledPattern = $('sim-led-pattern').value;
@@ -703,18 +1151,45 @@ export function createBottleSimulator(root) {
           state.ledSpeed = Number($('sim-led-speed').value);
           state.ledDirection = Number($('sim-led-direction').value);
           state.ledProgress = Number($('sim-led-progress').value);
-          appendHistory(state, 'led', `Lichtkonfiguration ${state.ledMode} / ${state.ledPattern} simuliert.`);
-          break;
+          if (state.components.led) {
+            appendHistory(state, 'led', `Lichtkonfiguration ${state.ledMode} / ${state.ledPattern} simuliert.`);
+            break;
+          }
+          const profile = {
+            pattern: state.ledPattern,
+            primary: state.ledPrimary,
+            secondary: state.ledSecondary,
+            brightness: String(state.ledBrightness),
+            speed: String(state.ledSpeed),
+            direction: String(state.ledDirection),
+            progress: String(state.ledProgress),
+          };
+          return sendSequence([
+            lightCommand('BASE', profile),
+            lightCommand('REMIND', profile),
+            `LED TOUCH ${state.touchFeedbackEnabled ? 1 : 0}`,
+            `LED MODE ${state.ledMode}`,
+          ]).then(() => {
+            live.lightMode = state.ledMode;
+            appendHistory(state, 'led', `Live-Lichtkonfiguration ${state.ledMode} / ${state.ledPattern} bestätigt.`);
+            status('Lichtkonfiguration von der echten Flasche bestätigt.', 'success');
+          });
         }
         case 'export-events':
           if (!state.events.length) throw new Error('Noch keine Simulationseignisse vorhanden.');
           download('rhea-flaschensimulation.csv', toCsv(state.events));
           status('Simulationsprotokoll als CSV exportiert.', 'success');
           break;
+        case 'export-live':
+          if (!live.messages.length) throw new Error('Noch keine Live-Gerätenachrichten empfangen.');
+          download('rhea-live-ble-nachrichten.csv', toCsv(live.messages));
+          status('Live-BLE-Nachrichten als CSV exportiert.', 'success');
+          break;
         case 'send-led-pulse':
           if (state.ledMode === 'OFF') throw new Error('LED-Betrieb ist ausgeschaltet.');
           state.ledActiveUntil = state.simulatedAt + 5000;
-          appendHistory(state, 'led', 'Manueller 5-Sekunden-Lichtimpuls simuliert.');
+          appendHistory(state, 'led', 'Lokale LED-Vorschau: manueller 5-Sekunden-Lichtimpuls simuliert.');
+          status('Nur lokale LED-Vorschau; die Firmware bietet keinen Befehl für einen Testimpuls.', 'pending');
           break;
         case 'legacy-demo':
           document.getElementById('bottle-sip').click();
@@ -761,10 +1236,21 @@ export function createBottleSimulator(root) {
     }
   });
   root.addEventListener('change', event => {
+    const component = event.target.dataset.simComponent;
+    if (SIMULATED_COMPONENTS.includes(component)) {
+      state.components[component] = event.target.checked;
+      appendHistory(state, 'modus', `${component}: ${event.target.checked ? 'Simulation' : 'Live-Gerät'}.`);
+      persist();
+      draw();
+      status(event.target.checked
+        ? `${component} wird lokal simuliert; Live-BLE-Empfang läuft weiter.`
+        : `${component} verwendet Live-Gerätedaten bzw. sendet unterstützte Befehle.`, event.target.checked ? 'success' : 'pending');
+      return;
+    }
     if (event.target.id === 'sim-volume' || event.target.id === 'sim-volume-number' || event.target.id === 'sim-noise') {
       persist();
       draw();
     }
   });
-  draw();
+  syncBridge();
 }

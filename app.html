@@ -252,34 +252,63 @@
             <div>
               <div class="eyebrow">ÖFFENTLICHES ENTWICKLERWERKZEUG</div>
               <h1>Flasche simulieren.</h1>
-              <p class="welcome-subtitle">Kalibrierung, Messwerte, Wasserereignisse, Bewegung, BLE, Licht und Erinnerungen ohne Hardware durchspielen.</p>
+              <p class="welcome-subtitle">Subsysteme einzeln simulieren oder mit einer echten Flasche über die gemeinsame BLE-Verbindung testen.</p>
             </div>
           </div>
           <section class="card sim-public-note">
-            <strong>Simulation – keine echte Flasche.</strong>
-            <p>Alle Werte sind synthetisch und bleiben nur lokal in diesem Browser. Sie verändern weder echte Flascheneinstellungen noch Trinkfortschritt, Firebase-Daten oder Kontodaten. Die öffentliche Oberfläche ist absichtlich ohne Anmeldung erreichbar.</p>
+            <strong>Hybrid-Debugboard – echte BLE-Signale plus unabhängige Simulation.</strong>
+            <p>Das Board empfängt Live-Nachrichten über dieselbe BLE-Verbindung wie der Reiter „Flasche“. Jedes Subsystem kann unabhängig simuliert oder auf Live-Gerät gestellt werden. Im Live-Modus können Kalibrierung und Einstellungen dauerhaft in der Flasche geändert werden. Lokale Simulationen bleiben getrennt von echten Trink-, Firebase- und Kontodaten.</p>
           </section>
           <div class="sim-dashboard" id="bottle-simulator">
             <section class="card">
-              <div class="card-heading"><h2>Gerät &amp; Messstatus</h2><span class="sim-badge">SIMULATION</span></div>
-              <p><strong id="sim-connection">Getrennt · Simulation bereit</strong></p>
+              <div class="card-heading"><h2>Gerät &amp; Messstatus</h2><span class="sim-badge">HYBRID</span></div>
+              <p><strong id="sim-connection">BLE getrennt · lokale Simulation bereit</strong></p>
+              <p>Geräte-ID: <code id="sim-device-id">—</code> · Protokoll: <span id="sim-protocol">—</span></p>
               <p id="sim-measurement" role="status"></p>
               <p id="sim-sensor-state"></p>
-              <p>Simulierte Geräte-ID: <code>D3B0E0000001</code> · Protokoll 1.1 · <span id="sim-clock"></span></p>
+              <p id="sim-live-activity">Noch keine Live-Gerätenachrichten empfangen.</p>
+              <p>Simulationszeit: <span id="sim-clock"></span></p>
               <p id="sim-i2c-state"></p>
               <div class="device-actions">
-                <button class="button-primary" type="button" data-sim-action="connect">BLE verbinden</button>
-                <button class="button-secondary" type="button" data-sim-action="disconnect">Trennen</button>
+                <button class="button-primary" id="sim-connect" type="button" data-sim-action="connect">Echte Flasche verbinden</button>
+                <button class="button-secondary" id="sim-disconnect" type="button" data-sim-action="disconnect">Echte Flasche trennen</button>
                 <button class="button-secondary" type="button" data-sim-action="reset">Simulator zurücksetzen</button>
               </div>
               <p id="sim-status" role="status" aria-live="polite"></p>
               <p id="sim-storage-status" role="status"></p>
+              <details class="sim-live-details">
+                <summary>Live-BLE-Nachrichten <span id="sim-live-message-count">0</span></summary>
+                <p>Der Diagnose-Snapshot ist einmalig. Der laufende Rohdatenstream nutzt dieselbe Firmware-Einstellung wie der Messreihenmodus im Reiter „Flasche“.</p>
+                <div class="device-actions">
+                  <button class="button-secondary" id="sim-diagnostics-snapshot" type="button" data-sim-action="diagnostics-snapshot">Diagnose-Snapshot anfordern</button>
+                  <button class="button-secondary" id="sim-diagnostics-start" type="button" data-sim-action="diagnostics-start">Live-Rohdaten starten</button>
+                  <button class="button-secondary" id="sim-diagnostics-stop" type="button" data-sim-action="diagnostics-stop">Live-Rohdaten stoppen</button>
+                </div>
+                <ol class="sim-history" id="sim-live-log" aria-live="polite"></ol>
+                <button class="button-secondary" type="button" data-sim-action="export-live">Live-Nachrichten als CSV exportieren</button>
+              </details>
+            </section>
+
+            <section class="card sim-card-wide">
+              <div class="card-heading"><h2>Unabhängige Subsystem-Modi</h2><span>Live-BLE bleibt immer aktiv</span></div>
+              <p>Aktiviere für jedes Subsystem separat die lokale Simulation. Ist sie ausgeschaltet, zeigt das Board Gerätedaten bzw. sendet unterstützte Befehle an die echte Flasche.</p>
+              <div class="device-fields">
+                <label class="sim-checkbox"><input id="sim-mode-sensor" type="checkbox" data-sim-component="sensor"> Sensorwerte simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-volume" type="checkbox" data-sim-component="volume"> Füllstand simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-calibration" type="checkbox" data-sim-component="calibration"> Kalibrierung simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-motion" type="checkbox" data-sim-component="motion"> Bewegung simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-events" type="checkbox" data-sim-component="events"> Trink-/Nachfüllereignisse simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-reminders" type="checkbox" data-sim-component="reminders"> Flaschenerinnerungen simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-appReminders" type="checkbox" data-sim-component="appReminders"> Browser-Erinnerungen simulieren</label>
+                <label class="sim-checkbox"><input id="sim-mode-led" type="checkbox" data-sim-component="led"> LED-Verhalten simulieren</label>
+              </div>
+              <p>Live-Befehle verwenden dieselbe serialisierte BLE-Warteschlange wie der Reiter „Flasche“. Die Firmware kann keine künstlichen Elektroden-, Bewegungs- oder Wasserereignisse entgegennehmen; diese bleiben lokal simuliert.</p>
             </section>
 
             <section class="card">
               <div class="card-heading"><h2>Füllstand, Trinken &amp; Nachfüllen</h2></div>
               <p><strong id="sim-fill-level"></strong> · <span id="sim-progress"></span></p>
-              <label for="sim-volume">Testfüllstand einstellen (Setup, erzeugt kein Ereignis)</label>
+              <label for="sim-volume">Simulierten Testfüllstand einstellen (ändert keine Live-Messung, erzeugt kein Ereignis)</label>
               <div class="sim-volume-control">
                 <input id="sim-volume" type="range" min="0" max="1000" step="10" value="500">
                 <input id="sim-volume-number" type="number" min="0" max="1000" step="1" value="500" aria-label="Simulierter Füllstand in Millilitern">
@@ -301,7 +330,7 @@
 
             <section class="card">
               <div class="card-heading"><h2>Geführte Kalibrierung</h2><strong id="sim-calibration-state"></strong></div>
-              <p>Die Kalibrierung folgt dem realen Mehrpunktablauf. Für jeden Punkt Testfüllstand setzen, erfassen und abschließend speichern.</p>
+              <p>Im Simulationsmodus den Testfüllstand setzen und erfassen. Im Live-Modus die Flasche physisch auf den angegebenen bekannten Füllstand bringen; Speichern ändert die permanente Gerätekalibrierung.</p>
               <label for="sim-calibration-points">Kalibrierpunkte (2–12, 0 bis 1.000 ml)</label>
               <input id="sim-calibration-points" value="0,200,400,600,800,1000" maxlength="70">
               <p id="sim-calibration-step" role="status"></p>
@@ -344,7 +373,7 @@
               <p>Touch-Bits sind Diagnosewerte und verändern nicht die Füllstandsschätzung.</p>
               <div class="sensor-table-wrap">
                 <table class="sensor-table">
-                  <caption>Synthetische Messwerte aller zwölf Elektroden</caption>
+                <caption id="sim-sensor-caption">Simulierte Messwerte aller zwölf Elektroden</caption>
                   <thead><tr><th>Kanal</th><th>Filtered</th><th>Baseline</th><th>Differenz</th><th>Schwankung</th><th>Touch</th></tr></thead>
                   <tbody id="sim-sensor-rows"></tbody>
                 </table>
@@ -353,7 +382,7 @@
 
             <section class="card">
               <div class="card-heading"><h2>Abfrage- und Filterparameter</h2></div>
-              <p>Die anfänglichen Testwerte sind editierbar; die Simulation sendet nichts an Firmware.</p>
+              <p>Die Testwerte sind editierbar. Im Simulationsmodus bleiben sie lokal; im Live-Modus werden sie über BLE an die Firmware gesendet.</p>
               <div class="device-fields">
                 <label for="sim-sample-interval">Abfrageintervall (ms)<input id="sim-sample-interval" type="number" min="50" max="1000" value="50"></label>
                 <label for="sim-median-window">Medianfenster (ungerade)<input id="sim-median-window" type="number" min="1" max="9" step="2" value="5"></label>
@@ -413,7 +442,7 @@
                   </div>
                   <div class="device-actions">
                     <button class="button-secondary" type="button" data-sim-action="apply-led">Lichtkonfiguration übernehmen</button>
-                    <button class="button-secondary" type="button" data-sim-action="send-led-pulse">5-s-Lichtimpuls testen</button>
+                    <button class="button-secondary" type="button" data-sim-action="send-led-pulse">Lokalen 5-s-LED-Impuls testen</button>
                   </div>
                 </div>
               </div>

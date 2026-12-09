@@ -182,27 +182,51 @@ export function createDevicePanel({ ble, send }) {
   function extended() {
     if (!deviceId || version !== '1.1') throw new Error('Diese Funktion benötigt die erweiterte Firmware mit Protokoll 1.1 und eine bestätigte Geräte-ID.');
   }
-  bind('calibration-start', async () => {
-    extended(); const points = calibrationPoints($('calibration-points').value);
-    await send('CAL START'); draft = { points, index: 0 }; capturing = false; calibration = 'CAL DRAFT'; saveDraft(); instruction();
-  });
-  bind('calibration-resume', async () => { extended(); loadDraft(); await send('CAL STATUS'); instruction(); });
-  bind('calibration-capture', async () => {
+  async function startCalibration(pointsInput) {
+    extended();
+    const points = calibrationPoints(Array.isArray(pointsInput) ? pointsInput.join(',') : pointsInput);
+    await send('CAL START');
+    draft = { points, index: 0 }; capturing = false; calibration = 'CAL DRAFT'; saveDraft(); instruction();
+  }
+  async function captureCalibration() {
     extended();
     if (!draft || capturing || draft.index >= draft.points.length) throw new Error('Kalibrierung starten oder den laufenden Messpunkt abwarten.');
     capturingIndex = draft.index; capturing = true; instruction();
-    try { await send(`CAL POINT ${draft.points[capturingIndex]}`); } catch (error) { capturing = false; instruction(); throw error; }
+    try { await send(`CAL POINT ${draft.points[capturingIndex]}`); }
+    catch (error) { capturing = false; instruction(); throw error; }
+  }
+  async function saveCalibration() {
+    extended();
+    if (!draft || capturing || draft.index !== draft.points.length) throw new Error('Zuerst alle Messpunkte erfassen.');
+    await send('CAL SAVE');
+    draft = null; capturing = false; saveDraft(); calibration = 'Gespeichert'; instruction();
+    window.RheaHydration?.recordCalibration();
+    note('Kalibrierung gespeichert. Unabhängige Messreihe zur Überprüfung durchführen.');
+  }
+  async function abortCalibration() {
+    extended();
+    await send('CAL ABORT');
+    draft = null; capturing = false; calibration = 'Unbekannt'; saveDraft(); instruction();
+    await send('CAL STATUS');
+  }
+  async function resetCalibration() {
+    extended();
+    await send('CAL RESET');
+    draft = null; capturing = false; calibration = 'CAL REQUIRED'; saveDraft(); instruction();
+    await send('CAL STATUS');
+  }
+  bind('calibration-start', async () => {
+    await startCalibration($('calibration-points').value);
   });
+  bind('calibration-resume', async () => { extended(); loadDraft(); await send('CAL STATUS'); instruction(); });
+  bind('calibration-capture', captureCalibration);
   bind('calibration-repeat', async () => {
     extended(); if (!draft || capturing || !draft.index) throw new Error('Es liegt noch kein wiederholbarer Messpunkt vor.');
     capturingIndex = draft.index-1; capturing = true; instruction();
     try { await send(`CAL POINT ${draft.points[capturingIndex]}`); } catch (error) { capturing = false; instruction(); throw error; }
   });
-  bind('calibration-save', async () => {
-    extended(); if (!draft || capturing || draft.index !== draft.points.length) throw new Error('Zuerst alle Messpunkte erfassen.');
-    await send('CAL SAVE'); draft = null; capturing = false; saveDraft(); calibration = 'Gespeichert'; instruction(); window.RheaHydration?.recordCalibration(); note('Kalibrierung gespeichert. Unabhängige Messreihe zur Überprüfung durchführen.');
-  });
-  bind('calibration-abort', async () => { extended(); await send('CAL ABORT'); draft = null; capturing = false; calibration = 'Unbekannt'; saveDraft(); instruction(); await send('CAL STATUS'); });
+  bind('calibration-save', saveCalibration);
+  bind('calibration-abort', abortCalibration);
   bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });
   bind('raw-start', async () => {
     if (!deviceId) throw new Error('Zuerst die Geräte-ID der Flasche laden.');
@@ -243,6 +267,11 @@ export function createDevicePanel({ ble, send }) {
   drawTable(); counts(); renderEvents(); instruction();
   return {
     handle,
+    startCalibration,
+    captureCalibration,
+    saveCalibration,
+    abortCalibration,
+    resetCalibration,
     async connected() { await send('STATUS'); await send('PING'); await syncTime(); },
     disconnected() {
       recorder.stop(); counts(); deviceId = null; version = null; frameMs = null; lastMessageAt = 0;

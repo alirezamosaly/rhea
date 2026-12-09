@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  applyLiveBottleMessage,
   advanceSimulation,
   createInitialBottleSimulation,
+  createLiveBottleState,
   getBottleReminderBlock,
   getElectrodeReadings,
+  getLiveBottleMeasurementStatus,
   getMeasurementStatus,
   isQuietTime,
   normalizeBottleSimulation,
+  SIMULATED_COMPONENTS,
 } from '../assets/js/bottle-simulator.js';
 
 const now = new Date(2026, 0, 15, 12, 0).getTime();
@@ -79,4 +83,72 @@ test('time simulation resets daily progress and corrupt saved fields are bounded
   const restored = normalizeBottleSimulation({ ...initial, volumeMl: 9000, touchChannels: [1, 1, 12, -1] }, start);
   assert.equal(restored.volumeMl, 1000);
   assert.deepEqual(restored.touchChannels, [1]);
+});
+
+test('live BLE frames populate raw diagnostics without deriving from touch bits', () => {
+  const live = createLiveBottleState();
+  applyLiveBottleMessage(live, { type: 'frame', timestampMs: 1 }, now);
+  for (let channel = 0; channel < 12; channel++) {
+    applyLiveBottleMessage(live, {
+      type: 'raw', channel, filtered: 600 - channel, baseline: 610 + channel, delta: 10 + channel, touched: channel === 4,
+      text: `R,${channel},${600 - channel},${610 + channel},${channel === 4 ? 1 : 0}`,
+    }, now);
+    applyLiveBottleMessage(live, {
+      type: 'raw-diagnostic', channel, delta: 20 + channel, fluctuation: channel + 1,
+      text: `D,${channel},${20 + channel},${channel + 1}`,
+    }, now);
+  }
+  assert.equal(live.channels.length, 12);
+  assert.deepEqual(live.channels[4], {
+    channel: 4, filtered: 596, baseline: 614, delta: 24, fluctuation: 5, touched: true,
+  });
+  assert.equal(live.channels[3].touched, false);
+  assert.equal(live.channels[3].filtered, 597);
+  assert.equal(live.messages.length, 24);
+});
+
+test('live volume is accepted only with explicit estimated quality and current value', () => {
+  const live = createLiveBottleState();
+  live.connected = true;
+  applyLiveBottleMessage(live, { type: 'volume', volumeMl: 420, stale: false, uncertaintyMl: 20 }, now);
+  assert.equal(live.volume.volumeMl, 420);
+  assert.equal(getLiveBottleMeasurementStatus(live, { now }).available, false);
+  applyLiveBottleMessage(live, { type: 'quality', quality: 'UNSTABLE' }, now);
+  assert.equal(live.quality, 'UNSTABLE');
+  assert.equal(getLiveBottleMeasurementStatus(live, { now }).available, false);
+  applyLiveBottleMessage(live, { type: 'quality', quality: 'ESTIMATED' }, now);
+  assert.equal(getLiveBottleMeasurementStatus(live, { now }).volumeMl, 420);
+  assert.match(getLiveBottleMeasurementStatus(live, { moving: true, now }).reason, /bewegt/);
+  assert.match(getLiveBottleMeasurementStatus(live, { settleUntil: now + 1500, now }).reason, /Stabilisierung/);
+  applyLiveBottleMessage(live, { type: 'volume', volumeMl: null, stale: true }, now);
+  assert.equal(getLiveBottleMeasurementStatus(live, { now }).available, false);
+  assert.equal(live.volume.volumeMl, null);
+  assert.equal(live.volume.stale, true);
+});
+
+test('simulation source choices persist independently and default to simulated', () => {
+  const initial = createInitialBottleSimulation(now);
+  assert.ok(SIMULATED_COMPONENTS.every(component => initial.components[component]));
+  const restored = normalizeBottleSimulation({
+    components: { sensor: false, volume: true, calibration: false, motion: true },
+  }, now);
+  assert.equal(restored.components.sensor, false);
+  assert.equal(restored.components.calibration, false);
+  assert.equal(restored.components.motion, true);
+  assert.equal(restored.components.events, true);
+});
+
+test('independent reminder modes can advance browser reminders without bottle reminders', () => {
+  const initial = {
+    ...createInitialBottleSimulation(now),
+    calibrated: true,
+    appReminderEnabled: true,
+    quietStart: '00:00',
+    quietEnd: '00:00',
+    reminderMinutes: 0,
+    lastAppReminderAt: now,
+  };
+  const next = advanceSimulation(initial, 60, { bottleReminders: false, appReminders: true });
+  assert.equal(next.reminders.filter(item => item.kind === 'bottle').length, 0);
+  assert.equal(next.reminders.filter(item => item.kind === 'app').length, 1);
 });

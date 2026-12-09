@@ -80,7 +80,8 @@ python -m unittest discover -s tests -p 'test_*.py'
 
 ## Funktionsstand
 
-Die App gliedert sich in **Heute**, **Verlauf**, **Flasche** und **Notizen**.
+Die App gliedert sich in **Heute**, **Verlauf**, **Flasche**, **Developer** und
+**Notizen**.
 Das persönliche Notizbuch verwendet die bisherigen lokalen Beitragsdaten weiter;
 Platzhalterprofile und generierte Beispielbeiträge werden nicht mehr angezeigt.
 Fließtext nutzt 16 px, Bedienelemente mindestens 14 px und sekundäre Metadaten
@@ -102,6 +103,34 @@ Diese Funktionen sind softwareseitig implementiert und getestet. Reale
 Messgenauigkeit, Trinkklassifikation und Hardwarefunktion sind **nicht validiert**.
 Die grobe Standardkalibrierung kann kleine Schlucke nicht sicher auflösen.
 Unbekannte oder instabile Messungen sind niemals automatisch „0 ml“.
+
+### Öffentliches Developer-Debugboard
+
+Unter `http://127.0.0.1:4173/app` → **Developer** lassen sich Sensor,
+Füllstand, Kalibrierung, Bewegung, Trink-/Nachfüllereignisse, Flaschen- und
+Browser-Erinnerungen sowie LEDs unabhängig simulieren. BLE bleibt dabei eine
+gemeinsame Live-Verbindung mit dem Reiter **Flasche**: eingehende Gerätepakete
+werden im Board angezeigt, und im Live-Modus werden unterstützte Befehle über
+dieselbe Warteschlange gesendet. Die Simulationsauswahl wird lokal im Browser
+gespeichert; simulierte Vorgänge verändern keine echten Trinkdaten.
+
+Diagnoseaktionen:
+
+- **Diagnose-Snapshot anfordern** sendet `DIAG`.
+- **Live-Rohdaten starten/stoppen** sendet `RAW ON` beziehungsweise `RAW OFF`;
+  diese Einstellung ist mit dem Messreihenmodus im Reiter **Flasche** geteilt.
+- Live-Nachrichten einschließlich Filterwerten, Baselines, Differenzen,
+  Schwankungen, Touch-Bits und Messqualität lassen sich als CSV exportieren.
+- Live-Kalibrierung nutzt `CAL START`, `CAL POINT`, `CAL SAVE`, `CAL ABORT`,
+  `CAL DRY`, `CAL WET` und – nach Bestätigung – `CAL RESET`.
+- Filter-, Erinnerungs- und LED-Einstellungen verwenden die entsprechenden
+  `SAMPLE`, `FILTER`, `DEBOUNCE`, `TOUCH`, `GOAL`, `QUIET`, `REMINDER` und
+  `LED`-Befehle des bestehenden BLE-Protokolls.
+
+Live-Befehle können dauerhafte Flascheneinstellungen ändern. Künstliche
+Sensorwerte, Bewegungen und Wasserereignisse werden nicht an die Firmware
+gesendet; sie bleiben lokale Simulationen. Das Board erfindet keine Messdaten,
+wenn das Gerät getrennt ist oder keine gültige Messqualität meldet.
 
 ## Dokumentation
 
