@@ -80,6 +80,16 @@ void emit(const char* text) {
   Message message{}; std::strcpy(message.text, text);
   if (xQueueSend(output, &message, 0) != pdTRUE) outputOverflow = true;
 }
+void diagnostic(const char* line) {
+  const size_t length = std::strlen(line);
+  if (length > protocol::maxMessageBytes) return;
+  if (Serial.availableForWrite() >= int(length + 2)) Serial.println(line);
+  // Diagnostics may be dropped; leave queue capacity for normal replies.
+  if (!subscribed() || uxQueueSpacesAvailable(output) < 2) return;
+  Message message{};
+  std::strcpy(message.text, line);
+  xQueueSend(output, &message, 0);
+}
 void raw(const SensorFrame& frame) {
   // Keep a coherent snapshot; never mix channels from different sample cycles.
   if (!available || !connected() || !rawSubscription->getNotifications() || rawChannel <= Channels) return;

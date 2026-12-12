@@ -17,6 +17,7 @@ ProcessingConfig config;
 SignalProcessor processor;
 CalibrationCapture capture;
 Calibration draft{};
+float draftEndpointNoise[2][Channels]{};
 EventDetector detector;
 Reminder reminder;
 LightArbiter lights;
@@ -171,6 +172,19 @@ void abortCalibration(const char* response) {
   calibrating = capturing = endpointCapture = false; draft = Calibration{}; detector.reset(); processor.reset();
   lights.cancel(LightEffect::Calibration); ble::emit(response);
 }
+bool invalidateMeasurementCalibration() {
+  const auto& data = storage.data();
+  if ((data.calibration.count || data.electrodeCalibration.dryValid || data.electrodeCalibration.wetValid) &&
+      !storage.calibration(Calibration{}, ElectrodeCalibration{})) {
+    ble::emit("ERR STORAGE");
+    return false;
+  }
+  calibrating = capturing = endpointCapture = false;
+  draft = Calibration{};
+  estimate = lastGood = Estimate{};
+  lights.cancel(LightEffect::Calibration);
+  return true;
+}
 void handleCommand(const char* s) {
   long value = 0;
   if (!strcmp(s, "PING")) { ble::emit("PONG"); return; }
@@ -217,13 +231,16 @@ void handleCommand(const char* s) {
     rawIntervalMs = value; emitNumber("OK RAW", value); return;
   }
   if (number(s, "SAMPLE ", value, 50, 1000)) {
+    if (config.sampleIntervalMs != value && !invalidateMeasurementCalibration()) return;
     config.sampleIntervalMs = value; processor.reset(); detector.reset(); ble::emit("OK SAMPLE"); return;
   }
   if (number(s, "FILTER MEDIAN ", value, 1, 9)) {
     if (!(value % 2)) { ble::emit("ERR FILTER"); return; }
+    if (config.medianWindow != value && !invalidateMeasurementCalibration()) return;
     config.medianWindow = uint8_t(value); processor.reset(); detector.reset(); ble::emit("OK FILTER MEDIAN"); return;
   }
   if (number(s, "FILTER AVERAGE ", value, 1, 10)) {
+    if (config.averageWindow != value && !invalidateMeasurementCalibration()) return;
     config.averageWindow = uint8_t(value); processor.reset(); detector.reset(); ble::emit("OK FILTER AVERAGE"); return;
   }
   if (number(s, "DEBOUNCE ", value, 100, 1000)) {
@@ -279,13 +296,13 @@ void handleCommand(const char* s) {
       if (point.volumeMl == 0) {
         electrodes.dryValid = true;
         for (size_t i = 0; i < Channels; ++i) {
-          electrodes.dryFiltered[i] = point.filtered[i]; electrodes.noise[i] = point.noise;
+          electrodes.dryFiltered[i] = point.filtered[i]; electrodes.noise[i] = draftEndpointNoise[0][i];
         }
       }
       if (point.volumeMl == protocol::capacityMl) {
         electrodes.wetValid = true;
         for (size_t i = 0; i < Channels; ++i) {
-          electrodes.wetFiltered[i] = point.filtered[i]; electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);
+          electrodes.wetFiltered[i] = point.filtered[i]; electrodes.noise[i] = std::max(electrodes.noise[i], draftEndpointNoise[1][i]);
         }
       }
     }
@@ -380,6 +397,36 @@ void handleCommand(const char* s) {
   else if (!strncmp(s, "RAW INTERVAL ", 13)) ble::emit("ERR RAW INTERVAL");
   else ble::emit("ERR COMMAND");
 }
+// One compact diagnostic packet per RAW interval; do not flood BLE with 12 channels.
+void reportMprDiagnostic() {
+  static unsigned channel = 0, phase = 0;
+  char line[21];
+  const auto& refs = storage.data().electrodeCalibration;
+  if (phase == 0) {
+    snprintf(line, sizeof(line), "MPR %u %u %04X", MprCdc, MprCdt, unsigned(measurement.raw.outOfRange));
+  } else if (phase == 1) {
+    if (measurement.valid)
+      snprintf(line, sizeof(line), "D %u %u %u %u", channel, measurement.raw.filtered[channel],
+               unsigned(measurement.filtered[channel]), measurement.raw.baseline[channel]);
+    else snprintf(line, sizeof(line), "ADC %u INVALID", channel);
+  } else if (phase == 2) {
+    snprintf(line, sizeof(line), "REF %u %d %d", channel,
+             refs.dryValid ? int(lroundf(refs.dryFiltered[channel])) : -1,
+             refs.wetValid ? int(lroundf(refs.wetFiltered[channel])) : -1);
+  } else {
+    if (!(reliableChannels(refs, config) & (1U << channel)))
+      snprintf(line, sizeof(line), "W %u NOREF", channel);
+    else if (!measurement.valid) snprintf(line, sizeof(line), "W %u INVALID", channel);
+    else {
+      const float water = (measurement.filtered[channel] - refs.dryFiltered[channel]) /
+                          (refs.wetFiltered[channel] - refs.dryFiltered[channel]);
+      snprintf(line, sizeof(line), "W %u %.2f %.2f", channel, water, fminf(1, fmaxf(0, water)));
+    }
+    channel = (channel + 1) % Channels;
+  }
+  phase = (phase + 1) % 4;
+  ble::diagnostic(line);
+}
 void sample(uint32_t now) {
   const SensorFrame frame = hardware::sample(now);
   if (previousAvailability && !frame.available) {
@@ -426,13 +473,13 @@ void sample(uint32_t now) {
         electrodes.wetValid = true;
         for (size_t i = 0; i < Channels; ++i) {
           electrodes.wetFiltered[i] = point.filtered[i];
-          electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);
+          electrodes.noise[i] = std::max(electrodes.noise[i], capture.noise(i));
         }
       } else {
         electrodes.dryValid = true;
         for (size_t i = 0; i < Channels; ++i) {
           electrodes.dryFiltered[i] = point.filtered[i];
-          electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);
+          electrodes.noise[i] = std::max(electrodes.noise[i], capture.noise(i));
         }
       }
       if (!validateElectrodeCalibration(electrodes, config, false) ||
@@ -460,6 +507,9 @@ void sample(uint32_t now) {
     if (capture.add(measurement, config)) {
       CalibrationPoint point;
       if (capture.finish(point, config)) {
+        if (point.volumeMl == 0 || point.volumeMl == protocol::capacityMl)
+          for (size_t i = 0; i < Channels; ++i)
+            draftEndpointNoise[point.volumeMl != 0][i] = capture.noise(i);
         draft.points[draft.count++] = point; capturing = false; emitNumber("CAL POINT", point.volumeMl);
       }
     }
@@ -510,7 +560,11 @@ void tick() {
   motion = hardware::motion(now, motionConfig);
   static uint32_t lastSample = 0, lastRaw = 0, lastReport = 0, lastSaveRetry = 0;
   if (uint32_t(now-lastSample) >= config.sampleIntervalMs) { lastSample = now; sample(now); }
-  if (rawCapture && measurement.valid && uint32_t(now-lastRaw) >= rawIntervalMs) { lastRaw = now; ble::raw(measurement.raw); }
+  if (rawCapture && uint32_t(now-lastRaw) >= rawIntervalMs) {
+    lastRaw = now;
+    if (measurement.valid) ble::raw(measurement.raw);
+    reportMprDiagnostic();
+  }
   if (ble::subscribed() && uint32_t(now-lastReport) >= 2000) {
     lastReport = now; reportVolume(); emitNumber("POSE", unsigned(motion.orientation));
   }

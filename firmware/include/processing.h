@@ -12,12 +12,12 @@ struct ElectrodePosition {
 };
 // Experimental software defaults, not measured physical accuracy.
 struct ProcessingConfig {
-  uint32_t sampleIntervalMs = 50;
+  uint32_t sampleIntervalMs = 100;
   uint32_t settlingMs = 400;
   uint32_t motionSettlingMs = 1500;
   uint32_t debounceMs = 400;
-  uint8_t medianWindow = 5;
-  uint8_t averageWindow = 10;
+  uint8_t medianWindow = 1;
+  uint8_t averageWindow = 5;
   float noiseLimit = 4;
   float fluctuationLimit = 12;
   float minSeparation = 6;
@@ -36,7 +36,7 @@ struct SensorFrame {
   uint16_t filtered[Channels]{};
   uint16_t baseline[Channels]{};
   uint16_t fluctuation[Channels]{};
-  uint16_t touchMask = 0;
+  uint16_t touchMask = 0, outOfRange = 0;
   bool available = false;
 };
 struct Measurement {
@@ -88,12 +88,14 @@ class CalibrationCapture {
   void start(uint16_t volumeMl);
   bool add(const Measurement& measurement, const ProcessingConfig& config);
   bool finish(CalibrationPoint& point, const ProcessingConfig& config) const;
+  float noise(size_t channel) const;
   uint8_t count() const { return count_; }
  private:
   uint16_t volumeMl_ = 0, mask_ = 0;
   uint8_t count_ = 0;
   float mean_[Channels]{}, m2_[Channels]{}, baseline_[Channels]{};
 };
+uint16_t reliableChannels(const ElectrodeCalibration& calibration, const ProcessingConfig& config);
 bool validateCalibration(const Calibration& calibration, const ProcessingConfig& config);
 bool validateElectrodeCalibration(const ElectrodeCalibration& calibration,
                                   const ProcessingConfig& config, bool requireBoth = true);

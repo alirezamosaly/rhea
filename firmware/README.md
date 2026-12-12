@@ -18,17 +18,26 @@ Firmware `MMA ERROR`. Kein Upload wurde durchgeführt.
 - Optionaler MMA8451: gleicher I2C-Bus, Adresse 0x1D, Bereich +/-2 g.
 - USB-Serial: 115200 Baud; kein Warten auf einen geöffneten Monitor.
 
-Die MPR121-Autokonfiguration und bisherigen UUIDs/Touchtexte bleiben erhalten.
-Der Sensor wird standardmäßig alle 50 ms (20 Hz) abgefragt. Für die
-Füllstandsschätzung werden die MPR121-Filtered-Werte pro Elektrode mit einem
-Medianfilter (5 Werte) und anschließendem gleitenden Mittelwert (10 Werte)
-geglättet. Touch-Bits lösen keine Füllstandsänderung aus; sie bleiben
+Die UUIDs und Touchtexte bleiben erhalten. CDC (16 µA), CDT (0,5 µs),
+FFI (18 Samples), SFI (10 Samples) und ESI (8 ms) sind Versuchsparameter
+in [config.h](include/config.h). Automatische Konfiguration und Nachregelung
+sind aus. Eine Änderung dieser Parameter erfordert neue Referenzen und Volumenpunkte.
+Alle 100 ms werden gefilterte ADC-Werte (keine pF) gelesen und über die letzten
+fünf gültigen Auslesungen gemittelt. Touch-Bits lösen keine Füllstandsänderung aus; sie bleiben
 Diagnosewerte und werden nach 400 ms entprellt. Eine Messung muss ebenfalls
 mindestens 400 ms stabil sein. Ist der optionale MMA8451 vorhanden, wartet die
 Schätzung nach dem Ende erkannter Bewegung weitere 1.500 ms. Ohne MMA8451 läuft
 die kapazitive Sensorik unverändert weiter.
 
-I²C-Registerlesungen werden je zweimal versucht. Nach drei fehlgeschlagenen
+Bei `RAW ON` läuft zusätzlich eine gedrosselte Diagnose über Serial/BLE:
+`MPR` meldet CDC, CDT-Code und OOR-Register (hex); `D` meldet Kanal, ADC,
+Mittelwert und Baseline; `REF` die Luft-/Wasserreferenzen (−1 = fehlt).
+`W` enthält den unbegrenzten und den auf 0…1 begrenzten Wasserindikator;
+`NOREF` kennzeichnet fehlende oder nicht ausreichend getrennte Referenzen.
+Das Volumen ergibt sich aus dem Vergleich mit den gemessenen Mehrkanalprofilen
+der eingebauten Elektroden bei bekannten Volumina, nicht aus diesem Indikator allein.
+
+Nach drei fehlgeschlagenen
 Messzyklen wird der MPR121 neu initialisiert; weitere Wiederanläufe erfolgen
 spätestens jede Sekunde. Nach einem Kommunikationsausfall bleibt der letzte
 Füllstand nur als veraltet darstellbar. Nach Wiederherstellung ist eine

@@ -38,6 +38,7 @@ void light(const UserSettings& s, LightEffect effect, uint32_t now, uint32_t epo
 bool begin(CommandHandler command, StatusHandler) { fake::command=command; return true; }
 void service(uint32_t) {}
 void emit(const char* line) { fake::messages.push_back(line); }
+void diagnostic(const char* line) { emit(line); }
 bool subscribed() { return fake::connected; }
 bool connected() { return fake::connected; }
 void raw(const SensorFrame&) {}
