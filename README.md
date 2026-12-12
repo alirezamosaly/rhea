@@ -56,10 +56,10 @@ pio run -d firmware
 pio run -d firmware -e all_features
 ```
 
-Die Standardumgebung lässt MMA8451 und LED-Ring deaktiviert. `all_features`
-kompiliert beide Treiber für die Buildprüfung; diese Konfiguration erst nach
-Prüfung der tatsächlichen Hardware hochladen. Pinbelegung, Board und Partitionen
-wurden nicht geändert. Details: [Firmwareanleitung](firmware/README.md).
+Die Standardumgebung kompiliert den LED-Ring und den MMA8451-Treiber. Der
+MMA8451 bleibt als Hardware optional; ohne angeschlossenen Sensor meldet die
+Firmware `MMA ERROR`. Pinbelegung, Board und Partitionen wurden nicht geändert.
+Details: [Firmwareanleitung](firmware/README.md).
 
 Host-Simulation mit dem installierten MSVC unter Windows:
 

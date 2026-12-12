@@ -103,10 +103,10 @@ Estimate estimateVolume(const Measurement& measurement, const Calibration& calib
 const char* qualityName(Quality quality);
 
 struct MotionConfig {
-  // Axis/sign remain unconfigured until the actual installation is known.
-  int8_t uprightAxis = -1;
-  int8_t uprightSign = 1;
-  float uprightDeg = 15, horizontalDeg = 70, invertedDeg = 140;
+  int reference[3]{};
+  bool referenceValid = false;
+  int toleranceMg = 25;
+  float horizontalDeg = 70, invertedDeg = 140;
   float movementMg = 150;
 };
 struct MotionState {
@@ -116,6 +116,15 @@ struct MotionState {
 };
 MotionState classifyMotion(int x, int y, int z, const MotionConfig& config,
                            const int* previous = nullptr);
+int motionDeltaOutsideTolerance(int value, int reference, int toleranceMg = 25);
+class MotionFilter {
+ public:
+  void update(const int input[3], int output[3]);
+  void reset() { *this = MotionFilter{}; }
+ private:
+  int history_[3][5]{};
+  uint8_t count_ = 0, index_ = 0;
+};
 
 enum class EventKind : uint8_t { Removal, Refill };
 struct BottleEvent {

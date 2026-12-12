@@ -53,12 +53,27 @@ struct PersistentDataV3 {
   bool eventGap = false;
   uint32_t checksum = 0;
 };
+struct PersistentDataV4 {
+  uint32_t version = 4, hardwareRevision = 0, generation = 0;
+  char deviceId[13]{};
+  Calibration calibration{};
+  ElectrodeCalibration electrodeCalibration{};
+  UserSettings settings{};
+  int8_t motionAxis = -1, motionSign = 1;
+  BottleEvent events[EventCapacity]{};
+  uint32_t nextEventId = 1;
+  uint32_t progressDay = 0, confirmedTodayMl = 0;
+  uint8_t eventCount = 0;
+  bool eventGap = false;
+  uint32_t checksum = 0;
+};
 // Journal candidates are large; keep migration scratch out of loopTask's stack.
 PersistentData beginCandidate{};
 OldRecord<LegacySettings> legacyCandidate{};
 OldRecord<EffectSettingsV1> effectCandidate{};
 PersistentDataV2 version2Candidate{};
 PersistentDataV3 version3Candidate{};
+PersistentDataV4 version4Candidate{};
 template<class Record> uint32_t legacyChecksum(const Record& data) {
   const auto* bytes=reinterpret_cast<const uint8_t*>(&data); uint32_t hash=2166136261U;
   for (size_t i=0;i<offsetof(Record,checksum);++i) hash=(hash^bytes[i])*16777619U;
@@ -66,14 +81,17 @@ template<class Record> uint32_t legacyChecksum(const Record& data) {
 }
 void resetCandidate(PersistentData& candidate, const char* id) {
   std::memset(&candidate, 0, sizeof(candidate));
-  candidate.version = 4;
+  candidate.version = 5;
   candidate.hardwareRevision = HARDWARE_REVISION;
   std::memcpy(candidate.deviceId, id, sizeof(candidate.deviceId));
   candidate.calibration.enabledMask = uint16_t((1U << Channels)-1);
   candidate.electrodeCalibration.enabledMask = uint16_t((1U << Channels)-1);
   candidate.settings = UserSettings{};
-  candidate.motionAxis = MOTION_UPRIGHT_AXIS;
-  candidate.motionSign = MOTION_UPRIGHT_SIGN;
+  candidate.motionToleranceMg = 25;
+  if (MOTION_UPRIGHT_AXIS >= 0 && MOTION_UPRIGHT_AXIS <= 2) {
+    candidate.motionReference[MOTION_UPRIGHT_AXIS] = int16_t(1000*MOTION_UPRIGHT_SIGN);
+    candidate.motionReferenceValid = true;
+  }
   candidate.nextEventId = 1;
 }
 void resetCalibration(Calibration& calibration) {
@@ -132,6 +150,24 @@ bool migrateVersion3(const char* key, PersistentDataV3& old, PersistentData& can
   candidate.checksum=storageChecksum(candidate);
   return validPersistentData(candidate,id,candidate.hardwareRevision);
 }
+bool migrateVersion4(const char* key, PersistentDataV4& old, PersistentData& candidate, const char* id) {
+  if (preferences.getBytesLength(key)!=sizeof(old) ||
+      preferences.getBytes(key,&old,sizeof(old))!=sizeof(old) || old.version!=4 ||
+      old.checksum!=legacyChecksum(old) || std::memcmp(old.deviceId,id,sizeof(old.deviceId))) return false;
+  resetCandidate(candidate,id);
+  candidate.hardwareRevision=old.hardwareRevision; candidate.generation=old.generation;
+  candidate.calibration=old.calibration; candidate.electrodeCalibration=old.electrodeCalibration;
+  candidate.settings=old.settings;
+  if (old.motionAxis >= 0 && old.motionAxis <= 2 && (old.motionSign == -1 || old.motionSign == 1)) {
+    candidate.motionReference[old.motionAxis] = int16_t(1000*old.motionSign);
+    candidate.motionReferenceValid = true;
+  }
+  std::memcpy(candidate.events,old.events,sizeof(candidate.events)); candidate.nextEventId=old.nextEventId;
+  candidate.progressDay=old.progressDay; candidate.confirmedTodayMl=old.confirmedTodayMl;
+  candidate.eventCount=old.eventCount; candidate.eventGap=old.eventGap;
+  candidate.checksum=storageChecksum(candidate);
+  return validPersistentData(candidate,id,candidate.hardwareRevision);
+}
 }
 bool Storage::setTiltFeedback(bool enabled) {
   const uint8_t value = enabled ? 1 : 0;
@@ -157,6 +193,7 @@ bool Storage::begin(const char* id) {
     if (size != sizeof(candidate)) {
       if (!migrateVersion2(key,version2Candidate,candidate,id) &&
           !migrateVersion3(key,version3Candidate,candidate,id) &&
+          !migrateVersion4(key,version4Candidate,candidate,id) &&
           !migrate(key,effectCandidate,candidate,id) && !migrate(key,legacyCandidate,candidate,id)) {
         invalid_=true; continue;
       }
@@ -206,9 +243,18 @@ bool Storage::calibration(const Calibration& value, const ElectrodeCalibration& 
 bool Storage::electrodeCalibration(const ElectrodeCalibration& value) {
   PersistentData candidate = data_; candidate.electrodeCalibration = value; return commit(candidate);
 }
-bool Storage::motionAlignment(int8_t axis, int8_t sign) {
-  if (axis < 0 || axis > 2 || (sign != -1 && sign != 1)) return false;
-  PersistentData candidate = data_; candidate.motionAxis = axis; candidate.motionSign = sign;
+bool Storage::motionAlignment(int16_t x, int16_t y, int16_t z) {
+  const int16_t reference[] = {x, y, z};
+  float magnitude = 0;
+  for (int16_t axis : reference) {
+    if (axis < -2000 || axis > 2000) return false;
+    magnitude += float(axis)*axis;
+  }
+  if (magnitude < 500.f*500 || magnitude > 1500.f*1500) return false;
+  PersistentData candidate = data_;
+  std::memcpy(candidate.motionReference, reference, sizeof(reference));
+  candidate.motionReferenceValid = true;
+  candidate.motionToleranceMg = 25;
   return commit(candidate);
 }
 bool Storage::settings(const UserSettings& value) {

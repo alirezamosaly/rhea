@@ -62,6 +62,19 @@ struct PersistentDataV3 {
   bool eventGap=false;
   uint32_t checksum=0;
 };
+struct PersistentDataV4 {
+  uint32_t version=4, hardwareRevision=0, generation=0;
+  char deviceId[13]{};
+  Calibration calibration{};
+  ElectrodeCalibration electrodeCalibration{};
+  UserSettings settings{};
+  int8_t motionAxis=-1, motionSign=1;
+  BottleEvent events[EventCapacity]{};
+  uint32_t nextEventId=1, progressDay=0, confirmedTodayMl=0;
+  uint8_t eventCount=0;
+  bool eventGap=false;
+  uint32_t checksum=0;
+};
 template<class Record>
 void setChecksum(Record& record) {
   const auto* bytes=reinterpret_cast<const unsigned char*>(&record);
@@ -222,13 +235,26 @@ int main() {
     e.available=false; e.quality=Quality::SensorError; check(!d.update(e,7000,config,event));
     e.available=true; e.quality=Quality::Estimated; e.volumeMl=0; check(!d.update(e,9000,config,event));
   });
-  test("motion, shaking, missing axis and configurable installation", [&] {
+  test("motion reference tolerance, filtering and installation-independent calibration", [&] {
     MotionConfig c; check(classifyMotion(0,0,1000,c).orientation==Orientation::Unknown);
-    c.uprightAxis=2; check(classifyMotion(0,0,1000,c).orientation==Orientation::Upright);
+    c.referenceValid=true; c.reference[0]=630; c.reference[1]=-590; c.reference[2]=510;
+    check(classifyMotion(630,-590,510,c).orientation==Orientation::Upright);
+    check(classifyMotion(655,-615,535,c).orientation==Orientation::Upright);
+    check(classifyMotion(656,-590,510,c).orientation==Orientation::Tilted);
+    c.reference[0]=0; c.reference[1]=0; c.reference[2]=1000;
     check(classifyMotion(1000,0,0,c).orientation==Orientation::Horizontal);
     check(classifyMotion(0,0,-1000,c).orientation==Orientation::Inverted);
     check(classifyMotion(0,0,1800,c).orientation==Orientation::Moving);
-    c.uprightSign=-1; check(classifyMotion(0,0,-1000,c).orientation==Orientation::Upright);
+    c.reference[2]=-1000; check(classifyMotion(0,0,-1000,c).orientation==Orientation::Upright);
+    check(motionDeltaOutsideTolerance(25,0)==0 && motionDeltaOutsideTolerance(-25,0)==0);
+    check(motionDeltaOutsideTolerance(26,0)==1 && motionDeltaOutsideTolerance(-26,0)==-1);
+    MotionFilter filter; int input[3]{600,-600,500}, output[3]{};
+    filter.update(input,output); check(output[0]==600 && output[1]==-600 && output[2]==500);
+    input[0]=900; filter.update(input,output); check(output[0]==900);
+    input[0]=610; filter.update(input,output); check(output[0]==610);
+    input[0]=590; filter.update(input,output); check(output[0]==610);
+    input[0]=605; filter.update(input,output); check(output[0]==605);
+    input[0]=900; filter.update(input,output); check(output[0]==610);
   });
   test("quiet hours, goal, calibration and missing clock suppress reminders", [&] {
     UserSettings s; s.reminderMinutes=1; Reminder r;
@@ -353,7 +379,7 @@ int main() {
       }
       fake::nvs.clear(); fake::nvs[original.generation&1 ? "slot1" : "slot0"]=bytes;
       Storage migrated; check(migrated.begin("123456789ABC") && !migrated.recoveredInvalidData());
-      check(migrated.data().version==4 && migrated.data().calibration.count==6);
+      check(migrated.data().version==5 && migrated.data().calibration.count==6);
       check(migrated.data().settings.red==42 && migrated.data().settings.ledOn);
       if (oldSettingsSize==24) check(migrated.data().settings.ledPattern==UserSettings::LedPattern::Comet && migrated.data().settings.effectSpeed==170);
       check(!migrated.data().settings.touchFeedback && migrated.data().settings.reminderLight.pattern==3);
@@ -378,7 +404,7 @@ int main() {
     fake::nvs.clear(); fake::nvs[current.generation&1 ? "slot1" : "slot0"]=
       std::vector<unsigned char>(bytes,bytes+sizeof(old));
     Storage migrated; check(migrated.begin("123456789ABC"));
-    check(migrated.data().version==4 && migrated.data().calibration.count==6);
+    check(migrated.data().version==5 && migrated.data().calibration.count==6);
     check(migrated.data().eventCount==1 && !migrated.data().electrodeCalibration.dryValid);
   });
   test("version three records migrate without losing calibration or events", [&] {
@@ -395,15 +421,36 @@ int main() {
     fake::nvs.clear(); fake::nvs[current.generation&1 ? "slot1" : "slot0"]=
       std::vector<unsigned char>(bytes,bytes+sizeof(old));
     Storage migrated; check(migrated.begin("123456789ABC"));
-    check(migrated.data().version==4 && migrated.data().calibration.count==6);
-    check(migrated.data().eventCount==1 && migrated.data().motionAxis==MOTION_UPRIGHT_AXIS);
+    check(migrated.data().version==5 && migrated.data().calibration.count==6);
+    check(migrated.data().eventCount==1 && !migrated.data().motionReferenceValid);
+  });
+  test("version four motion axis migrates to an equivalent acceleration reference", [&] {
+    fake::nvs.clear(); Storage source; check(source.begin("123456789ABC"));
+    check(source.calibration(model()));
+    BottleEvent event; event.amountMl=100; check(source.append(event));
+    const auto& current=source.data();
+    PersistentDataV4 old{}; old.hardwareRevision=current.hardwareRevision; old.generation=current.generation;
+    std::memcpy(old.deviceId,current.deviceId,sizeof(old.deviceId)); old.calibration=current.calibration;
+    old.electrodeCalibration=current.electrodeCalibration; old.settings=current.settings;
+    old.motionAxis=2; old.motionSign=-1;
+    std::memcpy(old.events,current.events,sizeof(old.events)); old.nextEventId=current.nextEventId;
+    old.progressDay=current.progressDay; old.confirmedTodayMl=current.confirmedTodayMl;
+    old.eventCount=current.eventCount; old.eventGap=current.eventGap; setChecksum(old);
+    const auto* bytes=reinterpret_cast<const unsigned char*>(&old);
+    fake::nvs.clear(); fake::nvs[current.generation&1 ? "slot1" : "slot0"]=
+      std::vector<unsigned char>(bytes,bytes+sizeof(old));
+    Storage migrated; check(migrated.begin("123456789ABC"));
+    check(migrated.data().version==5 && migrated.data().motionReferenceValid);
+    check(migrated.data().motionReference[2]==-1000 && migrated.data().calibration.count==6);
   });
   test("motion alignment persists independently of fill calibration", [&] {
     fake::nvs.clear(); Storage storage; check(storage.begin("123456789ABC"));
-    check(!storage.motionAlignment(3,1) && !storage.motionAlignment(1,0));
-    check(storage.motionAlignment(2,-1));
+    check(!storage.motionAlignment(3000,0,1000) && !storage.motionAlignment(100,100,100));
+    check(storage.motionAlignment(630,-590,510));
     Storage reboot; check(reboot.begin("123456789ABC"));
-    check(reboot.data().motionAxis==2 && reboot.data().motionSign==-1);
+    check(reboot.data().motionReference[0]==630 && reboot.data().motionReference[1]==-590 &&
+          reboot.data().motionReference[2]==510 && reboot.data().motionReferenceValid &&
+          reboot.data().motionToleranceMg==25);
     check(reboot.data().calibration.count==0);
   });
   test("persistent restart, full buffer, ACK retries and failed writes", [&] {

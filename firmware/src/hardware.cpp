@@ -21,6 +21,7 @@ namespace {
 Adafruit_MPR121 capacitive;
 bool mprReady = false, mmaReady = false;
 int tiltXMg = 0, tiltYMg = 0;
+MotionFilter motionFilter;
 uint32_t lastRetry = 0;
 uint8_t readFailures = 0, touchThreshold = 12, releaseThreshold = 6;
 #if ENABLE_LED_RING
@@ -108,20 +109,27 @@ MotionState motion(uint32_t now, const MotionConfig& config) {
   if (!mmaReady || uint32_t(now-last) < MMA_INTERVAL_MS) return current;
   last = now;
   Wire.beginTransmission(MMA_ADDRESS);
-  if (Wire.endTransmission()) { mmaReady = false; current = MotionState{}; return current; }
+  if (Wire.endTransmission()) {
+    mmaReady = false; current = MotionState{}; motionFilter.reset(); havePrevious = false;
+    tiltXMg = tiltYMg = 0; return current;
+  }
   sensors_event_t event;
-  if (!mma.getEvent(&event)) { mmaReady = false; current = MotionState{}; return current; }
+  if (!mma.getEvent(&event)) {
+    mmaReady = false; current = MotionState{}; motionFilter.reset(); havePrevious = false;
+    tiltXMg = tiltYMg = 0; return current;
+  }
   int axes[] = {int(lroundf(event.acceleration.x*1000/9.80665f)),
                 int(lroundf(event.acceleration.y*1000/9.80665f)),
                 int(lroundf(event.acceleration.z*1000/9.80665f))};
-  // Compare to the displayed tilt so slow changes accumulate without flicker.
-  constexpr int deadbandMg = 50;
-  if (std::abs(axes[0]-tiltXMg) >= deadbandMg || std::abs(axes[1]-tiltYMg) >= deadbandMg) {
-    tiltXMg = std::abs(axes[0]) < deadbandMg ? 0 : axes[0];
-    tiltYMg = std::abs(axes[1]) < deadbandMg ? 0 : axes[1];
-  }
-  current = classifyMotion(axes[0], axes[1], axes[2], config, havePrevious ? previous : nullptr);
-  for (unsigned i = 0; i < 3; ++i) previous[i] = axes[i]; havePrevious = true;
+  int filtered[3]{};
+  motionFilter.update(axes, filtered);
+  current = classifyMotion(filtered[0], filtered[1], filtered[2], config, havePrevious ? previous : nullptr);
+  for (unsigned i = 0; i < 3; ++i) previous[i] = filtered[i];
+  havePrevious = true;
+  if (config.referenceValid) {
+    tiltXMg = motionDeltaOutsideTolerance(filtered[0], config.reference[0], config.toleranceMg);
+    tiltYMg = motionDeltaOutsideTolerance(filtered[1], config.reference[1], config.toleranceMg);
+  } else tiltXMg = tiltYMg = 0;
   char packet[21];
   snprintf(packet, sizeof(packet), "A,%d,%d,%d", constrain(axes[0], -2000, 2000),
            constrain(axes[1], -2000, 2000), constrain(axes[2], -2000, 2000));

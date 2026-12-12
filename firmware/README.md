@@ -6,8 +6,9 @@ Seeed Studio XIAO ESP32-S3, Arduino, PlatformIO. Standardbuild:
 pio run -d firmware
 ```
 
-Der Standardbuild aktiviert den 16-LED-WS2812-Ring. Die Umgebung `all_features`
-aktiviert zusätzlich den optionalen MMA8451. Kein Upload wurde durchgeführt.
+Der Standardbuild aktiviert den 16-LED-WS2812-Ring und den MMA8451-Treiber.
+Der MMA8451 bleibt als Hardware optional; ohne angeschlossenen Sensor meldet die
+Firmware `MMA ERROR`. Kein Upload wurde durchgeführt.
 
 ## Bestehende Verkabelung
 
@@ -40,9 +41,12 @@ Hardware-Revision, LED-Helligkeitsdeckel und die noch unbekannte MMA-Einbauricht
 `MOTION_UPRIGHT_AXIS=-1` bleibt absichtlich unbekannt, bis X/Y/Z und Vorzeichen
 am realen Einbau geprüft sind. Bei aktiviertem MMA8451 kann die Ausrichtung in
 der Web-App unter „Flasche → Beschleunigungssensor ausrichten“ unabhängig von
-der Füllstandskalibrierung erfasst und dauerhaft gespeichert werden. Ohne diese
-Information wird keine aufrechte Lage behauptet. MMA-Ausfälle blockieren die
-kapazitive Sensorik und BLE nicht.
+der Füllstandskalibrierung als dreiachsige Referenz erfasst und dauerhaft
+gespeichert werden. Die Erfassung verwendet den Median der letzten Messwerte;
+eine eindeutige Einzelachse ist nicht erforderlich. Eine Toleranz von ±25 mg
+wird zusammen mit der Referenz gespeichert und unterdrückt Sensorrauschen bei
+Lage- und Neigungserkennung. Ohne Referenz wird keine aufrechte Lage behauptet.
+MMA-Ausfälle blockieren die kapazitive Sensorik und BLE nicht.
 
 [ProcessingConfig](include/processing.h) enthält Filterfenster, Stabilitäts-,
 Kalibrier- und Ereignisgrenzen, aktive Elektroden sowie optionale reale

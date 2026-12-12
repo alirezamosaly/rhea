@@ -4,12 +4,14 @@
 namespace rhea {
 constexpr size_t EventCapacity = 32;
 struct PersistentData {
-  uint32_t version = 4, hardwareRevision = 0, generation = 0;
+  uint32_t version = 5, hardwareRevision = 0, generation = 0;
   char deviceId[13]{};
   Calibration calibration{};
   ElectrodeCalibration electrodeCalibration{};
   UserSettings settings{};
-  int8_t motionAxis = -1, motionSign = 1;
+  int16_t motionReference[3]{};
+  bool motionReferenceValid = false;
+  uint8_t motionToleranceMg = 25;
   BottleEvent events[EventCapacity]{};
   uint32_t nextEventId = 1;
   uint32_t progressDay = 0, confirmedTodayMl = 0;
@@ -26,7 +28,7 @@ class Storage {
   bool calibration(const Calibration& value);
   bool calibration(const Calibration& value, const ElectrodeCalibration& electrodes);
   bool electrodeCalibration(const ElectrodeCalibration& value);
-  bool motionAlignment(int8_t axis, int8_t sign);
+  bool motionAlignment(int16_t x, int16_t y, int16_t z);
   bool settings(const UserSettings& value);
   bool append(BottleEvent& event);
   bool acknowledge(uint32_t id);

@@ -231,20 +231,50 @@ const char* qualityName(Quality q) {
     default: return "CAL_REQUIRED";
   }
 }
+int motionDeltaOutsideTolerance(int value, int reference, int toleranceMg) {
+  const int delta = value-reference;
+  if (std::abs(delta) <= toleranceMg) return 0;
+  return delta-(delta > 0 ? toleranceMg : -toleranceMg);
+}
+void MotionFilter::update(const int input[3], int output[3]) {
+  for (size_t axis = 0; axis < 3; ++axis) history_[axis][index_] = input[axis];
+  if (count_ < 5) ++count_;
+  for (size_t axis = 0; axis < 3; ++axis) {
+    int values[5]{};
+    for (uint8_t sample = 0; sample < count_; ++sample) values[sample] = history_[axis][sample];
+    std::sort(values, values+count_);
+    output[axis] = values[count_/2];
+  }
+  index_ = uint8_t((index_+1)%5);
+}
 MotionState classifyMotion(int x, int y, int z, const MotionConfig& config, const int* previous) {
   MotionState result{}; result.available = true;
   const int axes[] = {x, y, z};
-  const float magnitude = std::sqrt(float(x)*x+float(y)*y+float(z)*z);
-  result.intensityMg = std::fabs(magnitude-1000);
+  int adjusted[3]{};
+  float magnitudeSquared = 0, referenceMagnitudeSquared = 0, dot = 0;
+  for (size_t axis = 0; axis < 3; ++axis) {
+    const int reference = config.referenceValid ? config.reference[axis] : 0;
+    const int delta = config.referenceValid
+      ? motionDeltaOutsideTolerance(axes[axis], reference, config.toleranceMg) : axes[axis];
+    adjusted[axis] = reference+delta;
+    magnitudeSquared += float(adjusted[axis])*adjusted[axis];
+    referenceMagnitudeSquared += float(reference)*reference;
+    dot += float(adjusted[axis])*reference;
+  }
+  const float magnitude = std::sqrt(magnitudeSquared);
+  const float referenceMagnitude = config.referenceValid ? std::sqrt(referenceMagnitudeSquared) : 1000.f;
+  result.intensityMg = std::fabs(magnitude-referenceMagnitude);
   if (previous) {
     const float dx=float(x-previous[0]), dy=float(y-previous[1]), dz=float(z-previous[2]);
     result.intensityMg = std::max(result.intensityMg, std::sqrt(dx*dx+dy*dy+dz*dz));
   }
   if (result.intensityMg > config.movementMg) { result.orientation = Orientation::Moving; return result; }
-  if (config.uprightAxis < 0 || config.uprightAxis > 2 || magnitude < 500) return result;
-  const float cosAngle = std::max(-1.f, std::min(1.f, config.uprightSign*axes[config.uprightAxis]/magnitude));
+  if (!config.referenceValid || magnitude < 500 || referenceMagnitude < 500) return result;
+  const float cosAngle = std::max(-1.f, std::min(1.f, dot/(magnitude*referenceMagnitude)));
   result.tiltDeg = std::acos(cosAngle)*180.f/3.14159265f;
-  result.orientation = result.tiltDeg <= config.uprightDeg ? Orientation::Upright :
+  const bool outsideTolerance = adjusted[0] != config.reference[0] ||
+    adjusted[1] != config.reference[1] || adjusted[2] != config.reference[2];
+  result.orientation = !outsideTolerance ? Orientation::Upright :
     result.tiltDeg >= config.invertedDeg ? Orientation::Inverted :
     result.tiltDeg >= config.horizontalDeg ? Orientation::Horizontal : Orientation::Tilted;
   return result;

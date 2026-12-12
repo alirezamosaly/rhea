@@ -176,10 +176,10 @@
 
               <details class="device-section">
                 <summary>Beschleunigungssensor ausrichten</summary>
-                <p>Dieser Ablauf ist unabhängig von der Füllstandskalibrierung und verändert keine Füllstandsmesspunkte. Flasche aufrecht auf eine ebene Fläche stellen, einige Sekunden ruhig halten und dann die Ausrichtung erfassen.</p>
+                <p>Dieser Ablauf ist unabhängig von der Füllstandskalibrierung und verändert keine Füllstandsmesspunkte. Flasche aufrecht auf eine ebene Fläche stellen und einige Sekunden halten. Die gemittelten Beschleunigungswerte werden auch ohne eindeutige Einzelachse als Referenz gespeichert; Sensorrauschen innerhalb ±25 mg wird bei der Neigungserkennung ignoriert.</p>
                 <p id="motion-alignment-status" role="status">Ausrichtung wird beim Verbinden geladen.</p>
                 <div class="device-actions"><button type="button" class="button-secondary" id="motion-align" data-ble-command disabled>Ausrichtung erfassen &amp; speichern</button></div>
-                <p>Die Ausrichtung wird nur übernommen, wenn die Beschleunigungswerte stabil sind und eine eindeutige vertikale X-, Y- oder Z-Achse zeigen. Die Einstellung wird dauerhaft in der Flasche gespeichert.</p>
+                <p>Die Referenz wird dauerhaft in der Flasche gespeichert. Für eine zuverlässige Neigungserkennung die Flasche beim Erfassen ruhig halten.</p>
               </details>
 
               <details class="device-section" id="bottle-light-settings">

@@ -52,13 +52,16 @@ void run(unsigned cycles=80) { for (unsigned i=0;i<cycles;++i) { fake::now+=100;
 int main() {
   rhea::begin();
   command("PING","PONG");
-  command("MOTION ALIGN 0 1","ERR MOTION SENSOR");
-  command("MOTION ALIGN 3 1","ERR MOTION ALIGN");
+  command("MOTION ALIGN 0 0 1000","ERR MOTION SENSOR");
+  command("MOTION ALIGN 3000 0 1000","ERR MOTION ALIGN");
   fake::motionSensor=true;
-  command("MOTION ALIGN 2 -1","OK MOTION");
-  command("STATUS","MOTION AXIS 2 -1");
+  command("MOTION ALIGN 630 -590 510","OK MOTION");
+  command("STATUS","MOTION X 630");
+  check(has("MOTION Y -590") && has("MOTION Z 510") && has("MOTION READY"));
   rhea::Storage motionSettings; check(motionSettings.begin("123456789ABC"));
-  check(motionSettings.data().motionAxis==2 && motionSettings.data().motionSign==-1);
+  check(motionSettings.data().motionReference[0]==630 &&
+        motionSettings.data().motionReference[1]==-590 &&
+        motionSettings.data().motionReference[2]==510);
   command("FILTER MEDIAN 4","ERR FILTER");
   command("FILTER MEDIAN 5","OK FILTER MEDIAN");
   command("FILTER AVERAGE 10","OK FILTER AVERAGE");
@@ -96,7 +99,7 @@ int main() {
   command("RAW INTERVAL 99","ERR RAW INTERVAL");
   command("CAL SAVE","ERR CAL MODEL");
   command("CAL START","OK CAL START");
-  command("MOTION ALIGN 0 1","ERR MOTION STATE");
+  command("MOTION ALIGN 0 0 1000","ERR MOTION STATE");
   command("CAL POINT 200","ERR CAL ORDER");
   for (unsigned ml : {0,200,400,600,800,1000}) {
     fake::volume=ml;
@@ -106,7 +109,8 @@ int main() {
   command("CAL SAVE","OK CAL SAVE"); run();
   rhea::Storage inspect; check(inspect.begin("123456789ABC")); check(inspect.data().calibration.count==6);
   check(inspect.data().electrodeCalibration.dryValid && inspect.data().electrodeCalibration.wetValid);
-  check(inspect.data().motionAxis==2 && inspect.data().motionSign==-1);
+  check(inspect.data().motionReference[0]==630 && inspect.data().motionReference[1]==-590 &&
+        inspect.data().motionReference[2]==510);
   command("CAL START","OK CAL START"); command("CAL ABORT","OK CAL ABORT"); command("CAL STATUS","CAL READY"); run();
   fake::volume=600; run();
   check(inspect.begin("123456789ABC") && inspect.data().eventCount==1);

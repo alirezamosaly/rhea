@@ -3,12 +3,12 @@
 #define ENABLE_LED_RING 1
 #endif
 #ifndef ENABLE_MMA8451
-#define ENABLE_MMA8451 0
+#define ENABLE_MMA8451 1
 #endif
 
 // CUQ WS2812 ring: 16 LEDs, data input connected to XIAO D10.
 #define LED_COUNT 16
-#define LED_PIN D4
+#define LED_PIN D0
 #define LED_INITIAL_BRIGHTNESS 30
 #define MMA_ADDRESS 0x1D
 #define MMA_INTERVAL_MS 100
@@ -17,7 +17,7 @@
 #define MPR_ADDRESS 0x5A
 #define I2C_SDA_PIN D7
 #define I2C_SCL_PIN D8
-#define LED_BRIGHTNESS_LIMIT 64
+#define LED_BRIGHTNESS_LIMIT 255
 // Bump after changing electrodes, wiring or the calibration representation.
 #define HARDWARE_REVISION 2
 // -1: installation direction not yet known. 0=X, 1=Y, 2=Z.

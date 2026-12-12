@@ -82,7 +82,7 @@ export function parseFirmwareMessage(text) {
   if (/^ERR [A-Z0-9 .]+$/.test(text)) return { type: "firmware-error", text };
   if (/^MODEL (ANALOG|BINARY|COMBINED)$/.test(text)) return { type: 'status', text };
   if (/^LAYOUT (WARN|NO WARNING)$/.test(text)) return { type: 'status', text };
-  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|MOTION UNSET|MOTION AXIS [0-2] -?1|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|SAMPLE \d+|FILTER \d+ \d+|DEBOUNCE \d+|TOUCH \d+ \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
+  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|MOTION UNSET|MOTION READY|MOTION [XYZ] -?\d{1,4}|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|SAMPLE \d+|FILTER \d+ \d+|DEBOUNCE \d+|TOUCH \d+ \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
   if (/^(R,|D,|F,|V,|E,|T,|ID |Q |CAL POINT )/.test(text)) return { type: "invalid", error: "Ungültiges Datenpaket.", text };
 
   const touch = TOUCH_EVENT.exec(text);

@@ -75,12 +75,15 @@ void reportStatus() {
   ble::emit(hardware::sensorReady() ? "MPR READY" : "MPR ERROR");
   ble::emit(ENABLE_LED_RING ? "LED HARDWARE ON" : "LED DRY RUN");
   ble::emit(ENABLE_MMA8451 ? (hardware::motionReady() ? "MMA READY" : "MMA ERROR") : "MMA OFF");
-  if (storage.data().motionAxis < 0) ble::emit("MOTION UNSET");
+  if (!storage.data().motionReferenceValid) ble::emit("MOTION UNSET");
   else {
-    char alignment[21];
-    snprintf(alignment, sizeof(alignment), "MOTION AXIS %d %d",
-      int(storage.data().motionAxis), int(storage.data().motionSign));
-    ble::emit(alignment);
+    const char* labels[] = {"MOTION X", "MOTION Y", "MOTION Z"};
+    for (size_t axis = 0; axis < 3; ++axis) {
+      char alignment[21];
+      snprintf(alignment, sizeof(alignment), "%s %d", labels[axis], int(storage.data().motionReference[axis]));
+      ble::emit(alignment);
+    }
+    ble::emit("MOTION READY");
   }
   emitNumber("LED COUNT", LED_COUNT);
   const auto& s = storage.data().settings;
@@ -175,14 +178,19 @@ void handleCommand(const char* s) {
   if (!strcmp(s, "STATE")) { reportState(); return; }
   if (!strcmp(s, "VOLUME")) { reportVolume(); return; }
   if (!strcmp(s, "CAL STATUS")) { reportCalibration(); return; }
-  long alignment[2]{};
-  if (numbers(s, "MOTION ALIGN ", alignment, 2)) {
+  long alignment[3]{};
+  if (numbers(s, "MOTION ALIGN ", alignment, 3)) {
     if (calibrating || capturing || endpointCapture) { ble::emit("ERR MOTION STATE"); return; }
-    if (alignment[0] < 0 || alignment[0] > 2 || (alignment[1] != -1 && alignment[1] != 1)) {
+    for (long axis : alignment) if (axis < -2000 || axis > 2000) {
+      ble::emit("ERR MOTION ALIGN"); return;
+    }
+    const float magnitudeSquared = float(alignment[0])*alignment[0] +
+      float(alignment[1])*alignment[1] + float(alignment[2])*alignment[2];
+    if (magnitudeSquared < 500.f*500 || magnitudeSquared > 1500.f*1500) {
       ble::emit("ERR MOTION ALIGN"); return;
     }
     if (!hardware::motionReady()) { ble::emit("ERR MOTION SENSOR"); return; }
-    if (!storage.motionAlignment(int8_t(alignment[0]), int8_t(alignment[1]))) {
+    if (!storage.motionAlignment(int16_t(alignment[0]), int16_t(alignment[1]), int16_t(alignment[2]))) {
       ble::emit("ERR STORAGE"); return;
     }
     processor.reset(); detector.reset(); motionStill = false; motionStillSince = millis();
@@ -491,8 +499,14 @@ void tick() {
   const uint32_t now = millis(); uptimeMs += uint32_t(now-lastTick); lastTick = now;
   ble::service(now);
   MotionConfig motionConfig;
-  motionConfig.uprightAxis = storage.data().motionAxis;
-  motionConfig.uprightSign = storage.data().motionSign;
+  if (storage.data().motionReferenceValid) {
+    motionConfig.referenceValid = true;
+    for (size_t axis = 0; axis < 3; ++axis) motionConfig.reference[axis] = storage.data().motionReference[axis];
+    motionConfig.toleranceMg = storage.data().motionToleranceMg;
+  } else if (MOTION_UPRIGHT_AXIS >= 0 && MOTION_UPRIGHT_AXIS <= 2) {
+    motionConfig.referenceValid = true;
+    motionConfig.reference[MOTION_UPRIGHT_AXIS] = 1000*MOTION_UPRIGHT_SIGN;
+  }
   motion = hardware::motion(now, motionConfig);
   static uint32_t lastSample = 0, lastRaw = 0, lastReport = 0, lastSaveRetry = 0;
   if (uint32_t(now-lastSample) >= config.sampleIntervalMs) { lastSample = now; sample(now); }

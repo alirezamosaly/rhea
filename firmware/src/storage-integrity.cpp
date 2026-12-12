@@ -10,12 +10,19 @@ uint32_t storageChecksum(const PersistentData& data) {
   return hash;
 }
 bool validPersistentData(const PersistentData& d, const char* id, uint32_t hardware) {
-  if (d.version != 4 || d.hardwareRevision != hardware ||
+  if (d.version != 5 || d.hardwareRevision != hardware ||
       std::memcmp(d.deviceId, id, sizeof(d.deviceId)) ||
       d.checksum != storageChecksum(d) || !validSettings(d.settings) ||
-      d.motionAxis < -1 || d.motionAxis > 2 ||
-      (d.motionSign != -1 && d.motionSign != 1) ||
       !d.nextEventId || d.eventCount > EventCapacity) return false;
+  if (d.motionToleranceMg < 1 || d.motionToleranceMg > 100) return false;
+  if (d.motionReferenceValid) {
+    float magnitude = 0;
+    for (int16_t axis : d.motionReference) {
+      if (axis < -2000 || axis > 2000) return false;
+      magnitude += float(axis)*axis;
+    }
+    if (magnitude < 500.f*500 || magnitude > 1500.f*1500) return false;
+  }
   ProcessingConfig config;
   config.enabledMask = d.calibration.enabledMask;
   if (d.calibration.count && !validateCalibration(d.calibration, config)) return false;
