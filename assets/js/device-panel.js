@@ -36,18 +36,6 @@ export function createDevicePanel({ ble, send }) {
   let acceleration = null, motionReady = false;
   const accelerationSamples = [];
   const motionReference = {};
-  const mprChannels = Array.from({ length: 12 }, () => ({}));
-  function drawMpr() {
-    $('mpr-table').replaceChildren(...mprChannels.map((data, channel) => {
-      const row = document.createElement('tr');
-      for (const value of [channel, data.adc, data.mean, data.baseline, data.air, data.water, data.indicator, data.display]) {
-        const cell = document.createElement('td');
-        cell.textContent = typeof value === 'number' ? value.toLocaleString('de-DE') : value ?? '–';
-        row.append(cell);
-      }
-      return row;
-    }));
-  }
   let model = 'ANALOG';
   const raw = Array(12).fill(null), rawDiagnostics = new Map(), incoming = new Map(), acknowledging = new Set();
   function note(text) { $('sensor-note').textContent = text; }
@@ -138,12 +126,7 @@ export function createDevicePanel({ ble, send }) {
   }
   function handle(message) {
     lastMessageAt = Date.now();
-    if (message.type === 'mpr-channel') {
-      Object.assign(mprChannels[message.channel], message.values);
-      drawMpr();
-    } else if (message.type === 'mpr-config') {
-      $('mpr-config').textContent = `Ladestrom: ${message.cdc} µA · Ladezeit: ${message.cdtUs.toLocaleString('de-DE')} µs · Out-of-Range: ${message.oor === '0000' ? 'kein Fehler' : '0x' + message.oor}`;
-    } else if (message.type === 'device-id') {
+    if (message.type === 'device-id') {
       if (deviceId !== message.id) {
         currentVolume = null; currentQuality = 'UNKNOWN';
         $('sensor-volume').textContent = 'Unbekannt';
@@ -325,7 +308,7 @@ export function createDevicePanel({ ble, send }) {
       $('sensor-volume').textContent = currentVolume ? `ca. ${Math.round(currentVolume.volumeMl/10)*10} ml · veraltet` : 'Unbekannt';
     }
   }, 2000);
-  drawMpr(); drawTable(); counts(); renderEvents(); instruction();
+  drawTable(); counts(); renderEvents(); instruction();
   return {
     handle,
     startCalibration,
@@ -338,9 +321,6 @@ export function createDevicePanel({ ble, send }) {
     disconnected() {
       recorder.stop(); counts(); deviceId = null; version = null; frameMs = null; lastMessageAt = 0;
       incoming.clear(); acknowledging.clear(); raw.fill(null); drawTable();
-      mprChannels.forEach((_, i) => { mprChannels[i] = {}; });
-      drawMpr();
-      $('mpr-config').textContent = 'Noch keine MPR121-Konfiguration empfangen.';
       accelerationSamples.length = 0; acceleration = null; motionReady = false;
       delete motionReference.x; delete motionReference.y; delete motionReference.z;
       $('motion-alignment-status').textContent = 'Verbindung getrennt.';

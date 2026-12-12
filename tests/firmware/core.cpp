@@ -137,7 +137,7 @@ int main() {
   });
   test("dry and wet references are required and independently validate each channel", [&] {
     auto c=electrodes(); check(validateElectrodeCalibration(c,config));
-    c.wetFiltered[5]=799; check(reliableChannels(c,config)==(config.enabledMask & ~(1U<<5)));
+    c.wetFiltered[5]=799; check(!validateElectrodeCalibration(c,config));
     c=electrodes(); c.dryValid=false;
     check(!validateElectrodeCalibration(c,config));
     auto e=estimateVolume(atVolume(500),model(),ElectrodeCalibration{},config,Orientation::Upright);
@@ -183,7 +183,7 @@ int main() {
     f.timestampMs+=50; m=p.update(f,config);
     check(m.debouncedMask==0);
   });
-  test("five-sample mean includes current ADC without overwriting raw data", [&] {
+  test("median and moving-average filters suppress a short pulse", [&] {
     SignalProcessor p; SensorFrame f{}; f.available=true;
     for (size_t i=0;i<Channels;++i) f.baseline[i]=800;
     Measurement m;
@@ -192,7 +192,7 @@ int main() {
     }
     const float settled=m.filtered[0];
     f.filtered[0]=500; f.timestampMs+=50; m=p.update(f,config);
-    check(m.filtered[0]==740 && m.raw.filtered[0]==500 && m.raw.fluctuation[0]==300 && !m.stable);
+    check(std::fabs(m.filtered[0]-settled)<1 && m.raw.fluctuation[0]==300 && !m.stable);
     for (unsigned n=0;n<10;++n) { f.filtered[0]=800; f.timestampMs+=50; m=p.update(f,config); }
     check(std::fabs(m.filtered[0]-settled)<1 && m.raw.fluctuation[0]==0 && !m.stable);
   });

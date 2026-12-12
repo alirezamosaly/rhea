@@ -46,23 +46,7 @@ bool readRegisters(uint8_t address, uint8_t* bytes, uint8_t count) {
 bool initializeMpr() {
   const bool ready = capacitive.begin(MPR_ADDRESS, &Wire);
   if (ready) {
-    uint8_t active;
-    if (!readRegisters(MPR121_ECR, &active, 1) || (active & 15) != Channels) return false;
-    capacitive.writeRegister(MPR121_ECR, 0);
-    auto configure = [](uint8_t reg, uint8_t mask, uint8_t bits) {
-      uint8_t value, actual;
-      if (!readRegisters(reg, &value, 1)) return false;
-      value = (value & ~mask) | bits;
-      capacitive.writeRegister(reg, value);
-      return readRegisters(reg, &actual, 1) && actual == value;
-    };
-    uint8_t state;
-    bool configured = readRegisters(MPR121_ECR, &state, 1) && state == 0 &&
-      configure(MPR121_AUTOCONFIG0, 0x03, 0) && // disable both ACE and ARE
-      configure(MPR121_CONFIG1, 0xff, (MprFfi << 6) | MprCdc) &&
-      configure(MPR121_CONFIG2, 0xff, (MprCdt << 5) | (MprSfi << 3) | MprEsi);
-    capacitive.writeRegister(MPR121_ECR, active);
-    if (!configured || !readRegisters(MPR121_ECR, &state, 1) || state != active) return false;
+    capacitive.setAutoconfig(true);
     capacitive.setThresholds(touchThreshold, releaseThreshold);
     readFailures = 0;
   }
@@ -99,24 +83,18 @@ SensorFrame sample(uint32_t now) {
     if (uint32_t(now-lastRetry) >= 1000) { lastRetry = now; mprReady = initializeMpr(); }
     return result;
   }
-  uint8_t touch[4], baseline[12], ecr;
-  bool readOk = readRegisters(MPR121_ECR, &ecr, 1) && (ecr&15) == Channels &&
-    readRegisters(0, touch, 4) && readRegisters(0x1e, baseline, 12);
-  for (size_t i = 0; readOk && i < Channels; ++i) {
-    result.filtered[i] = capacitive.filteredData(i);
-    // BusIO returns -1 on failure (0xffff after conversion), outside ADC range.
-    readOk = result.filtered[i] <= 1023;
-  }
+  uint8_t touch[2], filtered[24], baseline[12], ecr;
+  const bool readOk = readRegisters(0x5e, &ecr, 1) && (ecr&15) == Channels &&
+    readRegisters(0, touch, 2) && readRegisters(4, filtered, 24) && readRegisters(0x1e, baseline, 12);
   if (!readOk) {
     if (++readFailures >= 3) { mprReady = false; lastRetry = now; }
     return result;
   }
   readFailures = 0;
-  result.outOfRange = uint16_t(touch[3]) << 8 | touch[2];
-  result.available = !(result.outOfRange || (touch[1] & 0x80));
+  result.available = true;
   result.touchMask = (uint16_t(touch[1]) << 8 | touch[0]) & 0xfff;
   for (size_t i = 0; i < Channels; ++i) {
-    // Baseline is only telemetry; never substitute it for an endpoint.
+    result.filtered[i] = uint16_t(filtered[2*i+1]) << 8 | filtered[2*i];
     result.baseline[i] = uint16_t(baseline[i]) << 2;
   }
   return result;

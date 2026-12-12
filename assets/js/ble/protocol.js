@@ -35,24 +35,6 @@ export function parseFirmwareMessage(text) {
 
   const light = parseLightStatus(text);
   if (light) return light;
-  const mpr = /^MPR (\d{1,2}) ([1-7]) ([0-9A-F]{4})$/.exec(text);
-  if (mpr && +mpr[1] >= 1 && +mpr[1] <= 63)
-    return { type: 'mpr-config', cdc: +mpr[1], cdtUs: 0.5 * 2 ** (+mpr[2] - 1), oor: mpr[3], text };
-  const adc = /^D (\d{1,2}) (\d{1,4}) (\d{1,4}) (\d{1,4})$/.exec(text);
-  if (adc && +adc[1] < 12 && +adc[2] <= 1023 && +adc[3] <= 1023 && +adc[4] <= 1020)
-    return { type: 'mpr-channel', channel: +adc[1], values: { adc: +adc[2], mean: +adc[3], baseline: +adc[4] }, text };
-  const ref = /^REF (\d{1,2}) (-1|\d{1,4}) (-1|\d{1,4})$/.exec(text);
-  if (ref && +ref[1] < 12 && +ref[2] <= 1023 && +ref[3] <= 1023)
-    return { type: 'mpr-channel', channel: +ref[1], values: { air: +ref[2] < 0 ? null : +ref[2], water: +ref[3] < 0 ? null : +ref[3] }, text };
-  const indicator = /^W (\d{1,2}) (-?\d+\.\d{2}) (\d\.\d{2})$/.exec(text);
-  if (indicator && +indicator[1] < 12 && +indicator[3] <= 1)
-    return { type: 'mpr-channel', channel: +indicator[1], values: { indicator: +indicator[2], display: +indicator[3] }, text };
-  const unavailable = /^(ADC|W) (\d{1,2}) (INVALID|NOREF)$/.exec(text);
-  if (unavailable && +unavailable[2] < 12) {
-    const values = unavailable[1] === 'ADC' ? { adc: null, mean: null, baseline: null, indicator: null, display: null }
-      : { indicator: unavailable[3] === 'INVALID' ? 'Ungültig' : 'Referenz fehlt / zu schwach', display: null };
-    return { type: 'mpr-channel', channel: +unavailable[2], values, text };
-  }
   const id = /^ID ([0-9A-F]{12})$/i.exec(text);
   if (id) return { type: "device-id", id: id[1].toUpperCase(), text };
   const frame = /^F,([0-9A-F]{8})$/i.exec(text);

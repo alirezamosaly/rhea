@@ -241,10 +241,6 @@
                 <div class="device-fields"><label>Experimentelles Messmodell<select id="sensor-model"><option value="ANALOG">Analog</option><option value="BINARY">Binär</option><option value="COMBINED">Kombiniert</option></select></label><button type="button" class="button-secondary" id="sensor-model-send" data-ble-command disabled>Messmodell vergleichen</button></div>
                 <label><span><input id="raw-upright" type="checkbox"> Aufrechte und ruhige Lage selbst geprüft</span></label>
                 <p id="raw-count" role="status">0 / 12.000 Messwerte · Aufnahme aus</p>
-                <h4>Kapazitive Füllstandsmessung</h4>
-                <p>Während der Aufzeichnung aktualisiert die Flasche die Kanäle nacheinander. ADC-Werte sind keine pF. Die Baseline dient nur zur Diagnose. Der Wasserindikator vergleicht den Mittelwert mit den festen Luft- und Wasserreferenzen; er ist kein Volumenanteil.</p>
-                <p id="mpr-config">Noch keine MPR121-Konfiguration empfangen.</p>
-                <div class="sensor-table-wrap"><table class="sensor-table"><caption>Zuletzt empfangene Elektrodendiagnose</caption><thead><tr><th>Kanal</th><th>ADC</th><th>Mittelwert</th><th>Baseline</th><th>Luftreferenz</th><th>Wasserreferenz</th><th>Indikator (unbegrenzt)</th><th>Anzeige (0–1)</th></tr></thead><tbody id="mpr-table"></tbody></table></div>
                 <div class="sensor-table-wrap"><table class="sensor-table"><caption>Letzte Rohwerte pro Kanal</caption><thead><tr><th>Kanal</th><th>Filtered</th><th>Baseline</th><th>Differenz</th><th>Schwankung</th><th>Touch</th></tr></thead><tbody id="raw-table"></tbody></table></div>
                 <div class="device-actions"><button class="button-secondary" id="ble-log-export" type="button">Protokoll als TXT speichern</button><button class="button-secondary" id="ble-log-newer" type="button" hidden>Neueste Einträge anzeigen</button><button class="button-secondary" id="ble-log-older" type="button" hidden>Ältere Einträge anzeigen</button></div>
                 <p class="ble-data-note">Das Protokoll speichert Firmwaremeldungen und App-Aktionen für 24 Stunden lokal im Browser. Die Anzeige lädt jeweils bis zu 500 Einträge; ältere Einträge lassen sich seitenweise aufrufen. Rohmessreihen werden separat als CSV exportiert.</p>
@@ -395,11 +391,11 @@
 
             <section class="card">
               <div class="card-heading"><h2>Abfrage- und Filterparameter</h2></div>
-              <p>Die Firmware startet mit FFI 18, SFI 10 und ESI 8 ms. Die folgenden Parameter betreffen die weitere Verarbeitung. Änderungen am Abfrageintervall oder Filterfenster machen die Kalibrierung der verbundenen Flasche ungültig. Im Simulationsmodus bleiben Änderungen lokal.</p>
+              <p>Die Testwerte sind editierbar. Im Simulationsmodus bleiben sie lokal; im Live-Modus werden sie über BLE an die Firmware gesendet.</p>
               <div class="device-fields">
-                <label for="sim-sample-interval">Abfrageintervall (ms)<input id="sim-sample-interval" type="number" min="50" max="1000" value="100"></label>
-                <label for="sim-median-window">Medianfenster (1 = aus)<input id="sim-median-window" type="number" min="1" max="9" step="2" value="1"></label>
-                <label for="sim-average-window">Mittelwertfenster<input id="sim-average-window" type="number" min="1" max="10" value="5"></label>
+                <label for="sim-sample-interval">Abfrageintervall (ms)<input id="sim-sample-interval" type="number" min="50" max="1000" value="50"></label>
+                <label for="sim-median-window">Medianfenster (ungerade)<input id="sim-median-window" type="number" min="1" max="9" step="2" value="5"></label>
+                <label for="sim-average-window">Mittelwertfenster<input id="sim-average-window" type="number" min="1" max="10" value="10"></label>
                 <label for="sim-debounce">Debounce (ms)<input id="sim-debounce" type="number" min="100" max="1000" value="400"></label>
                 <label for="sim-touch-threshold">Touch-Schwelle<input id="sim-touch-threshold" type="number" min="1" max="255" value="12"></label>
                 <label for="sim-release-threshold">Release-Schwelle<input id="sim-release-threshold" type="number" min="0" max="255" value="6"></label>

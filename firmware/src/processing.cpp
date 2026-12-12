@@ -22,13 +22,13 @@ Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingCo
   result.valid = frame.available && config.enabledMask;
   for (size_t i = 0; i < Channels; ++i) {
     if (!(config.enabledMask & (1U << i))) continue;
-    if (frame.filtered[i] > 1023) result.valid = false;
+    if (frame.filtered[i] > 1023 || frame.baseline[i] > 1020) result.valid = false;
   }
   if (!result.valid) { reset(); return result; }
   const uint8_t medianWindow = config.medianWindow >= 1 && config.medianWindow <= 9 &&
     config.medianWindow % 2 ? config.medianWindow : 5;
   const uint8_t averageWindow = config.averageWindow >= 1 && config.averageWindow <= 10 ?
-    config.averageWindow : 5;
+    config.averageWindow : 10;
   for (size_t i = 0; i < Channels; ++i) rawHistory_[i][historyIndex_] = frame.filtered[i];
   if (historyCount_ < 10) ++historyCount_;
   const bool windowsReady = historyCount_ >= medianWindow && historyCount_ >= averageWindow;
@@ -40,7 +40,7 @@ Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingCo
     uint16_t values[9]{};
     const uint8_t medianCount = std::min(historyCount_, medianWindow);
     for (uint8_t n = 0; n < medianCount; ++n) {
-      const uint8_t index = uint8_t((historyIndex_ + 10 - n) % 10);
+      const uint8_t index = uint8_t((historyIndex_ + 10 - 1 - n) % 10);
       values[n] = rawHistory_[i][index];
     }
     std::sort(values, values + medianCount);
@@ -56,11 +56,11 @@ Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingCo
     const uint16_t filtered = uint16_t((sum + averageCount/2) / averageCount);
     uint16_t minimum = UINT16_MAX, maximum = 0;
     for (uint8_t n = 0; n < averageCount; ++n) {
-      const uint8_t index = uint8_t((historyIndex_ + 10 - n) % 10);
+      const uint8_t index = uint8_t((historyIndex_ + 10 - 1 - n) % 10);
       minimum = std::min(minimum, rawHistory_[i][index]);
       maximum = std::max(maximum, rawHistory_[i][index]);
     }
-    // Keep the original ADC reading in raw for diagnostics and capture.
+    result.raw.filtered[i] = filtered;
     result.raw.fluctuation[i] = uint16_t(maximum - minimum);
     result.filtered[i] = float(filtered);
     if (!(config.enabledMask & bit)) continue;
@@ -81,6 +81,7 @@ Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingCo
     } else if (uint32_t(frame.timestampMs - touchSince_[i]) >= config.debounceMs) {
       if (touched) mask_ |= bit; else mask_ &= uint16_t(~bit);
       touchPendingMask_ &= uint16_t(~bit);
+      quiet = false;
     }
   }
   historyIndex_ = uint8_t((historyIndex_ + 1) % 10);
@@ -102,9 +103,6 @@ Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingCo
   return result;
 }
 
-float CalibrationCapture::noise(size_t channel) const {
-  return count_ > 1 ? std::sqrt(m2_[channel] / (count_ - 1)) : 0;
-}
 void CalibrationCapture::start(uint16_t volumeMl) {
   *this = CalibrationCapture{}; volumeMl_ = volumeMl;
 }
@@ -155,15 +153,6 @@ bool validateCalibration(const Calibration& calibration, const ProcessingConfig&
   }
   return true;
 }
-uint16_t reliableChannels(const ElectrodeCalibration& calibration, const ProcessingConfig& config) {
-  uint16_t mask = 0;
-  if (!calibration.dryValid || !calibration.wetValid) return mask;
-  for (size_t i = 0; i < Channels; ++i) {
-    const float span = std::fabs(calibration.wetFiltered[i] - calibration.dryFiltered[i]);
-    if (span >= std::max(config.minSeparation, 3.f * calibration.noise[i])) mask |= 1U << i;
-  }
-  return mask & config.enabledMask;
-}
 bool validateElectrodeCalibration(const ElectrodeCalibration& calibration,
                                   const ProcessingConfig& config, bool requireBoth) {
   if (calibration.enabledMask != config.enabledMask || !config.enabledMask ||
@@ -177,8 +166,10 @@ bool validateElectrodeCalibration(const ElectrodeCalibration& calibration,
         calibration.wetFiltered[i] < 0 || calibration.wetFiltered[i] > 1023 ||
         !std::isfinite(calibration.noise[i]) || calibration.noise[i] < 0 ||
         calibration.noise[i] > config.noiseLimit)) return false;
+    if (requireBoth && std::fabs(calibration.wetFiltered[i]-calibration.dryFiltered[i]) <
+        config.minSeparation) return false;
   }
-  return !requireBoth || reliableChannels(calibration, config);
+  return true;
 }
 Estimate estimateVolume(const Measurement& measurement, const Calibration& calibration,
                         const ElectrodeCalibration& electrodes, const ProcessingConfig& config,
@@ -193,15 +184,14 @@ Estimate estimateVolume(const Measurement& measurement, const Calibration& calib
       !validateElectrodeCalibration(electrodes, config)) return result;
   float best = INFINITY, nextDistance[MaxCalibrationPoints]{}, volumes[MaxCalibrationPoints]{};
   size_t bestSegment = 0;
-  const uint16_t reliable = reliableChannels(electrodes, config);
   unsigned enabledChannels = 0;
-  for (size_t i = 0; i < Channels; ++i) if (reliable & (1U << i)) ++enabledChannels;
+  for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) ++enabledChannels;
   const float minimumDenominator = config.minFeatureSeparation*config.minFeatureSeparation*enabledChannels;
   for (size_t p = 0; p + 1 < calibration.count; ++p) {
     float numerator = 0, denominator = 0, a[Channels]{}, b[Channels]{}, x[Channels]{};
     const auto& first = calibration.points[p];
     const auto& second = calibration.points[p+1];
-    for (size_t i = 0; i < Channels; ++i) if (reliable & (1U << i)) {
+    for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) {
       const float span = electrodes.wetFiltered[i]-electrodes.dryFiltered[i];
       a[i] = (first.filtered[i]-electrodes.dryFiltered[i])/span;
       b[i] = (second.filtered[i]-electrodes.dryFiltered[i])/span;
@@ -212,7 +202,7 @@ Estimate estimateVolume(const Measurement& measurement, const Calibration& calib
     const float t = std::max(0.f, std::min(1.f, numerator/denominator));
     float predicted[Channels]{};
     for (size_t i = 0; i < Channels; ++i) predicted[i] = a[i] + t*(b[i]-a[i]);
-    nextDistance[p] = rmsDistance(predicted, x, reliable);
+    nextDistance[p] = rmsDistance(predicted, x, config.enabledMask);
     volumes[p] = first.volumeMl + t*(second.volumeMl-first.volumeMl);
     if (nextDistance[p] >= best) continue;
     best = nextDistance[p]; bestSegment = p;
