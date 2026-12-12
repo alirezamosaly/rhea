@@ -33,6 +33,7 @@ Ein erfolgreicher GATT-Write allein bestätigt keine Befehlsausführung.
 | `V UNKNOWN` | Kein darstellbarer letzter Füllstand |
 | `Q ESTIMATED` | Qualität; weitere Werte: UNSTABLE, UNKNOWN, SENSOR_ERROR, CAL_REQUIRED |
 | `POSE 0` | 0 unbekannt, 1 aufrecht, 2 geneigt, 3 horizontal, 4 umgedreht, 5 bewegt |
+| `MOTION UNSET` / `MOTION AXIS 2 -1` | Keine Ausrichtung gespeichert bzw. vertikale Achse Z mit negativem Vorzeichen |
 | `E,00000001,U,200` | Ereignis-ID als acht Hexzeichen; U=unsichere Entnahme, R=Nachfüllung; ml |
 | `T,00000001,6B0E4E80` | Dieselbe ID und Unixsekunden als Hex; 00000000 bedeutet unbekannt |
 | `CAL POINT 200` | Aufnahme des 200-ml-Punkts erfolgreich abgeschlossen |
@@ -81,6 +82,7 @@ bleibt im CSV leer und die Schwankungsspalte bleibt leer.
 | `CAL ABORT` | Entwurf verwerfen, altes Modell erhalten; `OK CAL ABORT` |
 | `CAL RESET` | Aktive Kalibrierung löschen; `OK CAL RESET` |
 | `CAL VERIFY` | Stabilen Sensorstand nach Unterbrechung bestätigen; `OK CAL VERIFY` |
+| `MOTION ALIGN axis sign` | Vertikale Sensorachse 0=X, 1=Y, 2=Z und Vorzeichen −1/+1 speichern; MMA8451 muss aktiv sein; `OK MOTION` |
 | `TIME n` | Unixsekunden 2020..2099; `OK TIME` |
 | `ZONE n` | UTC-Versatz −840..840 Minuten; `OK ZONE` |
 | `GOAL n` | Benutzerziel 250..6000 ml; `OK GOAL` |

@@ -50,6 +50,18 @@ struct PersistentDataV2 {
   bool eventGap=false;
   uint32_t checksum=0;
 };
+struct PersistentDataV3 {
+  uint32_t version=3, hardwareRevision=0, generation=0;
+  char deviceId[13]{};
+  Calibration calibration{};
+  ElectrodeCalibration electrodeCalibration{};
+  UserSettings settings{};
+  BottleEvent events[EventCapacity]{};
+  uint32_t nextEventId=1, progressDay=0, confirmedTodayMl=0;
+  uint8_t eventCount=0;
+  bool eventGap=false;
+  uint32_t checksum=0;
+};
 template<class Record>
 void setChecksum(Record& record) {
   const auto* bytes=reinterpret_cast<const unsigned char*>(&record);
@@ -341,7 +353,7 @@ int main() {
       }
       fake::nvs.clear(); fake::nvs[original.generation&1 ? "slot1" : "slot0"]=bytes;
       Storage migrated; check(migrated.begin("123456789ABC") && !migrated.recoveredInvalidData());
-      check(migrated.data().version==3 && migrated.data().calibration.count==6);
+      check(migrated.data().version==4 && migrated.data().calibration.count==6);
       check(migrated.data().settings.red==42 && migrated.data().settings.ledOn);
       if (oldSettingsSize==24) check(migrated.data().settings.ledPattern==UserSettings::LedPattern::Comet && migrated.data().settings.effectSpeed==170);
       check(!migrated.data().settings.touchFeedback && migrated.data().settings.reminderLight.pattern==3);
@@ -366,8 +378,33 @@ int main() {
     fake::nvs.clear(); fake::nvs[current.generation&1 ? "slot1" : "slot0"]=
       std::vector<unsigned char>(bytes,bytes+sizeof(old));
     Storage migrated; check(migrated.begin("123456789ABC"));
-    check(migrated.data().version==3 && migrated.data().calibration.count==6);
+    check(migrated.data().version==4 && migrated.data().calibration.count==6);
     check(migrated.data().eventCount==1 && !migrated.data().electrodeCalibration.dryValid);
+  });
+  test("version three records migrate without losing calibration or events", [&] {
+    fake::nvs.clear(); Storage source; check(source.begin("123456789ABC"));
+    check(source.calibration(model())); BottleEvent event; event.amountMl=100; check(source.append(event));
+    const auto& current=source.data();
+    PersistentDataV3 old{}; old.hardwareRevision=current.hardwareRevision; old.generation=current.generation;
+    std::memcpy(old.deviceId,current.deviceId,sizeof(old.deviceId)); old.calibration=current.calibration;
+    old.electrodeCalibration=current.electrodeCalibration; old.settings=current.settings;
+    std::memcpy(old.events,current.events,sizeof(old.events)); old.nextEventId=current.nextEventId;
+    old.progressDay=current.progressDay; old.confirmedTodayMl=current.confirmedTodayMl;
+    old.eventCount=current.eventCount; old.eventGap=current.eventGap; setChecksum(old);
+    const auto* bytes=reinterpret_cast<const unsigned char*>(&old);
+    fake::nvs.clear(); fake::nvs[current.generation&1 ? "slot1" : "slot0"]=
+      std::vector<unsigned char>(bytes,bytes+sizeof(old));
+    Storage migrated; check(migrated.begin("123456789ABC"));
+    check(migrated.data().version==4 && migrated.data().calibration.count==6);
+    check(migrated.data().eventCount==1 && migrated.data().motionAxis==MOTION_UPRIGHT_AXIS);
+  });
+  test("motion alignment persists independently of fill calibration", [&] {
+    fake::nvs.clear(); Storage storage; check(storage.begin("123456789ABC"));
+    check(!storage.motionAlignment(3,1) && !storage.motionAlignment(1,0));
+    check(storage.motionAlignment(2,-1));
+    Storage reboot; check(reboot.begin("123456789ABC"));
+    check(reboot.data().motionAxis==2 && reboot.data().motionSign==-1);
+    check(reboot.data().calibration.count==0);
   });
   test("persistent restart, full buffer, ACK retries and failed writes", [&] {
     fake::nvs.clear(); Storage s; check(s.begin("123456789ABC")); check(s.calibration(model()));

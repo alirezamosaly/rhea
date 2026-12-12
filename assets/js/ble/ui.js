@@ -210,6 +210,7 @@ import { lightCommand } from './lights.js';
     disconnectButton.disabled = !connected || busy;
     pingButton.disabled = !connected || busy;
     commandButtons.forEach(button => { button.disabled = !connected || busy; });
+    $("#motion-align").disabled = !connected || busy || !panel.canAlignMotion();
   }
 
   function setStatus(message, tone = "") {
@@ -233,6 +234,7 @@ import { lightCommand } from './lights.js';
     window.dispatchEvent(new CustomEvent('rhea-bottle-debug-message', { detail: message }));
     commands.handle(message);
     panel.handle(message);
+    updateButtons();
     if (message.type === 'light-capability') {
       lightSupported = true;
       $('#led-config-note').textContent = 'Lichtfunktionen verfügbar. Sensoren 0–11 haben eigene Farben und Ringpositionen; berührte Sensoren leuchten bis zum Loslassen. Ruhezeiten und „Aus“ haben Vorrang.';

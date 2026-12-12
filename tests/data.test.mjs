@@ -4,7 +4,7 @@ import { createDeviceStore } from '../assets/js/device-store.js';
 import { migrateHydration, mergeBottleDrink, dayTotal, todayKey, daysBetween } from '../assets/js/hydration.js';
 import { createRecorder, toCsv, toTextLog, MAX_SAMPLES } from '../assets/js/diagnostics.js';
 import { isProtocolEntryRecent, PROTOCOL_PAGE_SIZE, PROTOCOL_RETENTION_MS, createProtocolLogStore } from '../assets/js/protocol-log.js';
-import { calibrationPoints } from '../assets/js/device-panel.js';
+import { calibrationPoints, motionAlignment } from '../assets/js/device-panel.js';
 const event = { deviceId: 'ABCDEF123456', id: '00000001', kind: 'removal', amountMl: 200, epochSeconds: null };
 function memory() { const data=new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value) }; }
 
@@ -43,6 +43,13 @@ test('legacy data migrates without removing records; demo data does not advance 
 test('calibration steps validate total volume and permit finer experimental spacing', () => {
   assert.equal(calibrationPoints('0,100,200,300,400,500,600,700,800,900,1000').length,11);
   for (const text of ['200,1000','0,200,200,1000','0,1001','0,no,1000','0,200']) assert.throws(()=>calibrationPoints(text));
+});
+test('motion alignment requires recent stable gravity on one vertical axis', () => {
+  const samples = Array.from({ length: 10 }, (_, index) => ({ x: 20, y: -15, z: 995, receivedAt: 1000 + index * 100 }));
+  assert.deepEqual(motionAlignment(samples, 2000), { axis: 2, sign: 1 });
+  assert.throws(() => motionAlignment(samples, 3000), /Beschleunigungsdaten fehlen/);
+  assert.throws(() => motionAlignment(samples.map((sample, index) => ({ ...sample, z: index % 2 ? 800 : 1000 })), 2000), /bewegt/);
+  assert.throws(() => motionAlignment(samples.map(sample => ({ ...sample, x: 650, z: 750 })), 2000), /vertikale Sensorachse/);
 });
 test('CSV quotes user labels, protects spreadsheet formulas and limits memory', () => {
   const csv=toCsv([{session:'=HYPERLINK("x")',delta:-12,empty:null}]);

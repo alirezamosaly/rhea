@@ -9,6 +9,22 @@ export function calibrationPoints(text) {
   }
   return points;
 }
+export function motionAlignment(samples, now = Date.now()) {
+  const recent = samples.filter(sample => now - sample.receivedAt <= 1500);
+  if (recent.length < 8) throw new Error('Beschleunigungsdaten fehlen. Flasche verbunden und einige Sekunden ruhig halten.');
+  const axes = ['x', 'y', 'z'].map(axis => recent.map(sample => sample[axis]));
+  if (axes.some(values => Math.max(...values) - Math.min(...values) > 80)) {
+    throw new Error('Flasche bewegt sich noch. Aufrecht und ruhig halten und erneut versuchen.');
+  }
+  const means = axes.map(values => values.reduce((sum, value) => sum + value, 0) / values.length);
+  const magnitude = Math.hypot(...means);
+  const axis = means.reduce((best, value, index) => Math.abs(value) > Math.abs(means[best]) ? index : best, 0);
+  const otherMagnitude = Math.hypot(...means.filter((_, index) => index !== axis));
+  if (magnitude < 800 || magnitude > 1200 || otherMagnitude / Math.abs(means[axis]) > Math.tan(15 * Math.PI / 180)) {
+    throw new Error('Keine eindeutige vertikale Sensorachse. Flasche gerade aufrecht stellen und erneut versuchen.');
+  }
+  return { axis, sign: means[axis] < 0 ? -1 : 1 };
+}
 const QUALITY = { ESTIMATED: 'Kalibrierte Schätzung · experimentell', UNSTABLE: 'Messung instabil', UNKNOWN: 'Messung nicht eindeutig', SENSOR_ERROR: 'Sensorfehler', CAL_REQUIRED: 'Kalibrierung erforderlich' };
 const POSES = ['Lage unbekannt', 'Aufrecht', 'Geneigt', 'Horizontal', 'Umgedreht', 'In Bewegung'];
 
@@ -19,7 +35,8 @@ export function createDevicePanel({ ble, send }) {
   let deviceId = null, version = null, draft = null, capturing = false, capturingIndex = 0;
   let currentVolume = null, currentQuality = 'UNKNOWN', pose = 0, frameMs = null, calibration = 'Unbekannt';
   let lastMessageAt = 0, tableTimer = null, captureMetadata = null;
-  let acceleration = null;
+  let acceleration = null, motionReady = false;
+  const accelerationSamples = [];
   let model = 'ANALOG';
   const raw = Array(12).fill(null), rawDiagnostics = new Map(), incoming = new Map(), acknowledging = new Set();
   function note(text) { $('sensor-note').textContent = text; }
@@ -145,7 +162,23 @@ export function createDevicePanel({ ble, send }) {
       $('sensor-volume').title = message.volumeMl === null ? '' : `Modellauflösung: ±${message.uncertaintyMl} ml; keine bestätigte Messgenauigkeit`;
     } else if (message.type === 'quality') {
       currentQuality = message.quality; $('sensor-quality').textContent = QUALITY[message.quality];
-    } else if (message.type === 'acceleration') acceleration = message;
+    } else if (message.type === 'acceleration') {
+      acceleration = message;
+      accelerationSamples.push({ x: message.x, y: message.y, z: message.z, receivedAt: Date.now() });
+      if (accelerationSamples.length > 12) accelerationSamples.shift();
+    }
+    else if (message.text === 'MMA READY') motionReady = true;
+    else if (message.text === 'MMA OFF' || message.text === 'MMA ERROR') {
+      motionReady = false;
+      $('motion-alignment-status').textContent = message.text === 'MMA OFF'
+        ? 'Nicht verfügbar: MMA8451 in der Firmware nicht aktiviert.'
+        : 'Nicht verfügbar: MMA8451 meldet einen Sensorfehler.';
+    }
+    else if (message.text === 'MOTION UNSET') $('motion-alignment-status').textContent = 'Noch nicht ausgerichtet.';
+    else if (/^MOTION AXIS [0-2] -?1$/.test(message.text)) {
+      const [, axis, sign] = message.text.split(' ');
+      $('motion-alignment-status').textContent = `Gespeichert: ${['X', 'Y', 'Z'][Number(axis)]}${Number(sign) > 0 ? '+' : '-'}.`;
+    }
     else if (/^POSE [0-5]$/.test(message.text)) { pose = Number(message.text.slice(5)); $('sensor-pose').textContent = POSES[pose]; }
     else if (/^REMINDER \d+$/.test(message.text)) $('device-reminder').value = message.text.slice(9);
     else if (/^MODEL (ANALOG|BINARY|COMBINED)$/.test(message.text)) { model = message.text.slice(6); $('sensor-model').value = model; }
@@ -228,6 +261,14 @@ export function createDevicePanel({ ble, send }) {
   bind('calibration-save', saveCalibration);
   bind('calibration-abort', abortCalibration);
   bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });
+  bind('motion-align', async () => {
+    extended();
+    if (!motionReady) throw new Error('Der Beschleunigungssensor ist nicht aktiv. MMA8451-Status prüfen.');
+    const { axis, sign } = motionAlignment(accelerationSamples);
+    await send(`MOTION ALIGN ${axis} ${sign}`);
+    $('motion-alignment-status').textContent = `Gespeichert: ${['X', 'Y', 'Z'][axis]}${sign > 0 ? '+' : '-'}.`;
+    note('Sensorausrichtung gespeichert. Die Füllstandskalibrierung wurde nicht verändert.');
+  });
   bind('raw-start', async () => {
     if (!deviceId) throw new Error('Zuerst die Geräte-ID der Flasche laden.');
     const interval = $('raw-interval'); if (!interval.reportValidity()) return;
@@ -272,10 +313,13 @@ export function createDevicePanel({ ble, send }) {
     saveCalibration,
     abortCalibration,
     resetCalibration,
+    canAlignMotion() { return motionReady && version === '1.1'; },
     async connected() { await send('STATUS'); await send('PING'); await syncTime(); },
     disconnected() {
       recorder.stop(); counts(); deviceId = null; version = null; frameMs = null; lastMessageAt = 0;
       incoming.clear(); acknowledging.clear(); raw.fill(null); drawTable();
+      accelerationSamples.length = 0; acceleration = null; motionReady = false;
+      $('motion-alignment-status').textContent = 'Verbindung getrennt.';
       $('sensor-volume').textContent = currentVolume?.volumeMl != null ? `ca. ${Math.round(currentVolume.volumeMl/10)*10} ml · veraltet` : 'Unbekannt';
       $('sensor-quality').textContent = 'Verbindung getrennt · letzter bekannter Wert';
     },

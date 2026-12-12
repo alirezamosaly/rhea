@@ -75,6 +75,13 @@ void reportStatus() {
   ble::emit(hardware::sensorReady() ? "MPR READY" : "MPR ERROR");
   ble::emit(ENABLE_LED_RING ? "LED HARDWARE ON" : "LED DRY RUN");
   ble::emit(ENABLE_MMA8451 ? (hardware::motionReady() ? "MMA READY" : "MMA ERROR") : "MMA OFF");
+  if (storage.data().motionAxis < 0) ble::emit("MOTION UNSET");
+  else {
+    char alignment[21];
+    snprintf(alignment, sizeof(alignment), "MOTION AXIS %d %d",
+      int(storage.data().motionAxis), int(storage.data().motionSign));
+    ble::emit(alignment);
+  }
   emitNumber("LED COUNT", LED_COUNT);
   const auto& s = storage.data().settings;
   snprintf(line, sizeof(line), "RGB %u %u %u", s.red, s.green, s.blue); ble::emit(line);
@@ -168,6 +175,19 @@ void handleCommand(const char* s) {
   if (!strcmp(s, "STATE")) { reportState(); return; }
   if (!strcmp(s, "VOLUME")) { reportVolume(); return; }
   if (!strcmp(s, "CAL STATUS")) { reportCalibration(); return; }
+  long alignment[2]{};
+  if (numbers(s, "MOTION ALIGN ", alignment, 2)) {
+    if (calibrating || capturing || endpointCapture) { ble::emit("ERR MOTION STATE"); return; }
+    if (alignment[0] < 0 || alignment[0] > 2 || (alignment[1] != -1 && alignment[1] != 1)) {
+      ble::emit("ERR MOTION ALIGN"); return;
+    }
+    if (!hardware::motionReady()) { ble::emit("ERR MOTION SENSOR"); return; }
+    if (!storage.motionAlignment(int8_t(alignment[0]), int8_t(alignment[1]))) {
+      ble::emit("ERR STORAGE"); return;
+    }
+    processor.reset(); detector.reset(); motionStill = false; motionStillSince = millis();
+    ble::emit("OK MOTION"); return;
+  }
   if (!strcmp(s, "MODEL ANALOG") || !strcmp(s, "MODEL BINARY") || !strcmp(s, "MODEL COMBINED")) {
     if (strcmp(s, "MODEL ANALOG")) { ble::emit("ERR MODEL TOUCH"); return; }
     activeModel = Model::Analog;
@@ -469,7 +489,11 @@ void begin() {
 }
 void tick() {
   const uint32_t now = millis(); uptimeMs += uint32_t(now-lastTick); lastTick = now;
-  ble::service(now); motion = hardware::motion(now);
+  ble::service(now);
+  MotionConfig motionConfig;
+  motionConfig.uprightAxis = storage.data().motionAxis;
+  motionConfig.uprightSign = storage.data().motionSign;
+  motion = hardware::motion(now, motionConfig);
   static uint32_t lastSample = 0, lastRaw = 0, lastReport = 0, lastSaveRetry = 0;
   if (uint32_t(now-lastSample) >= config.sampleIntervalMs) { lastSample = now; sample(now); }
   if (rawCapture && measurement.valid && uint32_t(now-lastRaw) >= rawIntervalMs) { lastRaw = now; ble::raw(measurement.raw); }

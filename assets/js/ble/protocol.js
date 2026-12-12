@@ -76,13 +76,13 @@ export function parseFirmwareMessage(text) {
   const point = /^CAL POINT (\d{1,4})$/.exec(text);
   if (point && Number(point[1]) <= 1000) return { type: "calibration-point", volumeMl: Number(point[1]), text };
   if (/^(CAL (READY|REQUIRED|CAPTURING|DRAFT|DRY (READY|REQUIRED)|WET (READY|REQUIRED))|CAL POINTS \d{1,2})$/.test(text)) return { type: "calibration", text };
-  if (/^OK (CAL (START|POINT|ABORT|SAVE|RESET|VERIFY|DRY|WET)|RAW (ON|OFF|\d+)|TIME|ZONE|GOAL|REMINDER|QUIET|PROGRESS|DRANK|ACK|SYNC|SAMPLE|MODEL|DEBOUNCE|TOUCH|FILTER (MEDIAN|AVERAGE))$/.test(text)) {
+  if (/^OK (CAL (START|POINT|ABORT|SAVE|RESET|VERIFY|DRY|WET)|MOTION|RAW (ON|OFF|\d+)|TIME|ZONE|GOAL|REMINDER|QUIET|PROGRESS|DRANK|ACK|SYNC|SAMPLE|MODEL|DEBOUNCE|TOUCH|FILTER (MEDIAN|AVERAGE))$/.test(text)) {
     return { type: "command-response", text };
   }
   if (/^ERR [A-Z0-9 .]+$/.test(text)) return { type: "firmware-error", text };
   if (/^MODEL (ANALOG|BINARY|COMBINED)$/.test(text)) return { type: 'status', text };
   if (/^LAYOUT (WARN|NO WARNING)$/.test(text)) return { type: 'status', text };
-  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|SAMPLE \d+|FILTER \d+ \d+|DEBOUNCE \d+|TOUCH \d+ \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
+  if (/^(POSE [0-5]|PROTO 1\.1|STORE READY|WARN STORE RECOVERY|WARN VERIFY SENSOR|WARN EVENT GAP|MOTION UNSET|MOTION AXIS [0-2] -?1|TIME (SYNCED|UNKNOWN)|EVENTS \d+|GOAL \d+|REMINDER \d+|QUIET \d+ \d+|LED LIMIT \d+|RAW (ON|OFF) \d+|SAMPLE \d+|FILTER \d+ \d+|DEBOUNCE \d+|TOUCH \d+ \d+|HEAP \d+|MINHEAP \d+|UPTIME \d+)$/.test(text)) return { type: "status", text };
   if (/^(R,|D,|F,|V,|E,|T,|ID |Q |CAL POINT )/.test(text)) return { type: "invalid", error: "Ungültiges Datenpaket.", text };
 
   const touch = TOUCH_EVENT.exec(text);

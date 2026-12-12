@@ -38,8 +38,11 @@ explizite Sensorprüfung oder Neukalibrierung erforderlich.
 [config.h](include/config.h) enthält die vorhandene Hardwarebelegung, Featureflags,
 Hardware-Revision, LED-Helligkeitsdeckel und die noch unbekannte MMA-Einbaurichtung.
 `MOTION_UPRIGHT_AXIS=-1` bleibt absichtlich unbekannt, bis X/Y/Z und Vorzeichen
-am realen Einbau geprüft sind. Ohne diese Information wird keine aufrechte Lage
-behauptet. MMA-Ausfälle blockieren die kapazitive Sensorik und BLE nicht.
+am realen Einbau geprüft sind. Bei aktiviertem MMA8451 kann die Ausrichtung in
+der Web-App unter „Flasche → Beschleunigungssensor ausrichten“ unabhängig von
+der Füllstandskalibrierung erfasst und dauerhaft gespeichert werden. Ohne diese
+Information wird keine aufrechte Lage behauptet. MMA-Ausfälle blockieren die
+kapazitive Sensorik und BLE nicht.
 
 [ProcessingConfig](include/processing.h) enthält Filterfenster, Stabilitäts-,
 Kalibrier- und Ereignisgrenzen, aktive Elektroden sowie optionale reale
@@ -58,8 +61,10 @@ aufgenommen werden.
 
 ## Nutzung und Diagnose
 
-In der Web-App unter Flasche verbinden. Zuerst STATUS/PING, dann die geführte
-Kalibrierung und eine unabhängige Messreihe durchführen. Die Diagnoseansicht
+In der Web-App unter Flasche verbinden. Die Beschleunigungssensor-Ausrichtung
+kann separat erfasst werden; sie verändert keine Füllstandskalibrierung.
+Anschließend die geführte Füllstandskalibrierung und eine unabhängige Messreihe
+durchführen. Die Diagnoseansicht
 zeigt gefilterte Werte, Baselines, Differenzen, Schwankungen und Touch-Bits.
 `DIAG` löst einen einmaligen Snapshot über das bestehende Rohdaten-BLE-Merkmal
 aus; `RAW ON` startet eine fortlaufende Übertragung für den CSV-Export. Alle

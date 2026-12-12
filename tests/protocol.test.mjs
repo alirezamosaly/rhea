@@ -26,6 +26,9 @@ test('raw frames, device IDs, volume, quality, calibration and event times', () 
   assert.equal(parse('V,1000,100,1').stale, true);
   assert.equal(parse('Q CAL_REQUIRED').quality, 'CAL_REQUIRED');
   assert.equal(parse('CAL DRY READY').type, 'calibration');
+  assert.equal(parse('MOTION AXIS 2 -1').type, 'status');
+  assert.equal(parse('MOTION UNSET').type, 'status');
+  assert.equal(parse('OK MOTION').type, 'command-response');
   assert.equal(parse('CAL POINT 1000').volumeMl, 1000);
   assert.equal(parse('E,FFFFFFFF,U,1000').kind, 'removal');
   assert.equal(parse('T,FFFFFFFF,00000000').epochSeconds, null);
@@ -47,6 +50,7 @@ test('command confirmations match the requested operation', () => {
   assert.equal(expectedReply('CAL POINT 200', parse('OK CAL POINT')), true);
   assert.equal(expectedReply('FILTER MEDIAN 5', parse('OK FILTER MEDIAN')), true);
   assert.equal(expectedReply('TOUCH 12 6', parse('OK TOUCH')), true);
+  assert.equal(expectedReply('MOTION ALIGN 2 -1', parse('OK MOTION')), true);
   assert.equal(expectedReply('PING', parse('ERR EVENT BUFFER')), false);
 });
 test('commands serialize, reject write failures and cancel on disconnect', async () => {

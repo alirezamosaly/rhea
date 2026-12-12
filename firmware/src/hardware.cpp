@@ -98,7 +98,7 @@ SensorFrame sample(uint32_t now) {
   }
   return result;
 }
-MotionState motion(uint32_t now) {
+MotionState motion(uint32_t now, const MotionConfig& config) {
   MotionState result{};
 #if ENABLE_MMA8451
   static uint32_t last = 0;
@@ -120,7 +120,6 @@ MotionState motion(uint32_t now) {
     tiltXMg = std::abs(axes[0]) < deadbandMg ? 0 : axes[0];
     tiltYMg = std::abs(axes[1]) < deadbandMg ? 0 : axes[1];
   }
-  MotionConfig config; config.uprightAxis = MOTION_UPRIGHT_AXIS; config.uprightSign = MOTION_UPRIGHT_SIGN;
   current = classifyMotion(axes[0], axes[1], axes[2], config, havePrevious ? previous : nullptr);
   for (unsigned i = 0; i < 3; ++i) previous[i] = axes[i]; havePrevious = true;
   char packet[21];
@@ -129,6 +128,7 @@ MotionState motion(uint32_t now) {
   ble::acceleration(packet);
   return current;
 #endif
+  (void)config;
   return result;
 }
 void light(const UserSettings& settings, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touchFeedbackMask, bool tiltEnabled) {
