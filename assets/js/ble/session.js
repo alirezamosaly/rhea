@@ -5,6 +5,8 @@ export function createBleSession(client, prepare = async () => {}) {
   let cleanupPromise = Promise.resolve();
   let handlers = {};
   const subscriptions = new Map();
+  let resumeSubscriptions = [];
+  let lastDevice = null;
   const interrupted = () => new Error('Bluetooth-Verbindung wurde getrennt.');
   function connectedDevice() {
     if (!deviceId) throw new Error('Keine RHEA-Flasche verbunden.');
@@ -37,6 +39,7 @@ export function createBleSession(client, prepare = async () => {}) {
   function lost(id, token) {
     if (deviceId !== id || generation !== token) return;
     const records = [...subscriptions];
+    resumeSubscriptions = records.map(([uuid]) => uuid);
     deviceId = null; generation++; subscriptions.clear();
     const listeners = handlers;
     cleanupPromise = stop(id, records, false).catch(error => {
@@ -44,7 +47,7 @@ export function createBleSession(client, prepare = async () => {}) {
     });
     listeners.onDisconnect?.();
   }
-  function connect(nextHandlers = {}) {
+  function connect(nextHandlers = {}, rememberedId = null) {
     if (connectPromise) return connectPromise;
     if (deviceId) return Promise.reject(new Error('Es besteht bereits eine BLE-Verbindung.'));
     handlers = nextHandlers;
@@ -54,7 +57,11 @@ export function createBleSession(client, prepare = async () => {}) {
       try {
         await cleanupPromise; await prepare();
         if (generation !== token) throw interrupted();
-        const device = await client.requestDevice({ services: [BLE_PROTOCOL.serviceUuid] });
+        const device = rememberedId
+          ? (lastDevice?.deviceId === rememberedId ? lastDevice :
+            (await client.getDevices([rememberedId])).find(item => item.deviceId === rememberedId))
+          : await client.requestDevice({ services: [BLE_PROTOCOL.serviceUuid] });
+        if (!device) throw new Error('Keine Berechtigung für die gespeicherte Flasche.');
         if (generation !== token) throw interrupted();
         id = device.deviceId; deviceId = id;
         await client.connect(id, disconnectedId => lost(disconnectedId, token));
@@ -62,7 +69,12 @@ export function createBleSession(client, prepare = async () => {}) {
           await client.disconnect(id); throw interrupted();
         }
         await subscribe(BLE_PROTOCOL.eventUuid, token);
+        if (rememberedId) {
+          for (const uuid of resumeSubscriptions) await subscribe(uuid, token);
+        }
+        resumeSubscriptions = [];
         if (generation !== token || deviceId !== id) throw interrupted();
+        lastDevice = device;
         return device;
       } catch (error) {
         if (id && deviceId === id) {

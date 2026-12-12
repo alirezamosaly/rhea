@@ -26,8 +26,23 @@ SensorFrame rawFrame{};
 uint8_t rawChannel = Channels+1;
 bool rawDiagnosticPhase = false;
 class ServerCallbacks : public BLEServerCallbacks {
-  void onConnect(BLEServer*) override { isConnected.store(true); }
-  void onDisconnect(BLEServer*) override { isConnected.store(false); restartAdvertising.store(true); }
+  uint8_t previous[6]{};
+  bool seen = false;
+  uint8_t previousType = 255;
+  void onConnect(BLEServer*, esp_ble_gatts_cb_param_t* p) override {
+    const auto& c = p->connect;
+    const auto* a = c.remote_bda;
+    const bool match = seen && previousType == c.ble_addr_type && !memcmp(previous, a, 6);
+    Serial.printf("BLE local=RHEA Touch peerName=UNKNOWN mac=%02X:%02X:%02X:%02X:%02X:%02X addrType=%u connection=%s handle=%u\n",
+      a[0], a[1], a[2], a[3], a[4], a[5], unsigned(c.ble_addr_type),
+      match ? "RECONNECT" : !seen ? "FIRST_THIS_BOOT" : "UNKNOWN", c.conn_id);
+    memcpy(previous, a, 6); previousType = c.ble_addr_type; seen = true;
+    isConnected.store(true);
+  }
+  void onDisconnect(BLEServer*, esp_ble_gatts_cb_param_t* p) override {
+    Serial.printf("BLE disconnect handle=%u reason=0x%02X\n", p->disconnect.conn_id, unsigned(p->disconnect.reason));
+    isConnected.store(false); restartAdvertising.store(true);
+  }
 };
 class CommandCallbacks : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* characteristic) override {

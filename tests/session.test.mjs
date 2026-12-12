@@ -43,6 +43,18 @@ test('commands use the shared firmware limit and reject non-printable ASCII', as
   assert.equal(c.writes.length,written);
   await session.disconnect();
 });
+test('remembered reconnect uses granted device and restores optional notifications', async () => {
+  const c = client(), session = createBleSession(c);
+  await session.connect();
+  await session.subscribeRaw();
+  c.drop();
+  c.requestDevice = () => assert.fail('Unexpected chooser');
+  c.getDevices = async ids => ids.map(deviceId => ({deviceId}));
+  const [a,b] = await Promise.all([session.connect({}, 'bottle'), session.connect({}, 'bottle')]);
+  assert.equal(a,b);
+  assert.deepEqual([...c.callbacks.keys()], [BLE_PROTOCOL.eventUuid, BLE_PROTOCOL.rawUuid]);
+  await session.disconnect();
+});
 test('unexpected disconnect and reconnect ignore callbacks from the old session', async () => {
   const c=client(), session=createBleSession(c); let received=0, disconnects=0;
   await session.connect({ onValue:()=>received++, onDisconnect:()=>disconnects++ });

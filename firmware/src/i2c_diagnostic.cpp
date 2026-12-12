@@ -59,12 +59,17 @@ bool initMma() {
 }
 
 bool sampleMpr() {
-  uint8_t raw[24];
-  if (!readRegs(MPR_ADDRESS, 0x04, raw, sizeof(raw))) return false;
-  Serial.print("MPR121 filtered ADC E0..E11:");
-  for (unsigned i = 0; i < sizeof(raw); i += 2)
-    Serial.printf(" %u", ((raw[i+1] & 3) << 8) | raw[i]);
-  Serial.println();
+  uint8_t raw[28], baseline[12];
+  if (!readRegs(MPR_ADDRESS, 0, raw, sizeof(raw)) ||
+      !readRegs(MPR_ADDRESS, 0x1e, baseline, sizeof(baseline))) return false;
+  Serial.printf("MPR touch=%03X OOR=%03X overcurrent=%u\n",
+                ((raw[1] & 15) << 8) | raw[0], ((raw[3] & 15) << 8) | raw[2], raw[1] >> 7);
+  for (unsigned i = 0; i < 12; ++i) {
+    const int filtered = (raw[5+2*i] << 8) | raw[4+2*i];
+    const int base = baseline[i] << 2;
+    Serial.printf("E%u filtered=%d baseline=%d delta=%d%s\n", i, filtered,
+                  base, base-filtered, filtered > 1023 ? " INVALID ADC" : "");
+  }
   return true;
 }
 

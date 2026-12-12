@@ -6,8 +6,8 @@
 #define ENABLE_MMA8451 1
 #endif
 
-// CUQ WS2812 ring: 12 LEDs, data input connected to XIAO D10.
-#define LED_COUNT 12
+// CUQ WS2812 ring: 16 LEDs, data input connected to XIAO D10.
+#define LED_COUNT 16
 #define LED_PIN D0
 #define LED_INITIAL_BRIGHTNESS 30
 #define MMA_ADDRESS 0x1D

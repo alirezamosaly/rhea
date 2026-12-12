@@ -29,7 +29,17 @@ const POSES = ['Lage unbekannt', 'Aufrecht', 'Geneigt', 'Horizontal', 'Umgedreht
 export function createDevicePanel({ ble, send }) {
   const $ = id => document.getElementById(id);
   const recorder = createRecorder();
-  const store = createDeviceStore(localStorage);
+  let accountSuffix = '';
+  const store = createDeviceStore({
+    getItem: key => localStorage.getItem(key + accountSuffix),
+    setItem: (key, value) => localStorage.setItem(key + accountSuffix, value),
+  });
+  window.addEventListener('rhea-account', ({detail}) => {
+    const suffix = detail.uid ? ':' + detail.uid : '';
+    if (accountSuffix === suffix) return;
+    accountSuffix = suffix;
+    incoming.clear(); renderEvents();
+  });
   let deviceId = null, version = null, draft = null, capturing = false, capturingIndex = 0;
   let currentVolume = null, currentQuality = 'UNKNOWN', pose = 0, frameMs = null, calibration = 'Unbekannt';
   let lastMessageAt = 0, tableTimer = null, captureMetadata = null;

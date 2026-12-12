@@ -2,6 +2,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    match /users/{uid} {
+      function owner() {
+        return signedIn() && request.auth.uid == uid && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      }
+      allow get, delete: if owner();
+      allow create, update: if owner() && request.resource.data.keys().hasOnly(['state', 'name'])
+        && request.resource.data.state is string && request.resource.data.state.size() <= 800000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+    }
+    match /developer/{document=**} {
+      allow read, write: if signedIn() && request.auth.token.email_verified == true && request.auth.token.admin == true;
+    }
     function statsPath() { return /databases/$(database)/documents/rheaInterestStats/public; }
     function ownPath() { return /databases/$(database)/documents/rheaInterestEntries/$(request.auth.uid); }
     function validStats(data) {

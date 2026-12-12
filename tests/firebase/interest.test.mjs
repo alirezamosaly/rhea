@@ -25,6 +25,17 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async context => setDoc(stats(context.firestore()), { schemaVersion: 1, count: 0, updatedAt: Timestamp.now() }));
 });
 const userDb = uid => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+test('account ownership and verified developer claims', async () => {
+  const account = (uid, claims = {}) => env.authenticatedContext(uid, {firebase:{sign_in_provider:'password'}, ...claims}).firestore();
+  const mine = doc(account('a'), 'users/a');
+  await assertSucceeds(setDoc(mine, {state:'{}', name:'A'}));
+  await assertFails(updateDoc(mine, {admin:true}));
+  await assertFails(getDoc(doc(account('b'), 'users/a')));
+  await assertFails(getDoc(doc(userDb('a'), 'users/a')));
+  await assertFails(getDoc(doc(account('a'), 'developer/test')));
+  await assertFails(getDoc(doc(account('a', {admin:true,email_verified:false}), 'developer/test')));
+  await assertSucceeds(getDoc(doc(account('a', {admin:true,email_verified:true}), 'developer/test')));
+});
 async function count() {
   let value;
   await env.withSecurityRulesDisabled(async ctx => { value = (await getDoc(stats(ctx.firestore()))).data().count; });

@@ -5,7 +5,8 @@ import { eventKey } from './device-store.js';
 import { createBottleSimulator } from './bottle-simulator.js';
 import './rhea-flower.js';
 
-const STORAGE_KEY = "rhea-hydration-v1";
+let STORAGE_KEY = "rhea-hydration-v1";
+let developerAllowed = false;
 const ACHIEVEMENT_PREVIEW_COUNT = 4;
 
 function freshState() {
@@ -431,6 +432,7 @@ function configureReminders() {
 
 $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
   const view = button.dataset.view;
+  if (view === 'debug' && !developerAllowed) return;
   $$(".nav-item[data-view]").forEach(item => item.classList.toggle("active", item === button));
   $$(".nav-item[data-view]").forEach(item => {
     if (item === button) item.setAttribute('aria-current', 'page');
@@ -681,4 +683,26 @@ window.setInterval(() => {
   if (renderedDay !== todayKey()) { renderedDay = todayKey(); render(); }
 }, 30000);
 
-createBottleSimulator(document.getElementById('bottle-simulator'));
+let simulatorStarted = false;
+window.addEventListener('rhea-bottle-setting', ({detail:{id,field,value}}) => {
+  if (!/^[0-9A-F]{12}$/.test(id)) return;
+  state.devices ||= {};
+  const device = state.devices[id] ||= {};
+  if (JSON.stringify(device[field]) === JSON.stringify(value)) return;
+  device[field] = value; saveState();
+});
+window.addEventListener('rhea-account', ({detail}) => {
+  STORAGE_KEY = detail.uid ? 'rhea-hydration-v1:' + detail.uid : 'rhea-hydration-v1';
+  state = loadState();
+  lastSavedState = JSON.stringify(state);
+  render();
+  configureReminders();
+  developerAllowed = detail.admin === true;
+  const nav = document.querySelector('[data-view="debug"]');
+  nav.hidden = !developerAllowed;
+  if (!developerAllowed && !$('#debug-view').hidden) document.querySelector('[data-view="today"]').click();
+  if (developerAllowed && !simulatorStarted) {
+    createBottleSimulator(document.getElementById('bottle-simulator'));
+    simulatorStarted = true;
+  }
+});

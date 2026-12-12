@@ -31,6 +31,12 @@
         ]
       },
       {
+        "source": "/app{,.html}",
+        "headers": [
+          { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
+        ]
+      },
+      {
         "source": "**/*.@(css|js|png|jpg|jpeg|gif|svg|webp|jfif)",
         "headers": [
           { "key": "Cache-Control", "value": "public,max-age=3600" }

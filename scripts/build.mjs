@@ -67,7 +67,7 @@ const outputDirectory = resolve(fileURLToPath(output));
 if (!chunkDirectory.startsWith(outputDirectory + sep)) throw new Error('Invalid build chunk directory');
 await rm(chunkDirectory, { recursive: true, force: true });
 await build({
-  entryPoints: { 'assets/js/interest/ui': 'assets/js/interest/ui.js' },
+  entryPoints: { 'assets/js/interest/ui': 'assets/js/interest/ui.js', 'assets/js/account': 'assets/js/account.js' },
   bundle: true, minify: true, format: 'esm', splitting: true, target: 'es2022',
   outdir: 'dist', chunkNames: 'assets/js/interest-chunks/[name]-[hash]', legalComments: 'eof',
   define: { __RHEA_BUILD_MODE__: JSON.stringify(mode) },

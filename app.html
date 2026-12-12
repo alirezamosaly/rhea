@@ -29,17 +29,28 @@
           <button class="nav-item active" data-view="today" aria-current="page"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-today"></use></svg></span><span>Heute</span></button>
           <button class="nav-item" data-view="insights"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg></span><span>Verlauf</span></button>
           <button class="nav-item" data-view="device"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bottle"></use></svg></span><span>Flasche</span></button>
-          <button class="nav-item" data-view="debug"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-debug"></use></svg></span><span>Developer</span></button>
+          <button hidden class="nav-item" data-view="debug"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-debug"></use></svg></span><span>Developer</span></button>
           <button class="nav-item" data-view="community"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-note"></use></svg></span><span>Notizen</span></button>
         </nav>
         <div class="sidebar-spacer"></div>
         <div class="sidebar-note"><a href="index.html">Zur Website</a></div>
         <button class="nav-item settings-link" id="open-settings"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg></span><span>Einstellungen</span></button>
-        <div class="profile">
+        <button class="profile" id="account-open">
           <div class="avatar">R</div>
           <div class="profile-copy"><strong>Dein Bereich</strong><span>Lokal gespeichert</span></div>
           <span class="profile-more">···</span>
-        </div>
+        </button>
+        <dialog class="modal" id="account-dialog" aria-label="Benutzerkonto">
+          <h2>Benutzerkonto</h2>
+          <form id="account-form">
+            <label>E-Mail <input name="email" type="email" autocomplete="email"></label>
+            <label>Passwort <input name="password" type="password" autocomplete="current-password"></label>
+            <label>Anzeigename <input name="nickname" maxlength="80"></label>
+            <div id="account-actions"></div>
+          </form>
+          <p id="account-status" role="status"></p>
+          <button type="button" id="account-close">Schließen</button>
+        </dialog>
       </aside>
 
       <main class="main-content">
@@ -547,6 +558,7 @@
     </dialog>
 
     <dialog class="modal" id="settings-modal">
+      <button type="button" class="button-secondary" id="settings-account">Benutzerkonto öffnen</button>
       <form method="dialog" class="modal-content settings-content">
         <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="eyebrow muted">MACH ES ZU DEINEM</div><h2>Deine Einstellungen</h2><p>Ziele, Erinnerungen und Darstellung.</p>
         <div class="setting-row"><div><strong>Trinkerinnerungen</strong><span>Eine Erinnerung im Browser, solange Rhea geöffnet ist</span></div><label class="switch"><input id="reminder-toggle" type="checkbox" aria-label="Trinkerinnerungen aktivieren"><span class="switch-slider"></span></label></div>
@@ -581,6 +593,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/js/app.js"></script>
+    <script type="module" src="assets/js/account.js"></script>
     <script type="module" src="assets/js/legal-consent.js"></script>
     <script src="assets/js/ble/rhea-ble.bundle.js"></script>
   </body>

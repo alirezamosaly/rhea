@@ -381,3 +381,8 @@ Hosting-Releases am 2. und 7. Dezember 2026. Optional bleibt eine
 Hosting-Preview; produktive Schreibtests mit Testkonten/Interessen wurden nicht
 ausgeführt. Softwaretests ersetzen keine Hardware-, iOS-, Messgenauigkeits- oder
 Produktfreigabe. Keine privaten Zugangsdaten anderer Projektmitglieder nötig.
+## App-Konten
+
+Für die App in Firebase Authentication **E-Mail/Passwort** und **Google** zusätzlich zu **Anonym** aktivieren. Bei Google die Supportadresse und die autorisierten Hosting-Domains prüfen.
+
+Für die einmalige Rollenzuweisung das Konto `info@drink-rhea.info` verifizieren und die UID aus Authentication kopieren. Lokal mit der Google Cloud CLI als berechtigter Firebase-Authentication-Administrator anmelden (`gcloud auth login`). Dann bewusst `node scripts/grant-admin.mjs UID` ausführen und in der App neu anmelden. Eine Firebase-CLI-Anmeldung allein vergibt keine App-Rechte. Firestore-Regeln vor dem separaten, freigegebenen Deployment im Emulator testen. BLE-Direktzugriffe werden nicht durch Firestore-Regeln geschützt.

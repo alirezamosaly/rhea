@@ -431,3 +431,7 @@ html[data-theme="dark"] .button-secondary:hover { background: var(--surface-subt
   .card-heading { flex-wrap: wrap; gap: .25rem; }
   .week-chart { gap: .25rem; }
 }
+#account-form label { display: grid; gap: .25rem; margin-block: .75rem; }
+#account-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+#account-actions button, #account-close { padding: .5rem .75rem; }
+#account-dialog { max-width: min(28rem, 95vw); }

@@ -207,7 +207,7 @@ import { lightCommand } from './lights.js';
 
   function updateButtons() {
     connectButton.disabled = connected || busy;
-    disconnectButton.disabled = !connected || busy;
+    disconnectButton.disabled = (!connected && !rememberedId) || busy;
     pingButton.disabled = !connected || busy;
     commandButtons.forEach(button => { button.disabled = !connected || busy; });
     $("#motion-align").disabled = !connected || busy || !panel.canAlignMotion();
@@ -231,6 +231,13 @@ import { lightCommand } from './lights.js';
   }
 
   function handleFirmwareMessage(message) {
+    if (message.type === 'device-id') accountBottle = message.id;
+    if (accountBottle && ['device-id','light-mode','light-tilt','light-touch','light-profile'].includes(message.type)) {
+      const field = message.type === 'light-profile' ? 'profile' + message.target : message.type;
+      window.dispatchEvent(new CustomEvent('rhea-bottle-setting', {detail:{
+        id:accountBottle, field, value:message.profile ?? message.mode ?? message.enabled ?? true,
+      }}));
+    }
     window.dispatchEvent(new CustomEvent('rhea-bottle-debug-message', { detail: message }));
     commands.handle(message);
     panel.handle(message);
@@ -323,8 +330,27 @@ import { lightCommand } from './lights.js';
   }
   function userCommand(command) { void sendCommand(command).catch(() => {}); }
 
-  async function connect() {
+  let accountBottle = null;
+  const lastBottleKey = 'rhea-last-ble-device';
+  let rememberedId = null, sessionDeviceKnown = false, retryTimer, retryDelay = 1000;
+  try { rememberedId = localStorage.getItem(lastBottleKey); } catch {}
+  function remember(id) {
+    rememberedId = id;
+    try {
+      if (id) localStorage.setItem(lastBottleKey, id);
+      else localStorage.removeItem(lastBottleKey);
+    } catch {}
+  }
+  function retry() {
+    clearTimeout(retryTimer);
+    if (!rememberedId || connected) return;
+    if (!sessionDeviceKnown && ble.platformInfo().platform === 'web' && !navigator.bluetooth?.getDevices) return;
+    retryTimer = setTimeout(() => busy ? retry() : connect(true), retryDelay);
+    retryDelay = Math.min(30000, retryDelay * 2);
+  }
+  async function connect(automatic = false) {
     if (busy || connected) return;
+    clearTimeout(retryTimer);
     setBusy(true);
     setStatus("Bluetooth wird geprüft; Geräteauswahl öffnet sich …", "pending");
     const disconnectsBeforeConnect = disconnectCount;
@@ -338,6 +364,7 @@ import { lightCommand } from './lights.js';
       const device = await ble.connect({
         onMessage: handleFirmwareMessage,
         onDisconnect: () => {
+          accountBottle = null;
           connected = false;
           disconnectCount++;
           commands.disconnect();
@@ -347,15 +374,19 @@ import { lightCommand } from './lights.js';
           addLog("App", "Bluetooth-Verbindung getrennt.", "error");
           updateButtons();
           notifyDebugState();
+          retry();
         },
         onCleanupError: error => {
           addLog("App", `BLE-Listener konnten nicht vollständig entfernt werden: ${describeError(error)}`, "error");
         },
-      });
+      }, automatic === true ? rememberedId : null);
       if (disconnectCount !== disconnectsBeforeConnect || !ble.isConnected()) {
         throw new Error("Bluetooth-Verbindung wurde während des Verbindungsaufbaus getrennt.");
       }
       connected = true;
+      remember(device.deviceId);
+      sessionDeviceKnown = true;
+      retryDelay = 1000;
       await panel.connected();
       notifyDebugState();
       if (!lightSupported) $('#led-config-note').textContent = 'Für die neuen Lichteinstellungen bitte die aktuelle Firmware per USB laden und neu verbinden.';
@@ -368,16 +399,20 @@ import { lightCommand } from './lights.js';
       addLog("App", message, /abgebrochen/i.test(message) ? "" : "error");
     } finally {
       setBusy(false);
+      if (automatic === true && !connected) retry();
     }
   }
 
   async function disconnect() {
-    if (!connected || busy) return;
+    clearTimeout(retryTimer);
+    remember(null);
+    if (!connected || busy) { updateButtons(); return; }
     setBusy(true);
     try {
       commands.disconnect();
       panel.disconnected();
       await ble.disconnect();
+      accountBottle = null;
       connected = false;
       notifyDebugState();
       setStatus("Getrennt.", "");
@@ -393,6 +428,7 @@ import { lightCommand } from './lights.js';
   }
 
   connectButton.addEventListener("click", connect);
+  retry();
   disconnectButton.addEventListener("click", disconnect);
   function sendDebugCommand(command) {
     const allowed = /^(?:CAL (?:START|ABORT|SAVE|RESET|DRY|WET)|CAL POINT \d{1,4}|SAMPLE \d{2,4}|FILTER (?:MEDIAN \d|AVERAGE \d{1,2})|DEBOUNCE \d{3,4}|TOUCH \d{1,3} \d{1,3}|GOAL \d{3,4}|QUIET \d{1,4} \d{1,4}|REMINDER \d{1,4}|DIAG|RAW (?:ON|OFF)|LED (?:BASE|REMIND) (?:SOLID|RAINBOW|COLOR_WAVE|BREATHING|COMET|STATIC_GRADIENT|AURORA|PROGRESS) [0-9A-Fa-f]{6} [0-9A-Fa-f]{6} \d{1,3} \d{1,3} [01] \d{1,3}|LED (?:TOUCH|TILT) [01]|LED MODE (?:OFF|REMINDERS|CONTINUOUS))$/;
@@ -401,7 +437,7 @@ import { lightCommand } from './lights.js';
     }
     return sendCommand(command);
   }
-  window.RheaBottleDebugApi = Object.freeze({
+  const debugApi = Object.freeze({
     connect,
     disconnect,
     sendCommand: sendDebugCommand,
@@ -413,7 +449,15 @@ import { lightCommand } from './lights.js';
     resetCalibration: () => panel.resetCalibration(),
     isConnected: () => ble.isConnected(),
   });
-  window.dispatchEvent(new Event('rhea-bottle-debug-ready'));
+  let debugAllowed = false;
+  window.addEventListener('rhea-account', ({detail}) => {
+    debugAllowed = detail.admin === true;
+    if (debugAllowed) {
+      window.RheaBottleDebugApi = Object.fromEntries(Object.entries(debugApi).map(([name, fn]) =>
+        [name, (...args) => { if (!debugAllowed) throw new Error('Administratorrechte erforderlich.'); return fn(...args); }]));
+      window.dispatchEvent(new Event('rhea-bottle-debug-ready'));
+    } else delete window.RheaBottleDebugApi;
+  });
   function notifyDebugState() {
     window.dispatchEvent(new CustomEvent('rhea-bottle-debug-state', {
       detail: { connected: ble.isConnected(), busy, deviceName: connected ? 'RHEA' : null },

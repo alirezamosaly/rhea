@@ -36,6 +36,7 @@ struct SensorFrame {
   uint16_t filtered[Channels]{};
   uint16_t baseline[Channels]{};
   uint16_t fluctuation[Channels]{};
+  uint16_t invalidMask = 0;
   uint16_t touchMask = 0;
   bool available = false;
 };

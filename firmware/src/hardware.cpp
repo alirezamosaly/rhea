@@ -33,8 +33,14 @@ Adafruit_MMA8451 mma;
 bool readRegisters(uint8_t address, uint8_t* bytes, uint8_t count) {
   for (uint8_t attempt = 0; attempt < 2; ++attempt) {
     Wire.beginTransmission(MPR_ADDRESS); Wire.write(address);
-    if (Wire.endTransmission(false)) continue;
-    if (Wire.requestFrom(uint8_t(MPR_ADDRESS), count) != count) {
+    const uint8_t status = Wire.endTransmission(false);
+    if (status) {
+      if (attempt) Serial.printf("MPR I2C reg=%02X tx=%u\n", address, status);
+      continue;
+    }
+    const size_t received = Wire.requestFrom(uint8_t(MPR_ADDRESS), count);
+    if (received != count) {
+      if (attempt) Serial.printf("MPR I2C reg=%02X rx=%u/%u\n", address, unsigned(received), count);
       while (Wire.available()) Wire.read();
       continue;
     }
@@ -48,8 +54,14 @@ bool initializeMpr() {
   if (ready) {
     capacitive.setAutoconfig(true);
     capacitive.setThresholds(touchThreshold, releaseThreshold);
+    uint8_t ecr;
+    if (!readRegisters(MPR121_ECR, &ecr, 1)) return false;
+    if ((ecr & 15) != Channels) {
+      Serial.printf("MPR ECR=%02X expected 12 electrodes\n", ecr);
+      return false;
+    }
     readFailures = 0;
-  }
+  } else Serial.println("MPR begin failed");
   return ready;
 }
 }
@@ -83,18 +95,18 @@ SensorFrame sample(uint32_t now) {
     if (uint32_t(now-lastRetry) >= 1000) { lastRetry = now; mprReady = initializeMpr(); }
     return result;
   }
-  uint8_t touch[2], filtered[24], baseline[12], ecr;
-  const bool readOk = readRegisters(0x5e, &ecr, 1) && (ecr&15) == Channels &&
-    readRegisters(0, touch, 2) && readRegisters(4, filtered, 24) && readRegisters(0x1e, baseline, 12);
+  uint8_t touch[28], baseline[12];
+  const bool readOk = readRegisters(0, touch, sizeof(touch)) && readRegisters(0x1e, baseline, sizeof(baseline));
   if (!readOk) {
     if (++readFailures >= 3) { mprReady = false; lastRetry = now; }
     return result;
   }
   readFailures = 0;
   result.available = true;
+  result.invalidMask = (touch[1] & 0x80) ? 0xfff : ((uint16_t(touch[3]) << 8 | touch[2]) & 0xfff);
   result.touchMask = (uint16_t(touch[1]) << 8 | touch[0]) & 0xfff;
   for (size_t i = 0; i < Channels; ++i) {
-    result.filtered[i] = uint16_t(filtered[2*i+1]) << 8 | filtered[2*i];
+    result.filtered[i] = uint16_t(touch[5+2*i]) << 8 | touch[4+2*i];
     result.baseline[i] = uint16_t(baseline[i]) << 2;
   }
   return result;

@@ -48,11 +48,11 @@ function platformInfo() {
 
 window.RheaBle = Object.freeze({
   platformInfo,
-  connect: async handlers => {
+  connect: async (handlers, rememberedId) => {
     const device = await session.connect({
       ...handlers,
       onValue: value => handlers.onMessage?.(decodeFirmwareMessage(value)),
-    });
+    }, rememberedId);
     if (!session.isConnected()) {
       throw new Error("Bluetooth-Verbindung wurde während des Verbindungsaufbaus getrennt.");
     }

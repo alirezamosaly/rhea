@@ -19,7 +19,7 @@ void SignalProcessor::reset() { *this = SignalProcessor{}; }
 Measurement SignalProcessor::update(const SensorFrame& frame, const ProcessingConfig& config) {
   Measurement result{};
   result.raw = frame;
-  result.valid = frame.available && config.enabledMask;
+  result.valid = frame.available && config.enabledMask && !(frame.invalidMask & config.enabledMask);
   for (size_t i = 0; i < Channels; ++i) {
     if (!(config.enabledMask & (1U << i))) continue;
     if (frame.filtered[i] > 1023 || frame.baseline[i] > 1020) result.valid = false;
