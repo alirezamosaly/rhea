@@ -12,7 +12,8 @@
 .sidebar-note { padding: 1rem .75rem; color: var(--muted); }
 .sidebar-note a { font-size: var(--text-sm); }
 .settings-link { margin-bottom: 1rem; }
-.profile { display: flex; gap: .75rem; align-items: center; padding: 1rem .75rem 0; border-top: 1px solid var(--line); }
+.profile { display: flex; gap: .75rem; align-items: center; width: 100%; padding: 1rem .75rem 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); text-align: left; font: inherit; }
+.profile:hover { background: var(--surface-subtle); }
 .avatar, .post-avatar { flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--green-pale); color: var(--green-dark); font-weight: 650; }
 .profile-copy { min-width: 0; display: grid; gap: .125rem; }
 .profile-copy strong { font-size: var(--text-sm); }
