@@ -7,6 +7,8 @@ export function expectedReply(command, message) {
   if (command === 'VOLUME') return message.type === 'volume';
   if (command === 'DIAG') return message.text.startsWith('HEAP ');
   if (command === 'CAL STATUS') return message.type === 'calibration';
+  if (command.startsWith('CAL READ ')) return message.type === 'calibration-sample' &&
+    command === `CAL READ ${message.volumeMl} ${message.channel}`;
   if (Object.hasOwn(replies, command)) return message.text === replies[command];
   const expected = command.startsWith('RAW INTERVAL ') ? `OK RAW ${command.slice(13)}` :
     command.startsWith('LED FX ') ? 'OK LED FX' : command.startsWith('LED RGB ') ? 'OK LED RGB' : command.startsWith('LED BRIGHT ') ? 'OK LED BRIGHT' :

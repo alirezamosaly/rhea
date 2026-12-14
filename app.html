@@ -182,6 +182,22 @@
                 <input id="calibration-points" value="0,200,400,600,800,1000" maxlength="70">
                 <div class="device-actions"><button type="button" class="button-secondary" id="calibration-start" data-ble-command disabled>Kalibrierung starten</button><button type="button" class="button-secondary" id="calibration-resume" data-ble-command disabled>Status laden / fortsetzen</button></div>
                 <p id="calibration-instruction" role="status">Noch keine Kalibrierung geladen.</p>
+                <details id="free-calibration">
+                  <summary>Freie Kalibrierung</summary>
+                  <fieldset id="free-channels"><legend>Aktive Elektroden</legend></fieldset>
+                  <button type="button" class="button-secondary" id="free-start" data-ble-command disabled>Mit diesen Kanälen bearbeiten</button>
+                  <label>Füllmenge (ml) <input id="free-volume" type="number" min="0" max="1000" step="1" value="0" required></label>
+                  <div class="device-actions">
+                    <button id="free-capture" data-ble-command disabled>Erfassen / wiederholen</button>
+                    <button id="free-drop" data-ble-command disabled>Punkt entfernen</button>
+                    <button id="free-save" data-ble-command disabled>Freie Kalibrierung speichern</button>
+                    <button id="free-cancel" data-ble-command disabled>Abbrechen</button>
+                    <button id="free-load" data-ble-command disabled>Punkte laden</button>
+                    <button id="free-show" data-ble-command disabled>Messpunkt anzeigen</button>
+                    <button id="free-export" data-ble-command disabled>Kalibrierpunkte als CSV</button>
+                  </div>
+                  <p id="free-points" role="status"></p><pre id="free-values"></pre>
+                </details>
                 <div class="device-actions"><button type="button" class="button-primary" id="calibration-capture" data-ble-command disabled>Messpunkt bestätigen</button><button type="button" class="button-secondary" id="calibration-repeat" data-ble-command disabled>Letzten Punkt wiederholen</button><button type="button" class="button-secondary" id="calibration-save" data-ble-command disabled>Prüfen &amp; speichern</button><button type="button" class="button-secondary" id="calibration-abort" data-ble-command disabled>Abbrechen</button><button type="button" class="button-secondary" id="calibration-verify" data-ble-command disabled>Sensor nach Einsetzen prüfen</button></div>
               </details>
 

@@ -74,6 +74,16 @@ export function parseFirmwareMessage(text) {
     }
   }
   const point = /^CAL POINT (\d{1,4})$/.exec(text);
+  const range = /^RANGE (\d{1,4}) (\d{1,4})$/.exec(text);
+  if (range && +range[1] <= +range[2] && +range[2] <= 1000)
+    return {type:'volume-range',low:+range[1],high:+range[2],text};
+  const sample = /^CP ([0-9A-F]{3})([0-9A-B]) ([0-9A-F]{4}) ([0-9A-F]{4}) ([0-9A-F]{2})$/.exec(text);
+  if (sample) {
+    const [volumeMl,channel,filtered,baseline,noise] = sample.slice(1).map(hex => parseInt(hex,16));
+    if (volumeMl <= 1000 && filtered <= 1023*16 && baseline <= 1020*16)
+      return {type:'calibration-sample', text, volumeMl,channel,filtered:filtered/16,baseline:baseline/16,noise:noise/16};
+  }
+  if (/^OK CAL (FREE|DROP|LIST)$/.test(text)) return {type:'command-response',text};
   if (point && Number(point[1]) <= 1000) return { type: "calibration-point", volumeMl: Number(point[1]), text };
   if (/^(CAL (READY|REQUIRED|CAPTURING|DRAFT|DRY (READY|REQUIRED)|WET (READY|REQUIRED))|CAL POINTS \d{1,2})$/.test(text)) return { type: "calibration", text };
   if (/^OK (CAL (START|POINT|ABORT|SAVE|RESET|VERIFY|DRY|WET)|MOTION|RAW (ON|OFF|\d+)|TIME|ZONE|GOAL|REMINDER|QUIET|PROGRESS|DRANK|ACK|SYNC|SAMPLE|MODEL|DEBOUNCE|TOUCH|FILTER (MEDIAN|AVERAGE))$/.test(text)) {

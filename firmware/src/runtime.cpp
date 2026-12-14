@@ -49,11 +49,16 @@ void reportVolume() {
     ble::emit(packet);
   } else ble::emit("V UNKNOWN");
   snprintf(packet, sizeof(packet), "Q %s", qualityName(estimate.quality)); ble::emit(packet);
+  if (estimate.rangeOnly && !calibrating) {
+    snprintf(packet,sizeof(packet),"RANGE %d %d",int(floorf(estimate.volumeMl-estimate.uncertaintyMl)),
+      int(ceilf(estimate.volumeMl+estimate.uncertaintyMl)));
+    ble::emit(packet);
+  }
 }
 void reportCalibration() {
   if (calibrating) ble::emit(capturing ? "CAL CAPTURING" : "CAL DRAFT");
   else ble::emit(validateCalibration(storage.data().calibration, config) &&
-      validateElectrodeCalibration(storage.data().electrodeCalibration, config) ? "CAL READY" : "CAL REQUIRED");
+      (storage.data().calibration.freeMode() || validateElectrodeCalibration(storage.data().electrodeCalibration, config)) ? "CAL READY" : "CAL REQUIRED");
   emitNumber("CAL POINTS", calibrating ? draft.count : storage.data().calibration.count);
   ble::emit(storage.data().electrodeCalibration.dryValid ? "CAL DRY READY" : "CAL DRY REQUIRED");
   ble::emit(storage.data().electrodeCalibration.wetValid ? "CAL WET READY" : "CAL WET REQUIRED");
@@ -168,6 +173,7 @@ bool saveSettings(const UserSettings& s, const char* reply) {
   ble::emit(reply); return true;
 }
 void abortCalibration(const char* response) {
+  config.enabledMask = storage.data().calibration.channels();
   calibrating = capturing = endpointCapture = false; draft = Calibration{}; detector.reset(); processor.reset();
   lights.cancel(LightEffect::Calibration); ble::emit(response);
 }
@@ -247,11 +253,43 @@ void handleCommand(const char* s) {
     processor.reset(); detector.reset();
     ble::emit(endpointWet ? "OK CAL WET" : "OK CAL DRY"); return;
   }
-  if (!strcmp(s, "CAL START")) {
+  if (!strcmp(s, "CAL LIST")) {
+    const Calibration& c = calibrating ? draft : storage.data().calibration;
+    emitNumber("CAL MASK", c.freeMode() ? c.channels() : 0);
+    for (size_t i=0; i<c.count; ++i) emitNumber("CAL ML", c.points[i].volumeMl);
+    ble::emit("OK CAL LIST"); return;
+  }
+  long readPoint[2]{};
+  if (numbers(s, "CAL READ ", readPoint, 2)) {
+    const Calibration& c = calibrating ? draft : storage.data().calibration;
+    const long ch = readPoint[1];
+    if (ch >= 0 && ch < long(Channels) && (c.channels() & (1U << ch))) {
+      for (size_t i=0; i<c.count; ++i) if (c.points[i].volumeMl == readPoint[0]) {
+        const auto& pt = c.points[i];
+        char line[21];
+        snprintf(line,sizeof(line),"CP %03X%X %04X %04X %02X", unsigned(pt.volumeMl),unsigned(ch),
+          unsigned(pt.filtered[ch]*16+.5f),unsigned(pt.baseline[ch]*16+.5f),unsigned(pt.noise*16+.5f));
+        ble::emit(line); return;
+      }
+    }
+    ble::emit("ERR CAL POINT"); return;
+  }
+  if (number(s,"CAL DROP ",value,0,protocol::capacityMl)) {
+    if (!calibrating || !draft.freeMode() || capturing) { ble::emit("ERR CAL STATE"); return; }
+    for (size_t i=0; i<draft.count; ++i) if (draft.points[i].volumeMl == value) {
+      for (size_t j=i+1; j<draft.count; ++j) draft.points[j-1]=draft.points[j];
+      --draft.count; ble::emit("OK CAL DROP"); return;
+    }
+    ble::emit("ERR CAL POINT"); return;
+  }
+  const bool freeMode = number(s,"CAL FREE ",value,1,4095);
+  if (freeMode || !strcmp(s, "CAL START")) {
     if (pendingEvent) { ble::emit("ERR EVENT BUFFER"); return; }
     if (endpointCapture) { ble::emit("ERR CAL STATE"); return; }
-    draft = Calibration{}; draft.enabledMask = config.enabledMask;
-    calibrating = true; capturing = false; processor.reset(); detector.reset(); ble::emit("OK CAL START"); return;
+    config.enabledMask = freeMode ? uint16_t(value) : 0xfff;
+    draft = Calibration{}; draft.enabledMask = config.enabledMask | (freeMode ? Calibration::FreeMode : 0);
+    if (freeMode && storage.data().calibration.enabledMask == draft.enabledMask) draft = storage.data().calibration;
+    calibrating = true; capturing = false; processor.reset(); detector.reset(); ble::emit(freeMode ? "OK CAL FREE" : "OK CAL START"); return;
   }
   if (!strcmp(s, "CAL ABORT")) { abortCalibration("OK CAL ABORT"); return; }
   if (!strcmp(s, "CAL RESET")) {
@@ -264,14 +302,22 @@ void handleCommand(const char* s) {
   }
   if (number(s, "CAL POINT ", value, 0, protocol::capacityMl)) {
     if (!calibrating || capturing) { ble::emit("ERR CAL STATE"); return; }
-    if (draft.count && value == draft.points[draft.count-1].volumeMl) --draft.count;
-    if ((!draft.count && value != 0) || draft.count >= MaxCalibrationPoints ||
-        (draft.count && value <= draft.points[draft.count-1].volumeMl)) { ble::emit("ERR CAL ORDER"); return; }
+    bool existing = false;
+    for (size_t i=0; i<draft.count; ++i) existing |= value == draft.points[i].volumeMl;
+    if ((!existing && draft.count >= MaxCalibrationPoints) || (!draft.freeMode() &&
+        ((!draft.count && value != 0) || (draft.count && value < draft.points[draft.count-1].volumeMl)))) {
+      ble::emit("ERR CAL ORDER"); return;
+    }
     capturingVolume = uint16_t(value); capture.start(capturingVolume); captureStarted = millis(); capturing = true;
     ble::emit("OK CAL POINT"); return;
   }
   if (!strcmp(s, "CAL SAVE")) {
     if (!calibrating || capturing || !validateCalibration(draft, config)) { ble::emit("ERR CAL MODEL"); return; }
+    if (draft.freeMode()) {
+      ElectrodeCalibration empty{}; empty.enabledMask = config.enabledMask;
+      if (!storage.calibration(draft, empty)) { ble::emit("ERR STORAGE"); return; }
+      verifyRequired = false; lastGood = Estimate{}; abortCalibration("OK CAL SAVE"); return;
+    }
     ElectrodeCalibration electrodes = storage.data().electrodeCalibration;
     electrodes.enabledMask = config.enabledMask;
     for (size_t p = 0; p < draft.count; ++p) {
@@ -460,7 +506,13 @@ void sample(uint32_t now) {
     if (capture.add(measurement, config)) {
       CalibrationPoint point;
       if (capture.finish(point, config)) {
-        draft.points[draft.count++] = point; capturing = false; emitNumber("CAL POINT", point.volumeMl);
+        size_t index = 0;
+        while (index < draft.count && draft.points[index].volumeMl < point.volumeMl) ++index;
+        if (index == draft.count || draft.points[index].volumeMl != point.volumeMl) {
+          for (size_t j=draft.count; j>index; --j) draft.points[j]=draft.points[j-1];
+          ++draft.count;
+        }
+        draft.points[index] = point; capturing = false; emitNumber("CAL POINT", point.volumeMl);
       }
     }
     return;
@@ -492,7 +544,8 @@ void begin() {
   Serial.begin(115200);
   const uint64_t mac = ESP.getEfuseMac();
   snprintf(deviceId, sizeof(deviceId), "%04X%08X", unsigned((mac>>32)&0xffff), unsigned(mac&0xffffffff));
-  storage.begin(deviceId); hardware::begin(); ble::begin(handleCommand, reportStatus);
+  storage.begin(deviceId); config.enabledMask = storage.data().calibration.channels();
+  hardware::begin(); ble::begin(handleCommand, reportStatus);
   lastTick = millis();
 }
 void tick() {

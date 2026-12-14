@@ -135,19 +135,20 @@ bool CalibrationCapture::finish(CalibrationPoint& point, const ProcessingConfig&
   return point.noise <= config.noiseLimit;
 }
 bool validateCalibration(const Calibration& calibration, const ProcessingConfig& config) {
-  if (calibration.count < 2 || calibration.count > MaxCalibrationPoints ||
-      calibration.enabledMask != config.enabledMask || !config.enabledMask) return false;
-  if (calibration.points[0].volumeMl != 0 ||
-      calibration.points[calibration.count-1].volumeMl != protocol::capacityMl) return false;
+  if (calibration.count < (calibration.freeMode() ? 1 : 2) || calibration.count > MaxCalibrationPoints ||
+      calibration.channels() != config.enabledMask || !config.enabledMask || (calibration.enabledMask & 0x7000)) return false;
+  if (!calibration.freeMode() && (calibration.points[0].volumeMl != 0 ||
+      calibration.points[calibration.count-1].volumeMl != protocol::capacityMl)) return false;
   for (size_t p = 0; p < calibration.count; ++p) {
     const auto& point = calibration.points[p];
+    if (point.volumeMl > protocol::capacityMl) return false;
     if (!std::isfinite(point.noise) || point.noise < 0 || point.noise > config.noiseLimit || point.touchMask > 0xfff) return false;
     if (p && point.volumeMl <= calibration.points[p-1].volumeMl) return false;
     for (size_t i = 0; i < Channels; ++i) {
       if (!std::isfinite(point.filtered[i]) || std::fabs(point.filtered[i]) > 1023 ||
           !std::isfinite(point.baseline[i]) || point.baseline[i] < 0 || point.baseline[i] > 1020) return false;
     }
-    for (size_t q = 0; q < p; ++q) {
+    for (size_t q = 0; !calibration.freeMode() && q < p; ++q) {
       if (rmsDistance(point.filtered, calibration.points[q].filtered, config.enabledMask) < config.minSeparation) return false;
     }
   }
@@ -180,8 +181,41 @@ Estimate estimateVolume(const Measurement& measurement, const Calibration& calib
   if (!measurement.stable || (orientation != Orientation::Unknown && orientation != Orientation::Upright)) {
     result.quality = Quality::Unstable; return result;
   }
-  if (!validateCalibration(calibration, config) ||
-      !validateElectrodeCalibration(electrodes, config)) return result;
+  if (!validateCalibration(calibration, config)) return result;
+  if (calibration.freeMode()) {
+    result.quality = Quality::Unknown;
+    float low = INFINITY, high = -INFINITY;
+    bool ambiguous = false;
+    for (size_t p = 1; p < calibration.count; ++p) {
+      const auto& a = calibration.points[p-1];
+      const auto& b = calibration.points[p];
+      const float tolerance = std::max(config.minSeparation/2, 3 * std::max(a.noise, b.noise));
+      float left = 0, right = 1;
+      bool distinguishable = false;
+      for (size_t i = 0; i < Channels; ++i) if (config.enabledMask & (1U << i)) {
+        const float span = b.filtered[i] - a.filtered[i];
+        const float offset = measurement.filtered[i] - a.filtered[i];
+        if (std::fabs(span) < 0.001f) {
+          if (std::fabs(offset) > tolerance) { left = 2; break; }
+          continue;
+        }
+        distinguishable |= std::fabs(span) > 2*tolerance;
+        const float t = offset/span, radius = tolerance/std::fabs(span);
+        left = std::max(left,t-radius); right = std::min(right,t+radius);
+      }
+      if (left > right) continue;
+      if (!distinguishable) { ambiguous = true; left = 0; right = 1; }
+      const float ml = float(b.volumeMl-a.volumeMl);
+      const float start = a.volumeMl+left*ml, end = a.volumeMl+right*ml;
+      if (start > high + 0.01f && std::isfinite(high)) ambiguous = true;
+      low = std::min(low,start); high = std::max(high,end);
+    }
+    if (!std::isfinite(low)) return result;
+    result.volumeMl = (low+high)/2; result.uncertaintyMl = (high-low)/2;
+    if (ambiguous || high-low >= config.minimumChangeMl) { result.rangeOnly = true; return result; }
+    result.available = true; result.quality = Quality::Estimated; return result;
+  }
+  if (!validateElectrodeCalibration(electrodes, config)) return result;
   float best = INFINITY, nextDistance[MaxCalibrationPoints]{}, volumes[MaxCalibrationPoints]{};
   size_t bestSegment = 0;
   unsigned enabledChannels = 0;

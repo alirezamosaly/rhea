@@ -108,6 +108,19 @@ int main() {
     catch (...) { std::cerr << "FAIL " << name << '\n'; throw; }
   };
   ProcessingConfig config;
+  test("free single electrode: partial range, ambiguous branches and plateau", [&] {
+    ProcessingConfig cfg; cfg.enabledMask=128;
+    Calibration c; c.enabledMask=Calibration::FreeMode | 128; c.count=2;
+    c.points[0].volumeMl=100; c.points[0].filtered[7]=350;
+    c.points[1].volumeMl=500; c.points[1].filtered[7]=750;
+    Measurement m; m.valid=m.stable=true; m.filtered[7]=550;
+    auto estimate = [&] { return estimateVolume(m,c,{},cfg,Orientation::Unknown); };
+    check(estimate().available && std::fabs(estimate().volumeMl-300)<.1f);
+    m.filtered[7]=100; check(!estimate().available);
+    c.count=3; c.points[2]=c.points[0]; c.points[2].volumeMl=900;
+    m.filtered[7]=550; check(!estimate().available);
+    c.points[2].filtered[7]=750; m.filtered[7]=750; check(!estimate().available);
+  });
   test("empty, 200 ml, full and empirical interpolation", [&] {
     auto c=model(); check(validateCalibration(c,config));
     for (float ml : {0.f, 200.f, 350.f, 1000.f}) {

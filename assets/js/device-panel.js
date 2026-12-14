@@ -135,6 +135,15 @@ export function createDevicePanel({ ble, send }) {
     finally { acknowledging.delete(id); }
   }
   function handle(message) {
+    if (message.text?.startsWith('CAL MASK ')) {
+      freeMask = Number(message.text.slice(9)); freePoints = [];
+      if (freeMask) channelBoxes.forEach((box,i) => { box.checked = !!(freeMask & (1 << i)); });
+    } else if (message.text?.startsWith('CAL ML ')) freePoints.push(Number(message.text.slice(7)));
+    else if (message.text === 'OK CAL LIST') showPoints();
+    else if (message.type === 'calibration-point' && freeEditing) {
+      if (!freePoints.includes(message.volumeMl)) freePoints.push(message.volumeMl);
+      showPoints(); $('free-values').textContent = 'Messpunkt erfasst.';
+    }
     lastMessageAt = Date.now();
     if (message.type === 'device-id') {
       if (deviceId !== message.id) {
@@ -169,6 +178,8 @@ export function createDevicePanel({ ble, send }) {
       currentVolume = message;
       $('sensor-volume').textContent = message.volumeMl === null ? 'Unbekannt' : `ca. ${Math.round(message.volumeMl/10)*10} ml${message.stale ? ' · veraltet' : ''}`;
       $('sensor-volume').title = message.volumeMl === null ? '' : `Modellauflösung: ±${message.uncertaintyMl} ml; keine bestätigte Messgenauigkeit`;
+    } else if (message.type === 'volume-range') {
+      $('sensor-volume').textContent = `${message.low}–${message.high} ml · nicht eindeutig`;
     } else if (message.type === 'quality') {
       currentQuality = message.quality; $('sensor-quality').textContent = QUALITY[message.quality];
     } else if (message.type === 'acceleration') {
@@ -231,6 +242,7 @@ export function createDevicePanel({ ble, send }) {
     extended();
     const points = calibrationPoints(Array.isArray(pointsInput) ? pointsInput.join(',') : pointsInput);
     await send('CAL START');
+    freeEditing = false;
     draft = { points, index: 0 }; capturing = false; calibration = 'CAL DRAFT'; saveDraft(); instruction();
   }
   async function captureCalibration() {
@@ -271,6 +283,65 @@ export function createDevicePanel({ ble, send }) {
     try { await send(`CAL POINT ${draft.points[capturingIndex]}`); } catch (error) { capturing = false; instruction(); throw error; }
   });
   bind('calibration-save', saveCalibration);
+  let freeEditing = false, freeMask = 0, freePoints = [];
+  const channelBoxes = Array.from({length:12}, (_,i) => {
+    const label = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.checked = i === 0;
+    label.append(box, ' E'+i+' '); $('free-channels').append(label); return box;
+  });
+  function showPoints() {
+    $('free-points').textContent = (freeMask ? 'Freie Kalibrierung: ' : 'Standardkalibrierung: ') +
+      (freePoints.length ? freePoints.sort((a,b)=>a-b).join(', ')+' ml' : 'keine Messpunkte');
+  }
+  function volume() {
+    const input = $('free-volume');
+    if (!input.reportValidity()) throw new Error('Eine ganze Füllmenge von 0 bis 1000 ml eingeben.');
+    return input.valueAsNumber;
+  }
+  async function loadFree() { extended(); await send('CAL LIST'); }
+  bind('free-load', async () => {
+    await send('CAL STATUS'); await loadFree();
+    freeEditing = !!freeMask && ['CAL DRAFT','CAL CAPTURING'].includes(calibration);
+  });
+  bind('free-start', async () => {
+    extended();
+    const mask = channelBoxes.reduce((bits,box,i) => bits | (box.checked ? 1<<i : 0),0);
+    if (!mask) throw new Error('Mindestens eine Elektrode auswählen.');
+    await send('CAL FREE '+mask); freeEditing = true; draft = null; saveDraft(); await loadFree();
+  });
+  function editing() {
+    if (!freeEditing) throw new Error('Zuerst die freie Kalibrierung zur Bearbeitung öffnen.');
+  }
+  bind('free-capture', async () => { editing(); await send('CAL POINT '+volume()); $('free-values').textContent = '20 stabile Messungen werden erfasst …'; });
+  bind('free-drop', async () => { editing(); await send('CAL DROP '+volume()); await loadFree(); $('free-values').textContent = ''; });
+  bind('free-save', async () => { editing(); await send('CAL SAVE'); freeEditing = false; window.RheaHydration?.recordCalibration(); await loadFree(); });
+  bind('free-cancel', async () => { await abortCalibration(); freeEditing = false; await loadFree(); });
+  async function readRows(points) {
+    const rows = [];
+    for (const ml of points) for (let ch=0; ch<12; ++ch) if (freeMask & (1<<ch)) {
+      const m = await send(`CAL READ ${ml} ${ch}`);
+      rows.push([ml,ch,m.filtered,m.baseline,m.baseline-m.filtered,m.noise]);
+    }
+    return rows;
+  }
+  bind('free-show', async () => {
+    await loadFree();
+    const rows = await readRows([volume()]);
+    const display = $('free-values');
+    display.textContent = 'ml · E · Filter · Basis · Δ · σ(max)\n';
+    for (const row of rows) {
+      const bar = document.createElement('meter');
+      bar.min = 0; bar.max = 1023; bar.value = row[2];
+      bar.setAttribute('aria-label','Filterwert Elektrode '+row[1]);
+      display.append(bar,' '+row.join(' · ')+'\n');
+    }
+  });
+  bind('free-export', async () => {
+    await loadFree();
+    if (!freeMask || !freePoints.length) throw new Error('Keine freien Kalibrierpunkte vorhanden.');
+    const rows = await readRows([...freePoints]);
+    download('rhea-kalibrierung.csv',['ml,channel,filtered,baseline,delta,max_channel_sd',...rows.map(row=>row.join(','))].join('\n'));
+  });
   bind('calibration-abort', abortCalibration);
   bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });
   bind('motion-align', async () => {
@@ -329,6 +400,8 @@ export function createDevicePanel({ ble, send }) {
     canAlignMotion() { return motionReady && version === '1.1'; },
     async connected() { await send('STATUS'); await send('PING'); await syncTime(); },
     disconnected() {
+      freeEditing = false; freeMask = 0; freePoints = [];
+      $('free-points').textContent = $('free-values').textContent = '';
       recorder.stop(); counts(); deviceId = null; version = null; frameMs = null; lastMessageAt = 0;
       incoming.clear(); acknowledging.clear(); raw.fill(null); drawTable();
       accelerationSamples.length = 0; acceleration = null; motionReady = false;

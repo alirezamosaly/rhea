@@ -159,5 +159,18 @@ int main() {
   command("LED MODE OFF","OK LED MODE"); run(600); check(fake::pixels[0]==0);
   rhea::Storage saved; check(saved.begin("123456789ABC"));
   check(saved.data().settings.reminderLight.blue==255 && saved.data().settings.red==255);
+  command("CAL FREE 128","OK CAL FREE");
+  for (unsigned ml : {650U,150U,300U,150U}) {
+    fake::volume=ml;
+    const std::string cmd="CAL POINT "+std::to_string(ml);
+    command(cmd.c_str(),"OK CAL POINT"); run(); check(has(cmd));
+  }
+  command("CAL DROP 300","OK CAL DROP");
+  command("CAL LIST","CAL MASK 128"); check(has("CAL ML 150") && has("CAL ML 650") && !has("CAL ML 300"));
+  command("CAL READ 150 7","CP 0967 3110 3200 00");
+  command("CAL SAVE","OK CAL SAVE");
+  command("CAL FREE 1","OK CAL FREE"); command("CAL ABORT","OK CAL ABORT");
+  command("CAL STATUS","CAL READY");
+  check(saved.begin("123456789ABC") && saved.data().calibration.freeMode() && saved.data().calibration.channels()==128);
   std::cout << "PASS runtime: commands, guided calibration, preservation on abort, offline events, ACK replay, sensor recovery and settings\n";
 }

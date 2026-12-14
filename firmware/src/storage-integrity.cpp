@@ -24,7 +24,7 @@ bool validPersistentData(const PersistentData& d, const char* id, uint32_t hardw
     if (magnitude < 500.f*500 || magnitude > 1500.f*1500) return false;
   }
   ProcessingConfig config;
-  config.enabledMask = d.calibration.enabledMask;
+  config.enabledMask = d.calibration.channels();
   if (d.calibration.count && !validateCalibration(d.calibration, config)) return false;
   config.enabledMask = d.electrodeCalibration.enabledMask;
   if ((d.electrodeCalibration.dryValid || d.electrodeCalibration.wetValid) &&

@@ -56,7 +56,11 @@ struct CalibrationPoint {
   float noise = 0;
 };
 struct Calibration {
+  // Bit 15 distinguishes empirical curves without changing the flash record layout.
+  static constexpr uint16_t FreeMode = 0x8000;
   uint16_t enabledMask = 0xfff;
+  uint16_t channels() const { return enabledMask & 0xfff; }
+  bool freeMode() const { return enabledMask & FreeMode; }
   uint8_t count = 0;
   CalibrationPoint points[MaxCalibrationPoints]{};
 };
@@ -70,6 +74,7 @@ struct Estimate {
   float volumeMl = 0;
   float uncertaintyMl = 0;
   bool available = false;
+  bool rangeOnly = false;
 };
 class SignalProcessor {
  public:

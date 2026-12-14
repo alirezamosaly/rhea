@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFirmwareMessage as parse, decodeFirmwareMessage, BLE_PROTOCOL } from '../assets/js/ble/protocol.js';
 import { expectedReply, createCommandQueue } from '../assets/js/ble/commands.js';
+test('free calibration sample fits one BLE notification and matches its request', () => {
+  const message = parse('CP 0967 3110 3200 00');
+  assert.equal(message.filtered,785);
+  assert.equal(message.baseline,800);
+  assert.ok(expectedReply('CAL READ 150 7',message));
+  assert.ok(!expectedReply('CAL READ 150 6',message));
+  assert.ok(expectedReply('CAL FREE 128',parse('OK CAL FREE')));
+});
 
 test('legacy protocol, UUIDs and maximum packet sizes remain compatible', () => {
   assert.equal(BLE_PROTOCOL.serviceUuid, 'baea0001-4f67-4f64-9b8d-773e7c341001');
