@@ -28,7 +28,7 @@ function actions(entries) {
   container.replaceChildren();
   for (const [label, action] of entries) {
     const button = document.createElement('button');
-    button.type = 'button'; button.textContent = label;
+    button.type = 'button'; button.className = 'button-secondary'; button.textContent = label;
     button.onclick = async () => {
       button.disabled = true;
       try { await action(); form.elements.password.value = ''; }
