@@ -403,6 +403,7 @@ import { lightCommand } from './lights.js';
       await panel.connected();
       notifyDebugState();
       if (!lightSupported) $('#led-config-note').textContent = 'Für die neuen Lichteinstellungen bitte die aktuelle Firmware per USB laden und neu verbinden.';
+      else if (!sensorLightSupported) $('#led-config-note').textContent = 'Die verbundene Flasche unterstützt noch keine getrennten Sensorfarben. Firebase-Deploy aktualisiert nicht die Firmware: bitte die neue Firmware per USB flashen und neu verbinden.';
       setStatus(`Verbunden mit ${device.name || "RHEA"}; Notifications aktiv.`, "success");
       $("#ble-touch-sync").textContent = "Warte auf aktuelle Zustandsmaske …";
       addLog("App", `Verbunden mit ${device.name || "RHEA"}; Touch-Notifications aktiviert.`, "success");

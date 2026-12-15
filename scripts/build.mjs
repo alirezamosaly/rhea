@@ -1,6 +1,7 @@
 import { build, transform } from 'esbuild';
 import { readFile, writeFile, mkdir, cp, readdir, stat, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { resolve, sep } from 'node:path';
 import './generate-protocol.mjs';
 const root = new URL('../', import.meta.url);
@@ -76,7 +77,10 @@ await build({
   outdir: 'dist', chunkNames: 'assets/js/interest-chunks/[name]-[hash]', legalComments: 'eof',
   define: { __RHEA_BUILD_MODE__: JSON.stringify(mode) },
 });
-await writeFile(new URL('interest-build.json', output), JSON.stringify({ mode }) + '\n');
+const sourceFiles = ['app.html', 'assets/js/ble/ui.js', 'assets/js/ble/lights.js', 'assets/js/ble/protocol.js'];
+const sourceHash = createHash('sha256');
+for (const name of sourceFiles) sourceHash.update(await readFile(new URL(name, root)));
+await writeFile(new URL('interest-build.json', output), JSON.stringify({ mode, sourceHash: sourceHash.digest('hex') }) + '\n');
 const licenses = [];
 for (const [name, path] of [
   ['Capacitor Core', 'node_modules/@capacitor/core/LICENSE'],

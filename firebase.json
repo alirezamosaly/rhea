@@ -2,7 +2,7 @@
   "firestore": { "rules": "firestore.rules" },
   "hosting": {
     "public": "dist",
-    "predeploy": ["node scripts/assert-production-build.mjs"],
+    "predeploy": ["node scripts/build.mjs", "node scripts/assert-production-build.mjs"],
     "ignore": [
       "firebase.json",
       "**/.*",

@@ -40,7 +40,7 @@ explizite Sensorprüfung oder Neukalibrierung erforderlich.
 Hardware-Revision, LED-Helligkeitsdeckel und die noch unbekannte MMA-Einbaurichtung.
 `MOTION_UPRIGHT_AXIS=-1` bleibt absichtlich unbekannt, bis X/Y/Z und Vorzeichen
 am realen Einbau geprüft sind. Bei aktiviertem MMA8451 kann die Ausrichtung in
-der Web-App unter „Flasche → Beschleunigungssensor ausrichten“ unabhängig von
+der Web-App unter „Flasche → Kalibrierung → Beschleunigungssensor ausrichten“ unabhängig von
 der Füllstandskalibrierung als dreiachsige Referenz erfasst und dauerhaft
 gespeichert werden. Die Erfassung verwendet den Median der letzten Messwerte;
 eine eindeutige Einzelachse ist nicht erforderlich. Eine Toleranz von ±25 mg
