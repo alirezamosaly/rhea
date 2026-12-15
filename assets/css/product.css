@@ -124,7 +124,9 @@ h3 { font-size: 1.2rem; font-weight: 650; }
 .cad-entry { margin-bottom: 1.5rem; }
 #cad-view { padding: 1rem; border-radius: .75rem; background: var(--stage); }
 #cad-canvas { display: block; width: 100%; height: clamp(320px, 55vh, 560px); touch-action: none; border-radius: .5rem; }
+#cad-canvas[hidden] { display: none; }
 #cad-canvas:focus-visible { outline: 2px solid var(--action); }
+#cad-status.cad-error { padding: .85rem 1rem; border: 2px solid currentColor; border-radius: .5rem; background: var(--surface); color: var(--ink); font-weight: 700; }
 #cad-parts { display: flex; flex-wrap: wrap; gap: .5rem; }
 #cad-parts button { padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 2rem; background: var(--surface); color: var(--ink); cursor: pointer; }
 #cad-parts button[aria-pressed='true'] { background: var(--action); color: white; }

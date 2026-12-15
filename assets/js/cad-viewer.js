@@ -19,6 +19,7 @@ const names = {
 };
 if (!gl) {
   status.textContent = '3D ist hier nicht verfügbar. Die Produktbilder bleiben nutzbar.';
+  status.classList.add('cad-error');
   canvas.hidden = true;
 } else {
   try {
@@ -38,8 +39,8 @@ if (!gl) {
     };
     const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const program = gl.createProgram();
-    gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec3 p,n; uniform vec3 shift; uniform vec4 spin; uniform float yaw,pitch,zoom,aspect; varying float light; void main(){vec3 q=spin.xyz;vec3 v=p+2.0*cross(q,cross(q,p)+spin.w*p)+shift;float c=cos(yaw),s=sin(yaw);v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);c=cos(pitch);s=sin(pitch);v=vec3(v.x,c*v.y-s*v.z,s*v.y+c*v.z);vec3 normal=normalize(n);light=.55+.45*abs(normal.y);float z=zoom-v.z;gl_Position=vec4(v.x/z/aspect*2.7,v.y/z*2.7,(z-.1)/z,1.); }'));
-    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision mediump float; uniform vec4 color; varying float light; void main(){gl_FragColor=vec4(color.rgb*light,color.a); }'));
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec3 p,n; uniform vec3 shift; uniform vec4 spin; uniform float yaw,pitch,zoom,aspect; varying vec3 normalView; void main(){vec3 q=spin.xyz;vec3 v=p+2.0*cross(q,cross(q,p)+spin.w*p)+shift;vec3 normal=n+2.0*cross(q,cross(q,n)+spin.w*n);float c=cos(yaw),s=sin(yaw);v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);normal=vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z);c=cos(pitch);s=sin(pitch);v=vec3(v.x,c*v.y-s*v.z,s*v.y+c*v.z);normalView=normalize(vec3(normal.x,c*normal.y-s*normal.z,s*normal.y+c*normal.z));float z=zoom-v.z;gl_Position=vec4(v.x/z/aspect*2.7,v.y/z*2.7,(z-.1)/z,1.); }'));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision mediump float; uniform vec4 color; varying vec3 normalView; void main(){vec3 n=normalize(normalView);float hemi=.63+.17*n.y;float key=.68*max(dot(n,normalize(vec3(-.45,.75,.75))),0.);float fill=.28*max(dot(n,normalize(vec3(.7,.25,-.6))),0.);vec3 linearColor=color.rgb*(hemi+key+fill)*1.25;vec3 mapped=linearColor/(vec3(1.)+linearColor*.24);vec3 srgb=mix(mapped*12.92,1.055*pow(max(mapped,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),mapped));gl_FragColor=vec4(clamp(srgb,0.,1.),color.a); }'));
     gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)); gl.useProgram(program);
     const nodes = doc.nodes.map((node, index) => ({ ...node, index })).filter(node => node.mesh !== undefined && names[node.name]);
     const clip = doc.animations?.find(animation => animation.name === 'Explosionsansicht');
@@ -86,5 +87,5 @@ if (!gl) {
     canvas.addEventListener('wheel', event => { event.preventDefault(); zoom = Math.max(.22, Math.min(1.2, zoom + Math.sign(event.deltaY) * .025)); render(); }, { passive: false });
     canvas.addEventListener('keydown', event => { if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(event.key)) return; event.preventDefault(); if (event.key === '+') zoom = Math.max(.22, zoom - .025); else if (event.key === '-') zoom = Math.min(.8, zoom + .025); else if (event.key === 'ArrowLeft') yaw -= .12; else if (event.key === 'ArrowRight') yaw += .12; else pitch += event.key === 'ArrowUp' ? -.12 : .12; render(); });
     window.addEventListener('resize', render); status.textContent = 'Bauteil auswählen'; render();
-  } catch (error) { canvas.hidden = true; status.textContent = `3D nicht verfügbar: ${error.message}. Produktbilder bleiben nutzbar.`; }
+  } catch (error) { canvas.hidden = true; status.classList.add('cad-error'); status.textContent = `3D nicht verfügbar: ${error.message}. Produktbilder bleiben nutzbar.`; }
 }
