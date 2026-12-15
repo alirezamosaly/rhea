@@ -11,8 +11,25 @@ import {
   getMeasurementStatus,
   isQuietTime,
   normalizeBottleSimulation,
+  resolveSimulationModes,
   SIMULATED_COMPONENTS,
 } from '../assets/js/bottle-simulator.js';
+
+test('simulation dependencies isolate live commands and independent LED output', () => {
+  const live = Object.fromEntries(SIMULATED_COMPONENTS.map(key => [key,false]));
+  const sensor = resolveSimulationModes({ ...live, sensor:true },true);
+  assert.equal(sensor.simulated.volume,true);
+  assert.equal(sensor.simulated.events,true);
+  assert.equal(sensor.simulated.reminders,true);
+  assert.equal(sensor.simulated.led,false);
+  assert.equal(sensor.causes.volume,'sensor ist simuliert');
+  const led = resolveSimulationModes({ ...live, led:true },true);
+  assert.equal(led.simulated.sensor,false);
+  const ble = resolveSimulationModes({ ...live, ble:true },true);
+  assert.equal(ble.simulated.sensor,true);
+  assert.equal(ble.simulated.led,true);
+  assert.equal(resolveSimulationModes(live,false).modes.sensor,'NICHT VERFÜGBAR');
+});
 
 const now = new Date(2026, 0, 15, 12, 0).getTime();
 
@@ -126,16 +143,16 @@ test('live volume is accepted only with explicit estimated quality and current v
   assert.equal(live.volume.stale, true);
 });
 
-test('simulation source choices persist independently and default to simulated', () => {
+test('simulation source choices default to live and preserve explicit selections', () => {
   const initial = createInitialBottleSimulation(now);
-  assert.ok(SIMULATED_COMPONENTS.every(component => initial.components[component]));
+  assert.ok(SIMULATED_COMPONENTS.every(component => !initial.components[component]));
   const restored = normalizeBottleSimulation({
     components: { sensor: false, volume: true, calibration: false, motion: true },
   }, now);
   assert.equal(restored.components.sensor, false);
   assert.equal(restored.components.calibration, false);
   assert.equal(restored.components.motion, true);
-  assert.equal(restored.components.events, true);
+  assert.equal(restored.components.events, false);
 });
 
 test('independent reminder modes can advance browser reminders without bottle reminders', () => {

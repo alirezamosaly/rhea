@@ -222,7 +222,23 @@ body.bottle-connected #device-panel { display: block; }
 .device-event input { width: 100%; }
 .sim-public-note { margin-bottom: 1.5rem; border-color: var(--warning-ink); background: var(--warning-bg); }
 .sim-public-note p { margin: .5rem 0 0; color: var(--warning-ink); font-size: var(--text-sm); }
-.sim-dashboard { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.sim-dashboard { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+.sim-group > h2 { font-size: var(--text-lg); margin: 0 0 .65rem; }
+.sim-group-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; align-items: start; }
+.sim-group:first-child .sim-group-grid, .sim-group:last-child .sim-group-grid { grid-template-columns: 1fr; }
+.sim-subsystem > summary { cursor: pointer; font-weight: 700; font-size: 1rem; padding: .2rem 0; }
+.sim-subsystem[open] > summary { margin-bottom: .85rem; }
+.sim-mode-control { display: flex !important; flex-wrap: wrap; align-items: center; gap: .35rem !important; margin: .45rem 0; font-size: var(--text-xs); }
+.sim-mode-badge { margin-left: auto; padding: .15rem .45rem; border-radius: 2rem; background: var(--surface-subtle); color: var(--ink); font-size: .68rem; font-weight: 750; }
+.sim-mode-control:has(input:disabled) { opacity: .7; }
+.sim-group .card { min-width: 0; padding: 1rem; }
+.sim-group [hidden] { display: none !important; }
+#sim-system-log { max-height: 22rem; }
+#sim-log-filter { max-width: 14rem; margin-bottom: .6rem; }
+.sim-chart-box { margin: 1rem 0; padding: .8rem; border: 1px solid var(--line); border-radius: .5rem; }
+.sim-chart-box svg { display: block; width: 100%; height: 10rem; background: var(--surface-subtle); }
+.sim-chart-channels { display: flex; flex-wrap: wrap; gap: .35rem .7rem; margin: .55rem 0; }
+.sim-chart-channels label { display: inline-flex !important; align-items: center; gap: .2rem !important; font-size: var(--text-xs); }
 .sim-dashboard > .card { padding: 1.35rem; }
 .sim-dashboard > .sim-card-wide { grid-column: 1 / -1; }
 .sim-dashboard .card-heading { align-items: center; margin-bottom: 1rem; }
@@ -420,7 +436,7 @@ html[data-theme="dark"] .button-secondary:hover { background: var(--surface-subt
   .device-readings > div { padding: 1.25rem; }
   .device-readings strong { font-size: 1.35rem; }
   .device-actions > button { flex: 1 1 100%; }
-  .sim-dashboard { grid-template-columns: 1fr; }
+  .sim-dashboard, .sim-group-grid { grid-template-columns: 1fr; }
   .sim-dashboard > .sim-card-wide { grid-column: auto; }
   .sim-touch-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .sim-led-layout { grid-template-columns: 1fr; }

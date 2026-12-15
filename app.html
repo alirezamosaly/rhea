@@ -29,7 +29,7 @@
           <button class="nav-item active" data-view="today" aria-current="page"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-today"></use></svg></span><span>Heute</span></button>
           <button class="nav-item" data-view="insights"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg></span><span>Verlauf</span></button>
           <button class="nav-item" data-view="device"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bottle"></use></svg></span><span>Flasche</span></button>
-          <button hidden class="nav-item" data-view="debug"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-debug"></use></svg></span><span>Developer</span></button>
+          <button hidden class="nav-item" data-view="debug"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-debug"></use></svg></span><span>Systemdiagnose</span></button>
         </nav>
         <div class="sidebar-spacer"></div>
         <div class="sidebar-note"><a href="index.html">Zur Website</a></div>
@@ -267,7 +267,7 @@
             </div>
 
                 <div class="device-fields"><label>Messreihe<input id="raw-session" value="Messreihe 1" maxlength="80"></label><label>Bekannte Füllmenge (ml)<input id="raw-known-volume" type="number" min="0" max="1000" placeholder="Unbekannt"></label><label>Versuch<select id="raw-kind"><option value="validation">Unabhängige Validierung</option><option value="calibration">Kalibrierung</option><option value="drinking">Trinkversuch</option><option value="discarded">Ausgeschüttet</option><option value="touch">Berührung</option><option value="motion">Bewegung</option><option value="drift">Langzeit / Drift</option><option value="docking">Modulwechsel</option><option value="moisture">Feuchte Außenfläche</option></select></label><label>Übertragungsintervall (ms)<input id="raw-interval" type="number" min="100" max="60000" value="1000"></label></div>
-                <div class="device-actions"><button type="button" class="button-secondary" id="raw-start" data-ble-command disabled>Aufzeichnung starten</button><button type="button" class="button-secondary" id="raw-stop" data-ble-command disabled>Stoppen</button><button type="button" class="button-secondary" id="raw-export">CSV exportieren</button><button type="button" class="button-secondary" id="raw-clear">Messreihe leeren</button><button type="button" class="button-secondary" id="sensor-diagnostics" data-ble-command disabled>Systemstatus laden</button></div>
+                <div class="device-actions"><button type="button" class="button-secondary" id="raw-start" data-ble-command disabled>Starten / fortsetzen</button><button type="button" class="button-secondary" id="raw-stop" data-ble-command disabled>Pausieren</button><button type="button" class="button-secondary" id="raw-end" data-ble-command disabled>Beenden</button><button type="button" class="button-secondary" id="raw-export">CSV exportieren</button><button type="button" class="button-secondary" id="raw-clear">Messreihe leeren</button><button type="button" class="button-secondary" id="sensor-diagnostics" data-ble-command disabled>Systemstatus laden</button></div>
                 <div class="device-fields"><label>Experimentelles Messmodell<select id="sensor-model"><option value="ANALOG">Analog</option><option value="BINARY">Binär</option><option value="COMBINED">Kombiniert</option></select></label><button type="button" class="button-secondary" id="sensor-model-send" data-ble-command disabled>Messmodell vergleichen</button></div>
                 <label><span><input id="raw-upright" type="checkbox"> Aufrechte und ruhige Lage selbst geprüft</span></label>
                 <p id="raw-count" role="status">0 / 12.000 Messwerte · Aufnahme aus</p>
@@ -289,15 +289,11 @@
         <section class="view" id="debug-view" hidden>
           <div class="welcome-row">
             <div>
-              <div class="eyebrow">ÖFFENTLICHES ENTWICKLERWERKZEUG</div>
-              <h1>Flasche simulieren.</h1>
+              <div class="eyebrow">ADMINISTRATOR · DIAGNOSE</div>
+              <h1>Systemdiagnose</h1>
               <p class="welcome-subtitle">Subsysteme einzeln simulieren oder mit einer echten Flasche über die gemeinsame BLE-Verbindung testen.</p>
             </div>
           </div>
-          <section class="card sim-public-note">
-            <strong>Hybrid-Debugboard – echte BLE-Signale plus unabhängige Simulation.</strong>
-            <p>Das Board empfängt Live-Nachrichten über dieselbe BLE-Verbindung wie der Reiter „Flasche“. Jedes Subsystem kann unabhängig simuliert oder auf Live-Gerät gestellt werden. Im Live-Modus können Kalibrierung und Einstellungen dauerhaft in der Flasche geändert werden. Lokale Simulationen bleiben getrennt von echten Trink-, Firebase- und Kontodaten.</p>
-          </section>
           <div class="sim-dashboard" id="bottle-simulator">
             <section class="card">
               <div class="card-heading"><h2>Gerät &amp; Messstatus</h2><span class="sim-badge">HYBRID</span></div>

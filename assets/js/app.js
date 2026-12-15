@@ -445,7 +445,7 @@ $$(".nav-item[data-view]").forEach(button => button.addEventListener("click", ()
     section.hidden = view !== name;
     section.classList.toggle("active", view === name);
   });
-  $("#page-breadcrumb").textContent = { today: "Heute", insights: "Verlauf", device: "Flasche", debug: "Developer-Debug", community: "Notizen" }[view];
+  $("#page-breadcrumb").textContent = { today: "Heute", insights: "Verlauf", device: "Flasche", debug: "Systemdiagnose", community: "Notizen" }[view];
 }));
 $("#achievements-more").addEventListener("click", () => {
   achievementsExpanded = !achievementsExpanded;

@@ -1,15 +1,32 @@
 import { calibrationPoints } from './device-panel.js';
 import { lightCommand, LIGHT_PATTERNS } from './ble/lights.js';
+import { BLE_PROTOCOL } from './ble/protocol.js';
 import { download, toCsv } from './diagnostics.js';
 
 export const BOTTLE_SIMULATOR_STORAGE_KEY = 'rhea-bottle-simulator-v1';
-export const SIMULATED_COMPONENTS = ['sensor', 'volume', 'calibration', 'motion', 'events', 'reminders', 'appReminders', 'led'];
+export const SIMULATED_COMPONENTS = ['ble', 'sensor', 'volume', 'calibration', 'motion', 'events', 'reminders', 'appReminders', 'led'];
+const DEPENDENCIES = {
+  sensor: ['ble'], motion: ['ble'], calibration: ['ble', 'sensor'],
+  volume: ['ble', 'sensor', 'calibration'], events: ['volume'],
+  reminders: ['events'], appReminders: ['events'], led: ['ble'],
+};
+export function resolveSimulationModes(requested, connected, available = {}) {
+  const simulated = {}, causes = {}, modes = {};
+  for (const component of SIMULATED_COMPONENTS) {
+    const parent = (DEPENDENCIES[component] || []).find(key => simulated[key]);
+    simulated[component] = requested[component] === true || Boolean(parent);
+    causes[component] = parent ? `${parent} ist simuliert` : '';
+    modes[component] = simulated[component] ? (parent && connected ? 'HYBRID' : 'SIMULATION')
+      : !connected || available[component] === false ? 'NICHT VERFÜGBAR' : 'LIVE';
+  }
+  return { simulated, causes, modes };
+}
 const MAX_EVENTS = 120;
 const MINIMUM_REMINDER_VOLUME_ML = 20;
 
 export function createInitialBottleSimulation(now = Date.now()) {
   return {
-    components: Object.fromEntries(SIMULATED_COMPONENTS.map(component => [component, true])),
+    components: Object.fromEntries(SIMULATED_COMPONENTS.map(component => [component, false])),
     volumeMl: 500,
     calibrated: false,
     calibrationPoints: [0, 200, 400, 600, 800, 1000],
@@ -72,14 +89,16 @@ export function normalizeBottleSimulation(saved, now = Date.now()) {
     typeof event.at === 'string' && Number.isFinite(Date.parse(event.at))
   ).slice(-MAX_EVENTS) : [];
   const time = value => Number.isFinite(value) && value >= 0 ? value : now;
+  const legacyDefaults = saved.simulationModeVersion !== 2 &&
+    SIMULATED_COMPONENTS.filter(component => component !== 'ble').every(component => saved.components?.[component] === true);
   const components = Object.fromEntries(SIMULATED_COMPONENTS.map(component => [
     component,
-    saved.components && typeof saved.components[component] === 'boolean' ? saved.components[component] : true,
+    legacyDefaults ? false : saved.components && typeof saved.components[component] === 'boolean' ? saved.components[component] : false,
   ]));
   return {
     ...initial,
     components,
-    volumeMl: boundedInteger(saved.volumeMl, initial.volumeMl, 0, 1000),
+    volumeMl: boundedInteger(saved.volumeMl, initial.volumeMl, 0, BLE_PROTOCOL.capacityMl),
     calibrated: saved.calibrated === true,
     calibrationPoints: points.length >= 2 && points.length <= 12 ? points : initial.calibrationPoints,
     calibrationSamples: samples.filter(Number.isInteger).slice(0, 12),
@@ -92,7 +111,7 @@ export function normalizeBottleSimulation(saved, now = Date.now()) {
     sensorFault: saved.sensorFault === true,
     noise: boundedInteger(saved.noise, initial.noise, 0, 50),
     touchChannels: Array.isArray(saved.touchChannels)
-      ? [...new Set(saved.touchChannels.filter(channel => Number.isInteger(channel) && channel >= 0 && channel < 12))]
+      ? [...new Set(saved.touchChannels.filter(channel => Number.isInteger(channel) && channel >= 0 && channel < BLE_PROTOCOL.touchChannelCount))]
       : [],
     i2cErrors: boundedInteger(saved.i2cErrors, 0, 0, 100000),
     recoveryAttempts: boundedInteger(saved.recoveryAttempts, 0, 0, 100000),
@@ -135,8 +154,14 @@ export function createLiveBottleState() {
     connected: false,
     deviceId: null,
     protocol: null,
-    channels: Array(12).fill(null),
-    diagnostics: Array(12).fill(null),
+    firmware: null,
+    mpr: null,
+    mma: null,
+    ledHardware: null,
+    ledCount: null,
+    channels: Array(BLE_PROTOCOL.touchChannelCount).fill(null),
+    diagnostics: Array(BLE_PROTOCOL.touchChannelCount).fill(null),
+    series: [],
     volume: null,
     quality: null,
     pose: null,
@@ -146,6 +171,7 @@ export function createLiveBottleState() {
     calibrationWetReady: false,
     calibrationActive: false,
     calibrationPointCount: 0,
+    activeMask: null,
     calibrationSamples: [],
     pendingCalibrationPoint: null,
     events: [],
@@ -164,11 +190,11 @@ export function createLiveBottleState() {
 export function applyLiveBottleMessage(live, message, now = Date.now()) {
   if (!message || typeof message.type !== 'string') return;
   if (message.type === 'frame') {
-    live.channels = Array(12).fill(null);
-    live.diagnostics = Array(12).fill(null);
+    live.channels = Array(BLE_PROTOCOL.touchChannelCount).fill(null);
+    live.diagnostics = Array(BLE_PROTOCOL.touchChannelCount).fill(null);
   } else if (message.type === 'device-id') {
     live.deviceId = message.id;
-  } else if (message.type === 'raw' && Number.isInteger(message.channel) && message.channel >= 0 && message.channel < 12) {
+  } else if (message.type === 'raw' && Number.isInteger(message.channel) && message.channel >= 0 && message.channel < BLE_PROTOCOL.touchChannelCount) {
     const diagnostic = live.diagnostics[message.channel];
     live.channels[message.channel] = {
       channel: message.channel,
@@ -178,7 +204,9 @@ export function applyLiveBottleMessage(live, message, now = Date.now()) {
       fluctuation: diagnostic?.fluctuation ?? null,
       touched: message.touched === true,
     };
-  } else if (message.type === 'raw-diagnostic' && Number.isInteger(message.channel) && message.channel >= 0 && message.channel < 12) {
+    live.series.push({ at:now, channel:message.channel, filtered:message.filtered, source:'LIVE' });
+    if (live.series.length > 600) live.series.splice(0,live.series.length-600);
+  } else if (message.type === 'raw-diagnostic' && Number.isInteger(message.channel) && message.channel >= 0 && message.channel < BLE_PROTOCOL.touchChannelCount) {
     live.diagnostics[message.channel] = { delta: message.delta, fluctuation: message.fluctuation };
     if (live.channels[message.channel]) {
       live.channels[message.channel].delta = message.delta;
@@ -201,8 +229,14 @@ export function applyLiveBottleMessage(live, message, now = Date.now()) {
     const goal = /^GOAL (\d+)$/.exec(message.text);
     const quiet = /^QUIET (\d+) (\d+)$/.exec(message.text);
     const calibrationCount = /^CAL POINTS (\d+)$/.exec(message.text);
+    const calibrationMask = /^CAL MASK (\d+)$/.exec(message.text);
     const rawMode = /^RAW (ON|OFF)(?: \d+)?$/.exec(message.text);
-    if (message.text === 'PROTO 1.1') live.protocol = '1.1';
+    if (message.text === BLE_PROTOCOL.firmwareLabel) live.firmware = message.text;
+    else if (message.text.startsWith('PROTO ')) live.protocol = message.text.slice(6);
+    else if (/^MPR (READY|ERROR)$/.test(message.text)) live.mpr = message.text.endsWith('READY');
+    else if (/^MMA (READY|ERROR|OFF)$/.test(message.text)) live.mma = message.text.endsWith('READY');
+    else if (/^LED (HARDWARE ON|DRY RUN)$/.test(message.text)) live.ledHardware = message.text.endsWith('ON');
+    else if (/^LED COUNT \d+$/.test(message.text)) live.ledCount = Number(message.text.slice(10));
     else if (pose) {
       if (live.moving && Number(pose[1]) !== 5) live.settleUntil = now + 1500;
       live.pose = Number(pose[1]);
@@ -212,6 +246,7 @@ export function applyLiveBottleMessage(live, message, now = Date.now()) {
     else if (goal) live.goalMl = Number(goal[1]);
     else if (quiet) live.quiet = { start: Number(quiet[1]), end: Number(quiet[2]) };
     else if (calibrationCount) live.calibrationPointCount = Number(calibrationCount[1]);
+    else if (calibrationMask) live.activeMask = Number(calibrationMask[1]);
     else if (rawMode) live.rawStreaming = rawMode[1] === 'ON';
     else if (message.text === 'OK RAW ON') live.rawStreaming = true;
     else if (message.text === 'OK RAW OFF') live.rawStreaming = false;
@@ -336,9 +371,9 @@ export function getAppReminderBlock(state, now = state.simulatedAt) {
 
 export function getElectrodeReadings(state, now = state.simulatedAt) {
   const phase = now / 1000;
-  return Array.from({ length: 12 }, (_, channel) => {
+  return Array.from({ length: BLE_PROTOCOL.touchChannelCount }, (_, channel) => {
     const baseline = 610 + channel * 7;
-    const immersion = Math.round(state.volumeMl / 1000 * (28 + channel % 4 * 5));
+    const immersion = Math.round(state.volumeMl / BLE_PROTOCOL.capacityMl * (28 + channel % 4 * 5));
     const touched = state.touchChannels.includes(channel);
     const signal = immersion + (touched ? 38 : 0);
     const randomLike = Math.round(state.noise * Math.abs(Math.sin(phase + channel)));
@@ -410,8 +445,113 @@ function appendHistory(state, kind, message) {
   pushEvent(state, kind, message);
 }
 
+function organizeDeveloper(root) {
+  const view = root.closest('#debug-view');
+  view.querySelector('.eyebrow').textContent = 'ADMINISTRATOR · DIAGNOSE';
+  view.querySelector('h1').textContent = 'Systemdiagnose';
+  view.querySelector('.sim-public-note')?.remove();
+  const cards = [...root.querySelectorAll(':scope > .card')];
+  const [overview, modes, volume, calibration, sensor, filters, reminders, led, facts, history, demos] = cards;
+  facts.remove();
+  modes.querySelector('.card-heading')?.remove();
+  modes.querySelectorAll(':scope > p').forEach(node => node.remove());
+  const bleLabel = document.createElement('label');
+  bleLabel.className = 'sim-checkbox';
+  bleLabel.innerHTML = '<input id="sim-mode-ble" type="checkbox" data-sim-component="ble"> BLE simulieren';
+  modes.querySelector('.device-fields').prepend(bleLabel);
+  const targets = { ble: overview, sensor, volume, calibration, motion: sensor, events: volume,
+    reminders, appReminders: reminders, led };
+  for (const component of SIMULATED_COMPONENTS) {
+    const label = modes.querySelector(`#sim-mode-${component}`)?.closest('label');
+    if (!label) continue;
+    label.classList.add('sim-mode-control');
+    const badge = document.createElement('span');
+    badge.className = 'sim-mode-badge';
+    badge.dataset.modeFor = component;
+    label.append(badge);
+    targets[component].insertBefore(label, targets[component].children[1] || null);
+  }
+  modes.remove();
+  const group = (title, items) => {
+    const section = document.createElement('section');
+    section.className = 'sim-group';
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'sim-group-grid';
+    grid.append(...items);
+    section.append(heading, grid);
+    root.append(section);
+  };
+  const fold = card => {
+    const heading = card.querySelector(':scope > .card-heading');
+    const details = document.createElement('details');
+    details.className = 'sim-subsystem';
+    const summary = document.createElement('summary');
+    summary.textContent = heading?.querySelector('h2')?.textContent || 'Details';
+    heading?.querySelectorAll('h2').forEach(node => node.remove());
+    if (heading?.textContent.trim()) summary.append(heading);
+    details.append(summary, ...[...card.children].filter(node => node !== heading));
+    card.append(details);
+  };
+  [volume, calibration, sensor, filters, reminders, led, demos].forEach(fold);
+  const liveDetails = overview.querySelector('.sim-live-details');
+  if (liveDetails) sensor.querySelector('details').append(liveDetails);
+  const chartBox = document.createElement('div'); chartBox.className='sim-chart-box';
+  chartBox.innerHTML='<strong>MPR121-Verlauf · Filtered</strong><div id="sim-chart-channels" class="sim-chart-channels"></div><svg id="sim-sensor-chart" viewBox="0 0 640 160" role="img" aria-label="MPR121-Messwerte"></svg><small id="sim-chart-source"></small><small id="sim-active-channels"></small>';
+  sensor.querySelector('details').insertBefore(chartBox,sensor.querySelector('.sensor-table-wrap'));
+  const hardware = document.createElement('p'); hardware.id = 'sim-hardware-summary';
+  overview.insertBefore(hardware,overview.querySelector('.device-actions'));
+  group('Systemübersicht', [overview]);
+  group('Subsysteme', [volume, reminders, led]);
+  group('Messlabor', [sensor, calibration, filters]);
+  const rawDetails = [...view.querySelectorAll('details')].find(item => item.querySelector(':scope > summary')?.textContent.trim() === 'Messreihen & Diagnose');
+  if (rawDetails) {
+    const table = rawDetails.querySelector('.sensor-table-wrap');
+    if (table) {
+      const extra=document.createElement('details'); extra.className='sim-live-details';
+      const summary=document.createElement('summary'); summary.textContent='Rohdatentabelle';
+      extra.append(summary,table); rawDetails.append(extra);
+    }
+    const rawCard=document.createElement('section'); rawCard.className='card';
+    rawCard.append(rawDetails);
+    root.querySelectorAll('.sim-group')[2].querySelector('.sim-group-grid').append(rawCard);
+  }
+  const oldDiagnostics = [...view.querySelectorAll('.card')].find(item => item.querySelector(':scope > h2')?.textContent === 'Hardwarediagnose');
+  if (oldDiagnostics && !oldDiagnostics.querySelector('details')) oldDiagnostics.remove();
+  demos.hidden = true;
+  const appDemo = document.createElement('section'); appDemo.className='card';
+  appDemo.innerHTML='<strong>App- und Gamification-Test</strong><p>Lokale Vorschau ohne Eintrag in Trinkhistorie oder Fortschritt.</p><button class="button-secondary" type="button" data-sim-action="app-demo">Demo-Ereignis simulieren</button>';
+  group('App-Funktionen', [appDemo, demos]);
+  group('Systemprotokoll', [history]);
+  const actions = overview.querySelector('.device-actions');
+  for (const [action, label] of [['all-live','Alles live'],['all-sim','Alles simulieren']]) {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'button-secondary'; button.dataset.simAction = action;
+    button.textContent = label; actions.append(button);
+  }
+  history.querySelector('.card-heading')?.remove();
+  const filter = document.createElement('select');
+  filter.id = 'sim-log-filter';
+  filter.setAttribute('aria-label','Protokollfilter');
+  filter.innerHTML = '<option value="all">Alle</option><option value="ble">BLE</option><option value="i2c">I²C</option><option value="sensor">Sensorik</option><option value="calibration">Kalibrierung</option><option value="events">Trinkereignisse</option><option value="led">LED</option><option value="simulation">Simulation</option><option value="error">Fehler</option>';
+  history.append(filter);
+  const list = document.createElement('ol'); list.id = 'sim-system-log'; list.className = 'sim-history';
+  history.append(list);
+  history.querySelector('#sim-history').hidden = true;
+  history.querySelector('[data-sim-action="export-events"]')?.remove();
+  const liveLog = sensor.querySelector('#sim-live-log');
+  if (liveLog) liveLog.hidden = true;
+  sensor.querySelector('[data-sim-action="export-live"]')?.remove();
+  const pause = document.createElement('button'); pause.type='button'; pause.className='button-secondary'; pause.dataset.simAction='log-pause'; pause.textContent='Anzeige pausieren';
+  const clear = document.createElement('button'); clear.type='button'; clear.className='button-secondary'; clear.dataset.simAction='log-clear'; clear.textContent='Anzeige leeren';
+  const exportButton = document.createElement('button'); exportButton.type='button'; exportButton.className='button-secondary'; exportButton.dataset.simAction='log-export'; exportButton.textContent='Anzeige als CSV';
+  history.append(pause, clear, exportButton);
+}
+
 export function createBottleSimulator(root) {
   if (!root) throw new Error('Das Developer-Debug-Board fehlt im Dokument.');
+  organizeDeveloper(root);
   let state = createInitialBottleSimulation();
   const live = createLiveBottleState();
   let debugApi = window.RheaBottleDebugApi || null;
@@ -427,11 +567,28 @@ export function createBottleSimulator(root) {
     storageWritable = false;
     storageMessage = 'Der gespeicherte Simulationsstand ist nicht lesbar; bestehende Daten wurden nicht überschrieben.';
   }
+  let requestedModes = { ...state.components };
+  let logPaused = false, logClearedAt = 0;
+  let visibleLogItems = [];
+  const chartChannels = new Set([0,1]);
+  for (let channel=0; channel<BLE_PROTOCOL.touchChannelCount; channel++) {
+    const label=document.createElement('label');
+    label.innerHTML=`<input type="checkbox" data-chart-channel="${channel}" ${chartChannels.has(channel) ? 'checked' : ''}> E${channel}`;
+    root.querySelector('#sim-chart-channels').append(label);
+  }
   const $ = id => root.querySelector(`#${id}`);
   const status = (message, tone = '') => {
     $('sim-status').textContent = message;
     $('sim-status').dataset.tone = tone;
   };
+  function showLedFields(pattern) {
+    for (const [id, patterns] of [
+      ['sim-led-secondary',['COLOR_WAVE','STATIC_GRADIENT','PROGRESS']],
+      ['sim-led-speed',['RAINBOW','COLOR_WAVE','BREATHING','COMET','AURORA']],
+      ['sim-led-direction',['RAINBOW','COLOR_WAVE','COMET','AURORA']],
+      ['sim-led-progress',['PROGRESS']],
+    ]) $(id).closest('label').hidden = !patterns.includes(pattern);
+  }
   function syncBridge() {
     debugApi = window.RheaBottleDebugApi || debugApi;
     if (debugApi) live.connected = debugApi.isConnected();
@@ -455,6 +612,7 @@ export function createBottleSimulator(root) {
   });
 
   function sendToBottle(command) {
+    if (state.components.ble) throw new Error('Simuliertes BLE: Live-Befehle sind gesperrt.');
     if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
     if (!debugApi.isConnected()) throw new Error('Zuerst die echte Flasche über BLE verbinden.');
     return debugApi.sendCommand(command);
@@ -525,7 +683,7 @@ export function createBottleSimulator(root) {
   function persist() {
     if (!storageWritable) return;
     try {
-      localStorage.setItem(BOTTLE_SIMULATOR_STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(BOTTLE_SIMULATOR_STORAGE_KEY, JSON.stringify({ ...state, components: requestedModes, simulationModeVersion: 2 }));
       storageMessage = '';
     } catch (error) {
       console.error('Der Flaschensimulationsstand konnte nicht gespeichert werden.', error);
@@ -534,6 +692,53 @@ export function createBottleSimulator(root) {
   }
 
   function draw() {
+    const resolved = resolveSimulationModes(requestedModes, live.connected, {
+      sensor: !live.sensorFault, motion: live.acceleration !== null,
+      volume: live.volume !== null, calibration: live.calibrationReady,
+      led: live.lightMode !== null,
+    });
+    state.components = resolved.simulated;
+    const activeModes = Object.values(resolved.modes);
+    root.querySelector('.sim-badge').textContent = activeModes.includes('LIVE') && activeModes.some(mode => mode === 'SIMULATION' || mode === 'HYBRID')
+      ? 'HYBRID' : activeModes.every(mode => mode === 'SIMULATION') ? 'SIMULATION'
+      : live.connected ? 'LIVE' : 'NICHT VERFÜGBAR';
+    const chart = $('sim-sensor-chart');
+    chart.replaceChildren();
+    const series = state.components.sensor
+      ? selectedElectrodes().map(item => ({at:state.simulatedAt,channel:item.channel,filtered:item.filtered}))
+      : live.series;
+    const first = series[0]?.at ?? 0, span = Math.max(1,(series.at(-1)?.at ?? first)-first);
+    for (const channel of chartChannels) {
+      const points=series.filter(item => item.channel===channel && Number.isFinite(item.filtered));
+      if (!points.length) continue;
+      const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+      line.setAttribute('points',points.map((item,index) => `${points.length===1 ? 320 : (item.at-first)/span*640},${160-item.filtered/1023*160}`).join(' '));
+      line.setAttribute('fill','none'); line.setAttribute('stroke',`hsl(${channel*360/BLE_PROTOCOL.touchChannelCount} 75% 45%)`);
+      line.setAttribute('stroke-width','2'); chart.append(line);
+    }
+    $('sim-chart-source').textContent = state.components.sensor ? 'SIMULATION · Momentaufnahme' : 'LIVE · gefilterte Sensorwerte (max. 600 Werte)';
+    $('sim-active-channels').textContent = state.components.sensor ? 'Simulierte Elektroden' : live.activeMask === null ? 'Aktive Elektroden: nicht gemeldet' : `Aktive Elektroden: ${Array.from({length:BLE_PROTOCOL.touchChannelCount},(_,i)=>i).filter(i=>live.activeMask&(1<<i)).join(', ') || 'keine'}`;
+    const logItems = [
+      ...state.events.map(item => ({ at:item.at, source:'SIMULATION', subsystem:item.kind, message:item.message })),
+      ...live.messages.map(item => ({ at:item.at, source:'LIVE BLE', subsystem:item.type, message:item.text })),
+    ].filter(item => Date.parse(item.at) > logClearedAt).sort((a,b) => Date.parse(b.at)-Date.parse(a.at)).slice(0,120);
+    const classify = item => /err|fail|fehler/i.test(item.message) ? 'error'
+      : /i2c|mpr/i.test(item.message) ? 'i2c'
+      : /cal|kalib/i.test(item.subsystem+' '+item.message) ? 'calibration'
+      : /led|licht/i.test(item.subsystem+' '+item.message) ? 'led'
+      : /drink|refill|entnahme|nachfüll|event/i.test(item.subsystem+' '+item.message) ? 'events'
+      : /sensor|raw|frame|touch/i.test(item.subsystem+' '+item.message) ? 'sensor'
+      : item.source === 'LIVE BLE' ? 'ble' : 'simulation';
+    if (!logPaused) {
+      const filter = $('sim-log-filter').value;
+      visibleLogItems = logItems.filter(item => filter === 'all' || filter === 'ble' && item.source === 'LIVE BLE' || classify(item) === filter);
+      $('sim-system-log').replaceChildren(...visibleLogItems.map(item => {
+        const row = document.createElement('li');
+        const time = document.createElement('time'); time.dateTime=item.at; time.textContent=new Date(item.at).toLocaleTimeString('de-DE');
+        const message = document.createElement('span'); message.textContent=`${item.source} · ${item.subsystem} · ${item.message}`;
+        row.append(time,message); return row;
+      }));
+    }
     const measurement = selectedMeasurementStatus();
     const sensor = state.components.sensor
       ? getSensorStatus(state)
@@ -561,14 +766,15 @@ export function createBottleSimulator(root) {
     $('sim-connection').textContent = live.connected ? 'Echte Flasche verbunden · Live-BLE aktiv' : 'BLE getrennt · lokale Simulation bereit';
     $('sim-device-id').textContent = live.deviceId || 'Warte auf ID';
     $('sim-protocol').textContent = live.protocol || 'unbekannt';
+    $('sim-hardware-summary').textContent = `Firmware: ${live.firmware || 'unbekannt'} · MPR121: ${live.mpr === null ? 'unbekannt' : live.mpr ? 'bereit' : 'Fehler'} · MMA8451: ${live.mma === null ? 'unbekannt' : live.mma ? 'bereit' : 'nicht verfügbar'} · LED: ${live.ledHardware === null ? 'unbekannt' : live.ledHardware ? `${live.ledCount ?? '?'} LEDs` : 'nicht verfügbar'} · ${live.sensorFault ? 'Sensorfehler' : 'kein Sensorfehler gemeldet'}`;
     $('sim-live-activity').textContent = live.messages.length
       ? `Letzte Nachricht: ${new Date(live.messages[live.messages.length - 1].at).toLocaleTimeString('de-DE')} · ${live.messages.length} empfangen`
       : 'Noch keine Live-Gerätenachrichten empfangen.';
     $('sim-measurement').textContent = measurement.available ? `ca. ${measurement.volumeMl} ml · gültig` : `Kein gültiger Messwert · ${measurement.reason}`;
     $('sim-sensor-state').textContent = sensor.reason;
     $('sim-fill-level').textContent = state.components.volume
-      ? `${state.volumeMl.toLocaleString('de-DE')} / 1.000 ml · Simulation`
-      : measurement.available ? `${measurement.volumeMl.toLocaleString('de-DE')} / 1.000 ml · Live`
+      ? `${state.volumeMl.toLocaleString('de-DE')} / ${BLE_PROTOCOL.capacityMl.toLocaleString('de-DE')} ml · Simulation`
+      : measurement.available ? `${measurement.volumeMl.toLocaleString('de-DE')} / ${BLE_PROTOCOL.capacityMl.toLocaleString('de-DE')} ml · Live`
         : 'Live-Füllstand unbekannt';
     $('sim-progress').textContent = `${state.confirmedTodayMl.toLocaleString('de-DE')} / ${state.goalMl.toLocaleString('de-DE')} ml heute bestätigt`;
     $('sim-calibration-state').textContent = calibrationReady
@@ -577,7 +783,7 @@ export function createBottleSimulator(root) {
         ? `Kalibrierung · ${calibrationSamples.length}/${(calibrationIsSimulated ? state.calibrationPoints : hardwareCalibrationPoints).length} Messpunkte erfasst`
         : 'Nicht kalibriert';
     $('sim-electrode-calibration').textContent = calibrationIsSimulated
-      ? `Elektrodenreferenzen: trocken ${state.electrodeDry.length}/12 · nass ${state.electrodeWet.length}/12 · Simulation`
+      ? `Elektrodenreferenzen: trocken ${state.electrodeDry.length}/${BLE_PROTOCOL.touchChannelCount} · nass ${state.electrodeWet.length}/${BLE_PROTOCOL.touchChannelCount} · Simulation`
       : `Live-Referenzen: trocken ${live.calibrationDryReady ? 'bereit' : 'fehlen'} · nass ${live.calibrationWetReady ? 'bereit' : 'fehlen'}`;
     $('sim-calibration-step').textContent = calibrationActive
       ? currentPoint === undefined ? 'Alle Messpunkte erfasst; Kalibrierung speichern.' : `Nächster Messpunkt: ${currentPoint} ml.`
@@ -628,13 +834,18 @@ export function createBottleSimulator(root) {
     $('sim-clock').textContent = new Date(state.simulatedAt).toLocaleString('de-DE');
     $('sim-storage-status').textContent = storageMessage || 'Nur in diesem Browser gespeichert; keine Firebase- oder Kontodaten.';
     $('sim-live-message-count').textContent = String(live.messages.length);
-    $('sim-connect').disabled = !debugApi || live.connected || debugBusy;
+    $('sim-connect').disabled = state.components.ble || !debugApi || live.connected || debugBusy;
     $('sim-disconnect').disabled = !debugApi || !live.connected || debugBusy;
-    $('sim-diagnostics-snapshot').disabled = !live.connected || debugBusy;
-    $('sim-diagnostics-start').disabled = !live.connected || debugBusy || live.rawStreaming === true;
-    $('sim-diagnostics-stop').disabled = !live.connected || debugBusy || live.rawStreaming === false;
+    $('sim-diagnostics-snapshot').disabled = state.components.ble || !live.connected || debugBusy;
+    $('sim-diagnostics-start').disabled = state.components.ble || !live.connected || debugBusy || live.rawStreaming === true;
+    $('sim-diagnostics-stop').disabled = state.components.ble || !live.connected || debugBusy || live.rawStreaming === false;
     for (const component of SIMULATED_COMPONENTS) {
-      $(`sim-mode-${component}`).checked = state.components[component];
+      const input = $(`sim-mode-${component}`);
+      input.checked = requestedModes[component] === true;
+      input.disabled = Boolean(resolved.causes[component]);
+      input.title = resolved.causes[component] || '';
+      root.querySelector(`[data-mode-for="${component}"]`).textContent = resolved.modes[component];
+      root.querySelector(`[data-mode-for="${component}"]`).title = resolved.causes[component] || '';
     }
     for (const id of ['sim-signal-quality', 'sim-noise', 'sim-recovery-mode']) {
       $(id).disabled = !state.components.sensor;
@@ -672,6 +883,7 @@ export function createBottleSimulator(root) {
     $('sim-release-threshold').value = String(state.releaseThreshold);
     $('sim-led-mode').value = state.ledMode;
     $('sim-led-pattern').value = state.ledPattern;
+    showLedFields(state.ledPattern);
     $('sim-led-primary').value = state.ledPrimary;
     $('sim-led-secondary').value = state.ledSecondary;
     $('sim-led-brightness').value = String(state.ledBrightness);
@@ -694,7 +906,7 @@ export function createBottleSimulator(root) {
       }
       return row;
     }));
-    $('sim-touch-channels').replaceChildren(...Array.from({ length: 12 }, (_, channel) => {
+    $('sim-touch-channels').replaceChildren(...Array.from({ length: BLE_PROTOCOL.touchChannelCount }, (_, channel) => {
       const button = document.createElement('button');
       button.type = 'button';
       const touched = state.components.sensor ? state.touchChannels.includes(channel) : live.channels[channel]?.touched === true;
@@ -705,10 +917,11 @@ export function createBottleSimulator(root) {
       button.disabled = !state.components.sensor;
       return button;
     }));
-    $('sim-led-ring').replaceChildren(...Array.from({ length: 12 }, (_, index) => {
+    const ledCount = live.ledCount || 16;
+    $('sim-led-ring').replaceChildren(...Array.from({ length: ledCount }, (_, index) => {
       const dot = document.createElement('span');
-      const angle = index * Math.PI / 6 - Math.PI / 2;
-      const ledIndex = state.ledDirection === 1 ? index : 11 - index;
+      const angle = index * Math.PI * 2 / ledCount - Math.PI / 2;
+      const ledIndex = state.ledDirection === 1 ? index : ledCount - 1 - index;
       const ledVisible = state.ledMode === 'CONTINUOUS' ||
         state.ledMode === 'REMINDERS' && state.ledActiveUntil > state.simulatedAt;
       const gradient = (colorA, colorB, amount) => {
@@ -720,10 +933,10 @@ export function createBottleSimulator(root) {
       dot.style.left = `${50 + Math.cos(angle) * 42}%`;
       dot.style.top = `${50 + Math.sin(angle) * 42}%`;
       dot.style.backgroundColor = state.ledPattern === 'RAINBOW' || state.ledPattern === 'AURORA'
-        ? `hsl(${ledIndex * 30}, 65%, 55%)`
+        ? `hsl(${ledIndex * 360 / ledCount}, 65%, 55%)`
         : state.ledPattern === 'STATIC_GRADIENT' || state.ledPattern === 'COLOR_WAVE'
-          ? gradient(state.ledPrimary, state.ledSecondary, ledIndex / 11)
-          : state.ledPattern === 'PROGRESS' && ledIndex >= Math.round(state.ledProgress / 100 * 12)
+          ? gradient(state.ledPrimary, state.ledSecondary, ledIndex / Math.max(1,ledCount-1))
+          : state.ledPattern === 'PROGRESS' && ledIndex >= Math.round(state.ledProgress / 100 * ledCount)
             ? state.ledSecondary : state.ledPrimary;
       dot.style.opacity = String(ledVisible ? Math.max(0.2, state.ledBrightness / 255) : 0.18);
       if (ledVisible && state.ledPattern === 'BREATHING') {
@@ -734,7 +947,7 @@ export function createBottleSimulator(root) {
         dot.style.animationDirection = state.ledDirection === 1 ? 'normal' : 'reverse';
         dot.style.animationDelay = `${ledIndex * 0.06}s`;
       }
-      if (state.touchFeedbackEnabled && state.ledMode !== 'OFF' && state.touchChannels.includes(index)) dot.classList.add('touch-active');
+      if (state.touchFeedbackEnabled && state.ledMode !== 'OFF' && state.touchChannels.includes(Math.floor(index * BLE_PROTOCOL.touchChannelCount / ledCount))) dot.classList.add('touch-active');
       return dot;
     }));
     $('sim-history').replaceChildren(...state.events.slice(-20).reverse().map(event => {
@@ -798,7 +1011,7 @@ export function createBottleSimulator(root) {
 
   function setVolume(value) {
     const volume = Number(value);
-    if (!Number.isInteger(volume) || volume < 0 || volume > 1000) throw new Error('Füllstand muss zwischen 0 und 1.000 ml liegen.');
+    if (!Number.isInteger(volume) || volume < 0 || volume > BLE_PROTOCOL.capacityMl) throw new Error(`Füllstand muss zwischen 0 und ${BLE_PROTOCOL.capacityMl} ml liegen.`);
     state.volumeMl = volume;
   }
 
@@ -819,6 +1032,19 @@ export function createBottleSimulator(root) {
     if (!button || !root.contains(button)) return;
     update(() => {
       switch (button.dataset.simAction) {
+        case 'all-live':
+        case 'all-sim':
+          requestedModes = Object.fromEntries(SIMULATED_COMPONENTS.map(key => [key, button.dataset.simAction === 'all-sim']));
+          appendHistory(state,'modus',button.dataset.simAction === 'all-sim' ? 'Alle Subsysteme simuliert.' : 'Live-Modus angefordert; nicht verfügbare Hardware bleibt gesperrt.');
+          break;
+        case 'log-pause':
+          logPaused = !logPaused; button.textContent = logPaused ? 'Anzeige fortsetzen' : 'Anzeige pausieren'; break;
+        case 'log-clear':
+          logClearedAt = Date.now(); visibleLogItems = []; $('sim-system-log').replaceChildren(); break;
+        case 'log-export': {
+          if (!visibleLogItems.length) throw new Error('Keine Protokolleinträge vorhanden.');
+          download('rhea-systemprotokoll.csv', toCsv(visibleLogItems)); break;
+        }
         case 'connect':
           if (!debugApi) throw new Error('Die gemeinsame BLE-Schnittstelle ist noch nicht bereit.');
           return debugApi.connect().then(() => status('Echte Flasche verbunden; Live-Nachrichten werden geteilt.', 'success'));
@@ -881,7 +1107,7 @@ export function createBottleSimulator(root) {
             if (state.volumeMl !== point) throw new Error(`Für diesen Messpunkt zuerst den Testfüllstand auf ${point} ml setzen.`);
             state.calibrationSamples.push(state.volumeMl);
             if (point === 0) state.electrodeDry = captureReadings();
-            if (point === 1000) state.electrodeWet = captureReadings();
+            if (point === BLE_PROTOCOL.capacityMl) state.electrodeWet = captureReadings();
             appendHistory(state, 'kalibrierung', `Simulationsmesspunkt ${state.volumeMl} ml erfasst.`);
             break;
           }
@@ -960,8 +1186,8 @@ export function createBottleSimulator(root) {
             });
           }
           sensorCanCapture();
-          if (state.volumeMl !== (isDry ? 0 : 1000)) {
-            throw new Error(`Für ${isDry ? 'Trocken-' : 'Nass-'}referenzen den Testfüllstand auf ${isDry ? 0 : 1000} ml setzen.`);
+          if (state.volumeMl !== (isDry ? 0 : BLE_PROTOCOL.capacityMl)) {
+            throw new Error(`Für ${isDry ? 'Trocken-' : 'Nass-'}referenzen den Testfüllstand auf ${isDry ? 0 : BLE_PROTOCOL.capacityMl} ml setzen.`);
           }
           const readings = captureReadings();
           if (isDry) state.electrodeDry = readings;
@@ -982,7 +1208,7 @@ export function createBottleSimulator(root) {
           if (!measurement.available) throw new Error(measurement.reason);
           if (state.events.some(item => item.kind === 'removal' && item.resolution === 'pending')) throw new Error('Zuerst die offene Entnahme bestätigen oder verwerfen.');
           const amount = Number($('sim-amount').value);
-          if (!Number.isInteger(amount) || amount < 1 || amount > 1000 || amount > state.volumeMl) throw new Error('Trinkmenge muss zwischen 1 ml und dem aktuellen Füllstand liegen.');
+          if (!Number.isInteger(amount) || amount < 1 || amount > BLE_PROTOCOL.capacityMl || amount > state.volumeMl) throw new Error('Trinkmenge muss zwischen 1 ml und dem aktuellen Füllstand liegen.');
           state.volumeMl -= amount;
           state.eventSequence++;
           state.events = [...state.events, {
@@ -1023,7 +1249,7 @@ export function createBottleSimulator(root) {
           const measurement = selectedMeasurementStatus();
           if (!measurement.available) throw new Error(measurement.reason);
           const amount = Number($('sim-amount').value);
-          if (!Number.isInteger(amount) || amount < 1 || state.volumeMl + amount > 1000) throw new Error('Nachfüllmenge muss passen; die Flasche fasst höchstens 1.000 ml.');
+          if (!Number.isInteger(amount) || amount < 1 || state.volumeMl + amount > BLE_PROTOCOL.capacityMl) throw new Error(`Nachfüllmenge muss passen; die Flasche fasst höchstens ${BLE_PROTOCOL.capacityMl} ml.`);
           state.volumeMl += amount;
           appendHistory(state, 'nachfüllung', `${amount} ml nachgefüllt (${state.volumeMl} ml gesamt); kein Trinkfortschritt.`);
           break;
@@ -1191,9 +1417,9 @@ export function createBottleSimulator(root) {
           appendHistory(state, 'led', 'Lokale LED-Vorschau: manueller 5-Sekunden-Lichtimpuls simuliert.');
           status('Nur lokale LED-Vorschau; die Firmware bietet keinen Befehl für einen Testimpuls.', 'pending');
           break;
-        case 'legacy-demo':
-          document.getElementById('bottle-sip').click();
-          status('App-Demo-Schluck wurde hinzugefügt; er zählt nicht zum Tagesziel.', 'success');
+        case 'app-demo':
+          appendHistory(state,'app','App-Demo lokal simuliert; keine produktiven Daten verändert.');
+          status('App-Demo nur im Simulator protokolliert.', 'success');
           break;
         case 'reset':
           if (!window.confirm('Nur den lokalen Flaschensimulator zurücksetzen? Trinkdaten und echte Geräteeinstellungen bleiben unverändert.')) return;
@@ -1202,6 +1428,7 @@ export function createBottleSimulator(root) {
             storageWritable = true;
           }
           state = createInitialBottleSimulation();
+          requestedModes = { ...state.components };
           appendHistory(state, 'system', 'Flaschensimulation zurückgesetzt.');
           status('Flaschensimulator zurückgesetzt.');
           break;
@@ -1238,7 +1465,7 @@ export function createBottleSimulator(root) {
   root.addEventListener('change', event => {
     const component = event.target.dataset.simComponent;
     if (SIMULATED_COMPONENTS.includes(component)) {
-      state.components[component] = event.target.checked;
+      requestedModes[component] = event.target.checked;
       appendHistory(state, 'modus', `${component}: ${event.target.checked ? 'Simulation' : 'Live-Gerät'}.`);
       persist();
       draw();
@@ -1246,6 +1473,13 @@ export function createBottleSimulator(root) {
         ? `${component} wird lokal simuliert; Live-BLE-Empfang läuft weiter.`
         : `${component} verwendet Live-Gerätedaten bzw. sendet unterstützte Befehle.`, event.target.checked ? 'success' : 'pending');
       return;
+    }
+    if (event.target.id === 'sim-log-filter') { draw(); return; }
+    if (event.target.id === 'sim-led-pattern') { showLedFields(event.target.value); return; }
+    if (event.target.dataset.chartChannel !== undefined) {
+      const channel=Number(event.target.dataset.chartChannel);
+      if (event.target.checked) chartChannels.add(channel); else chartChannels.delete(channel);
+      draw(); return;
     }
     if (event.target.id === 'sim-volume' || event.target.id === 'sim-volume-number' || event.target.id === 'sim-noise') {
       persist();

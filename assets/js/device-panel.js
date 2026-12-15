@@ -29,6 +29,7 @@ const POSES = ['Lage unbekannt', 'Aufrecht', 'Geneigt', 'Horizontal', 'Umgedreht
 export function createDevicePanel({ ble, send }) {
   const $ = id => document.getElementById(id);
   const recorder = createRecorder();
+  let recordingEnded = false;
   let accountSuffix = '';
   const store = createDeviceStore({
     getItem: key => localStorage.getItem(key + accountSuffix),
@@ -69,7 +70,7 @@ export function createDevicePanel({ ble, send }) {
       if (saved && calibrationPoints(saved.points.join(',')).length === saved.points.length && Number.isInteger(saved.index) && saved.index >= 0 && saved.index <= saved.points.length) draft = saved;
     } catch { note('Lokaler Kalibrierentwurf ist nicht verfügbar. Geräte-Status laden oder neu starten.'); }
   }
-  function counts() { $('raw-count').textContent = `${recorder.count.toLocaleString('de-DE')} / ${MAX_SAMPLES.toLocaleString('de-DE')} Messwerte · Aufnahme ${recorder.active ? 'aktiv' : 'aus'}`; }
+  function counts() { $('raw-count').textContent = `${recorder.count.toLocaleString('de-DE')} / ${MAX_SAMPLES.toLocaleString('de-DE')} Messwerte · Aufnahme ${recorder.active ? 'aktiv' : recordingEnded ? 'beendet' : 'pausiert'}`; }
   function drawTable() {
     $('raw-table').replaceChildren(...raw.map((sample, channel) => {
       const row = document.createElement('tr');
@@ -354,6 +355,7 @@ export function createDevicePanel({ ble, send }) {
     note('Sensorausrichtung gespeichert. Die Füllstandskalibrierung wurde nicht verändert.');
   });
   bind('raw-start', async () => {
+    if (recordingEnded) throw new Error('Messreihe beendet. Für eine neue Messreihe zuerst exportieren und leeren.');
     if (!deviceId) throw new Error('Zuerst die Geräte-ID der Flasche laden.');
     const interval = $('raw-interval'); if (!interval.reportValidity()) return;
     const known = $('raw-known-volume'); if (!known.reportValidity()) return;
@@ -363,8 +365,9 @@ export function createDevicePanel({ ble, send }) {
     await send('RAW ON'); recorder.start(); counts();
   });
   bind('raw-stop', async () => { recorder.stop(); counts(); await send('RAW OFF'); });
+  bind('raw-end', async () => { recorder.stop(); recordingEnded = true; counts(); await send('RAW OFF'); });
   bind('raw-export', () => { if (!recorder.count) throw new Error('Noch keine Messwerte vorhanden.'); download('rhea-messreihe.csv', recorder.csv()); });
-  bind('raw-clear', () => { if (recorder.active) throw new Error('Aufzeichnung zuerst stoppen.'); if (recorder.count && !window.confirm('Aufgezeichnete Messwerte aus dem Arbeitsspeicher löschen? Zuerst CSV exportieren.')) return; recorder.clear(); counts(); });
+  bind('raw-clear', () => { if (recorder.active) throw new Error('Aufzeichnung zuerst pausieren.'); if (recorder.count && !window.confirm('Aufgezeichnete Messwerte aus dem Arbeitsspeicher löschen? Zuerst CSV exportieren.')) return; recorder.clear(); recordingEnded = false; counts(); });
   bind('sensor-diagnostics', async () => { await ble.subscribeRaw(); await send('DIAG'); });
   bind('sensor-model-send', async () => { extended(); await send(`MODEL ${$('sensor-model').value}`); model = $('sensor-model').value; note('Experimentelles Messmodell übernommen. Ergebnisse mit einer unabhängigen Messreihe vergleichen.'); });
   bind('device-events-export', () => download('rhea-flaschenereignisse.csv', toCsv(store.load())));
