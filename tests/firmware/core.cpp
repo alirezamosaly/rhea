@@ -358,6 +358,18 @@ int main() {
     led::render(s,LightEffect::None,0,pixels,LED_COUNT,0,0xfff);
     check(std::all_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel==0; }));
   });
+  test("sensor colors render independently and survive restart", [&] {
+    UserSettings s; s.quietStart=s.quietEnd=0; s.touchFeedback=true;
+    uint32_t pixels[LED_COUNT]{};
+    const Storage::SensorLight tilt{255,0,0,64}, touch{0,255,0,64};
+    led::render(s,LightEffect::None,0,pixels,LED_COUNT,0,1,1000,0,tilt,touch);
+    check(pixels[0]==0x004000);
+    check(std::any_of(pixels+1,pixels+LED_COUNT,[](uint32_t pixel) { return (pixel&0xff0000)!=0; }));
+    fake::nvs.clear(); Storage source; check(source.begin("123456789ABC"));
+    check(source.setSensorLight(true,tilt) && source.setSensorLight(false,touch));
+    Storage reboot; check(reboot.begin("123456789ABC"));
+    check(reboot.tiltLight().red==255 && reboot.touchLight().green==255);
+  });
   test("both legacy journal layouts migrate without losing calibration or events", [&] {
     for (size_t oldSettingsSize : {size_t(16),size_t(24)}) {
       fake::nvs.clear(); Storage source; check(source.begin("123456789ABC")); check(source.calibration(model()));

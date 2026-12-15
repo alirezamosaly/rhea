@@ -506,6 +506,23 @@ import { lightCommand } from './lights.js';
     $('#led-effect-speed-value').textContent = $('#led-effect-speed').value;
   }
   ['led-effect-pattern','led-effect-primary','led-effect-secondary','led-effect-brightness','led-effect-speed','led-effect-direction','led-effect-progress'].forEach(id => $(('#'+id)).addEventListener('input', updateEffectForm));
+  async function saveSensorLight(target) {
+    if (!connected || !sensorLightSupported) throw new Error('Sensorlicht kann erst mit verbundener, aktualisierter Firmware gespeichert werden.');
+    const color = $(`#led-${target}-color`).value.slice(1).toUpperCase();
+    const brightness = $(`#led-${target}-brightness`).value;
+    const command = target === 'tilt' ? 'TCLR' : 'HCLR';
+    await sendCommand(`LED ${command} ${color} ${brightness}`);
+    setStatus(`${target === 'tilt' ? 'Neigungs-' : 'Touch-'}Farbe an der Flasche gespeichert.`, 'success');
+  }
+  for (const target of ['tilt','touch']) {
+    for (const field of ['color','brightness']) $(`#led-${target}-${field}`).addEventListener('change', () => {
+      void saveSensorLight(target).catch(error => setStatus(describeError(error),'error'));
+    });
+    $(`#led-${target}-feedback`).addEventListener('change', () => {
+      void sendCommand(`LED ${target.toUpperCase()} ${$(`#led-${target}-feedback`).checked ? 1 : 0}`)
+        .catch(error => setStatus(describeError(error),'error'));
+    });
+  }
   $('#led-effect-target').addEventListener('change', event => {
     lightProfiles[profileTarget] = readProfile();
     profileTarget = event.currentTarget.value;

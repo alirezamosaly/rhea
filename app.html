@@ -218,6 +218,7 @@
               <label>Neigungshelligkeit<input id="led-tilt-brightness" type="range" min="0" max="64" value="64"></label>
               <label>Touch-Farbe<input id="led-touch-color" type="color" value="#ffffff"></label>
               <label>Touch-Helligkeit<input id="led-touch-brightness" type="range" min="0" max="64" value="64"></label>
+              <span class="muted">Sensorfarben und -helligkeit werden bei Änderung direkt an die verbundene Flasche übertragen.</span>
               <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
             </div>
             <p class="muted" id="led-config-note">Separate Sensorfarben benötigen die neue Firmware auf der Flasche. Touch-Feedback leuchtet an der Ringposition des berührten Sensors. „Aus“ und Ruhezeiten unterdrücken alle Lichter.</p>
@@ -618,10 +619,13 @@
       diagnostics.className = 'card';
       diagnostics.innerHTML = '<h2>Hardwarediagnose</h2>';
       debugView.append(diagnostics);
-      for (const summary of ['Beschleunigungssensor ausrichten', 'Messreihen & Diagnose']) {
+      for (const summary of ['Messreihen & Diagnose']) {
         const section = [...document.querySelectorAll('#device-panel > details')].find(item => item.querySelector('summary')?.textContent.trim() === summary);
         if (section) diagnostics.append(section);
       }
+      const alignment = [...document.querySelectorAll('#device-panel > details')].find(item => item.querySelector('summary')?.textContent.trim() === 'Beschleunigungssensor ausrichten');
+      const calibration = [...document.querySelectorAll('#device-panel > details')].find(item => item.querySelector('summary')?.textContent.trim() === 'Kalibrierung');
+      if (alignment && calibration) calibration.append(alignment);
       const lightDetails = document.querySelector('#bottle-light-settings');
       const tuning = document.createElement('details');
       tuning.innerHTML = '<summary>Anpassen</summary>';

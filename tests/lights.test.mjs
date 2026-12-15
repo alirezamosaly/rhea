@@ -23,6 +23,9 @@ test('status restores mode, sensor feedback and both full profiles within 20-byt
   assert.equal(parse('LED CONFIG 1').type,'light-capability');
   assert.equal(parse('LED MODE CONTINUOUS').mode,'CONTINUOUS');
   assert.equal(parse('LED TOUCH 0').enabled,false);
+  assert.deepEqual(parse('LS T FF0000 64'),{type:'sensor-light',target:'T',color:'#FF0000',brightness:'64',text:'LS T FF0000 64'});
+  assert.equal(expectedReply('LED TCLR FF0000 64',parse('OK LED TCLR')),true);
+  assert.equal(expectedReply('LED HCLR 00FF00 64',parse('OK LED HCLR')),true);
   assert.deepEqual(parse('LX R 7 255 255 0 100').profile,{ pattern:'PROGRESS',brightness:'255',speed:'255',direction:'0',progress:'100' });
   assert.deepEqual(parse('LC B abcdef 123456').profile,{ primary:'#abcdef',secondary:'#123456' });
   for (const text of ['LX R 8 30 100 1 0','LX B 1 256 100 1 0','LX R 1 30 0 1 0','LX R 1 30 100 1 101','LED MODE UNKNOWN','LED TOUCH 2','LC B zzzzzz 000000']) {
