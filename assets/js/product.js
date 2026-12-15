@@ -83,9 +83,6 @@ import { PRODUCT_VARIANTS, restoreCart, addToCart } from './product-model.js';
   galleryImage?.addEventListener('click', () => { const image = document.querySelector('#gallery-zoom-image'); image.src = galleryImage.src; image.alt = galleryImage.alt; zoomDialog.showModal(); });
   document.querySelector('#gallery-zoom-close')?.addEventListener('click', () => zoomDialog.close());
   zoomDialog?.addEventListener('click', event => { if (event.target === zoomDialog) zoomDialog.close(); });
-  const viewer = document.querySelector('[data-product-viewer]');
-  const viewerButton = document.querySelector('[data-load-viewer]');
-  const viewerFrame = document.querySelector('#viewer-frame');
   document.querySelector('#cad-open')?.addEventListener('click', event => {
     const panel = document.querySelector('#cad-view'), opening = panel.hidden;
     panel.hidden = !opening;
@@ -110,22 +107,10 @@ import { PRODUCT_VARIANTS, restoreCart, addToCart } from './product-model.js';
   function selectVariant(id, updateImage = true) {
     if (!Object.hasOwn(PRODUCT_VARIANTS, id)) return;
     selectedVariant = id;
-    if (viewer && !viewerFrame.hidden) viewer.src = `RHEA-3D.html#${id}`;
     document.querySelectorAll('[data-variant]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.variant === id)));
     if (updateImage) showGallery(PRODUCT_VARIANTS[id].image, PRODUCT_VARIANTS[id].alt);
   }
   document.querySelectorAll('[data-variant]').forEach(button => button.addEventListener('click', () => selectVariant(button.dataset.variant)));
-  viewerButton?.addEventListener('click', () => {
-    const opening = viewerFrame.hidden;
-    viewerFrame.hidden = !opening;
-    if (opening) viewer.src = `RHEA-3D.html#${selectedVariant}`;
-    else viewer.removeAttribute('src');
-    viewerButton.setAttribute('aria-expanded', String(opening));
-    viewerButton.textContent = opening ? '3D-Ansicht schließen' : '3D-Ansicht starten';
-  });
-  if (viewer) window.addEventListener('message', event => {
-    if (event.source === viewer.contentWindow && event.data?.type === 'rhea-viewer-variant') selectVariant(event.data.variant);
-  });
   document.querySelectorAll('[data-gallery-src]').forEach(button => {
     button.addEventListener('click', () => {
       showGallery(button.dataset.gallerySrc, button.dataset.galleryAlt);

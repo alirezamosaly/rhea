@@ -40,15 +40,16 @@
           <span class="profile-more">···</span>
         </button>
         <dialog class="modal" id="account-dialog" aria-label="Benutzerkonto">
-          <h2>Benutzerkonto</h2>
-          <form id="account-form">
-            <label>E-Mail <input name="email" type="email" autocomplete="email"></label>
-            <label>Passwort <input name="password" type="password" autocomplete="current-password"></label>
-            <label>Anzeigename <input name="nickname" maxlength="80"></label>
-            <div id="account-actions"></div>
-          </form>
-          <p id="account-status" role="status"></p>
-          <button type="button" class="button-secondary" id="account-close">Schließen</button>
+          <div class="account-panel">
+            <header class="account-header"><div><span class="eyebrow muted">DEIN RHEA KONTO</span><h2>Dein Konto.</h2><p>Anmelden, registrieren oder dein Profil verwalten.</p></div><button type="button" class="modal-close" id="account-close" aria-label="Schließen">×</button></header>
+            <form id="account-form">
+              <label>E-Mail <input name="email" type="email" autocomplete="email"></label>
+              <label>Passwort <input name="password" type="password" autocomplete="current-password"></label>
+              <label>Anzeigename <input name="nickname" maxlength="80"></label>
+              <div id="account-actions"></div>
+            </form>
+            <p id="account-status" role="status"></p>
+          </div>
         </dialog>
       </aside>
 
