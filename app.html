@@ -30,11 +30,10 @@
           <button class="nav-item" data-view="insights"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-chart"></use></svg></span><span>Verlauf</span></button>
           <button class="nav-item" data-view="device"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-bottle"></use></svg></span><span>Flasche</span></button>
           <button hidden class="nav-item" data-view="debug"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-debug"></use></svg></span><span>Developer</span></button>
-          <button class="nav-item" data-view="community"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-note"></use></svg></span><span>Notizen</span></button>
         </nav>
         <div class="sidebar-spacer"></div>
         <div class="sidebar-note"><a href="index.html">Zur Website</a></div>
-        <button class="nav-item settings-link" id="open-settings"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg></span><span>Einstellungen</span></button>
+        <button hidden class="nav-item settings-link" id="open-settings"><span class="nav-icon"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg></span><span>Einstellungen</span></button>
         <button class="profile" id="account-open">
           <div class="avatar">R</div>
           <div class="profile-copy"><strong>Dein Bereich</strong><span>Lokal gespeichert</span></div>
@@ -58,8 +57,7 @@
           <div class="mobile-brand"><span class="brand-wordmark" role="img" aria-label="Rhea"></span></div>
           <div class="breadcrumb">Dein Bereich <span>/</span> <strong id="page-breadcrumb">Heute</strong></div>
           <div class="top-actions">
-            <span class="today-date" id="today-date"></span>
-            <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dunkelmodus</span></button>
+            <span class="today-date" id="today-date" hidden></span>
             <button class="icon-button" id="open-settings-top" aria-label="Einstellungen öffnen" title="Einstellungen"><svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg></button>
           </div>
         </header>
@@ -82,7 +80,7 @@
               </div>
               <div class="progress-layout">
                 <div class="progress-ring" id="progress-ring" role="img" aria-label="0 Prozent deines täglichen Trinkziels">
-                  <div class="ring-inner"><span class="water-drop">⌄</span><strong id="total-litres">0,0</strong><span class="ring-unit">Liter</span></div>
+                  <div class="ring-inner"><span class="water-drop">⌄</span><strong id="total-litres" hidden>0,0</strong><strong id="ring-goal">0 / 2.000 ml</strong><span class="ring-unit">getrunken / Tagesziel</span></div>
                 </div>
                 <div class="bottle-mockup" role="img" aria-label="Digitale Darstellung der Rhea Smartflasche">
                   <span class="bottle-water-level" id="bottle-water-level" aria-hidden="true"></span>
@@ -216,9 +214,13 @@
               <label>Lichtbetrieb<select id="led-mode"><option value="OFF">Aus</option><option value="REMINDERS" selected>Nur Trinkerinnerungen</option><option value="CONTINUOUS">Dauermuster mit Trinkerinnerungen</option></select></label>
               <label><input id="led-tilt-feedback" type="checkbox" disabled> LED-Verlauf bei Neigung aktivieren</label>
               <label><input id="led-touch-feedback" type="checkbox"> Touch-Feedback für Sensoren 0–11 aktivieren</label>
+              <label>Neigungsfarbe<input id="led-tilt-color" type="color" value="#00b4ff"></label>
+              <label>Neigungshelligkeit<input id="led-tilt-brightness" type="range" min="0" max="64" value="64"></label>
+              <label>Touch-Farbe<input id="led-touch-color" type="color" value="#ffffff"></label>
+              <label>Touch-Helligkeit<input id="led-touch-brightness" type="range" min="0" max="64" value="64"></label>
               <button class="button-secondary ble-led-off" id="ble-led-off" type="button" data-ble-command disabled>LED ausschalten</button>
             </div>
-            <p class="muted" id="led-config-note">Neue Lichtfunktionen benötigen die aktuelle Firmware auf der Flasche. Touch-Feedback leuchtet bei einer neuen Berührung kurz in der Farbe und Ringposition des Sensors. „Aus“ und Ruhezeiten unterdrücken alle Lichter.</p>
+            <p class="muted" id="led-config-note">Separate Sensorfarben benötigen die neue Firmware auf der Flasche. Touch-Feedback leuchtet an der Ringposition des berührten Sensors. „Aus“ und Ruhezeiten unterdrücken alle Lichter.</p>
             <div class="led-effect-editor" aria-labelledby="led-effect-heading">
               <div class="eyebrow muted" id="led-effect-heading">Lichtmuster</div>
               <div class="led-effect-layout">
@@ -577,7 +579,8 @@
       <button type="button" class="button-secondary" id="settings-account">Benutzerkonto öffnen</button>
       <form method="dialog" class="modal-content settings-content">
         <button type="button" class="modal-close" aria-label="Schließen">×</button><div class="eyebrow muted">MACH ES ZU DEINEM</div><h2>Deine Einstellungen</h2><p>Ziele, Erinnerungen und Darstellung.</p>
-        <div class="setting-row"><div><strong>Trinkerinnerungen</strong><span>Eine Erinnerung im Browser, solange Rhea geöffnet ist</span></div><label class="switch"><input id="reminder-toggle" type="checkbox" aria-label="Trinkerinnerungen aktivieren"><span class="switch-slider"></span></label></div>
+        <div class="setting-row"><div><strong>Darstellung</strong><span>Hell- oder Dunkelmodus</span></div><button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dunkelmodus</span></button></div>
+        <div class="setting-row"><div><strong>Browser-Erinnerungen</strong><span>Nur bei geöffneter App und erlaubten Benachrichtigungen. Flaschenerinnerungen funktionieren nach Übertragung eigenständig.</span></div><label class="switch"><input id="reminder-toggle" type="checkbox" aria-label="Trinkerinnerungen aktivieren"><span class="switch-slider"></span></label></div>
         <div class="setting-row"><div><strong>Erinnerungsintervall</strong><span>Wie oft sollen wir dich erinnern?</span></div><select id="reminder-frequency"><option value="60">Jede Stunde</option><option value="90">Alle 90 Minuten</option><option value="120">Alle 2 Stunden</option></select></div>
         <div class="setting-row"><div><strong>Flaschenlicht</strong><span>Nur Trinkerinnerungen, Dauerlicht, Muster und Sensor-Feedback</span></div><button type="button" class="button-secondary" id="open-bottle-lights">Licht einstellen</button></div>
         <div class="setting-row"><div><strong>Blumenbegleiterin</strong><span>Deine Trinkblume wächst mit jedem Schluck</span></div><label class="switch"><input id="flower-toggle" type="checkbox" aria-label="Blumenbegleiterin aktivieren" checked><span class="switch-slider"></span></label></div>
@@ -608,6 +611,35 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script>
+      // Reuse the existing controls and IDs so stored data and BLE handlers stay intact.
+      const debugView = document.querySelector('#debug-view');
+      const diagnostics = document.createElement('section');
+      diagnostics.className = 'card';
+      diagnostics.innerHTML = '<h2>Hardwarediagnose</h2>';
+      debugView.append(diagnostics);
+      for (const summary of ['Beschleunigungssensor ausrichten', 'Messreihen & Diagnose']) {
+        const section = [...document.querySelectorAll('#device-panel > details')].find(item => item.querySelector('summary')?.textContent.trim() === summary);
+        if (section) diagnostics.append(section);
+      }
+      const lightDetails = document.querySelector('#bottle-light-settings');
+      const tuning = document.createElement('details');
+      tuning.innerHTML = '<summary>Anpassen</summary>';
+      for (const id of ['led-effect-secondary', 'led-effect-speed', 'led-effect-direction', 'led-effect-progress']) tuning.append(document.querySelector('#' + id).closest('label'));
+      document.querySelector('.led-effect-fields').append(tuning);
+      document.querySelector('#led-effect-pattern').addEventListener('change', event => {
+        tuning.hidden = !['COLOR_WAVE', 'BREATHING', 'COMET', 'STATIC_GRADIENT', 'AURORA', 'PROGRESS', 'SOLID'].includes(event.target.value);
+      });
+      document.querySelector('#led-effect-pattern').dispatchEvent(new Event('change'));
+      const events = [...document.querySelectorAll('#device-panel > details')].find(item => item.querySelector('summary')?.textContent.includes('Wasserentnahmen'));
+      if (events) { events.open = true; diagnostics.append(document.querySelector('#device-events-export')); }
+      document.querySelector('#insights-view .insights-bottom').prepend(document.querySelector('.streak-card'));
+      const reminder = document.createElement('div');
+      reminder.className = 'setting-row';
+      reminder.innerHTML = '<div><strong>Flaschenerinnerungen</strong><span>Nur nach Verbindung und Übertragung gültig; danach auch ohne geöffneten Browser.</span></div>';
+      reminder.append(document.querySelector('#device-reminder').closest('label'), document.querySelector('#device-settings-send'));
+      document.querySelector('#reminder-frequency').closest('.setting-row').after(reminder);
+    </script>
     <script src="assets/js/app.js"></script>
     <script type="module" src="assets/js/account.js"></script>
     <script type="module" src="assets/js/legal-consent.js"></script>

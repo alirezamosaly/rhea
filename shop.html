@@ -45,6 +45,8 @@
         </div>
       </section>
       <section class="product-viewer" id="product-3d" aria-labelledby="viewer-title">
+        <div class="cad-entry"><h2>Ein Blick in die Technik.</h2><p>Die aktuelle CAD-Baugruppe mit Docking-Aufnahme – Bauteile einzeln entdecken.</p><button class="button button-light" type="button" id="cad-open" aria-expanded="false">Docking-Baugruppe öffnen</button></div>
+        <div id="cad-view" hidden><button class="button button-light" type="button" id="cad-explode">Zerlegen</button><canvas id="cad-canvas" tabindex="0" aria-label="CAD-Baugruppe drehen; Pfeiltasten zum Drehen, Plus und Minus zum Zoomen"></canvas><p id="cad-status" role="status">CAD wird geladen …</p><div id="cad-parts" aria-label="Bauteile"></div></div>
         <div class="viewer-heading"><div><div class="eyebrow">Interaktive Produktansicht</div><h2 id="viewer-title">RHEA von allen Seiten.</h2><p>Drehen, zoomen und beide Farben entdecken. Das vereinfachte 3D-Modell zeigt das Designkonzept.</p></div><button class="button button-light" type="button" data-load-viewer aria-expanded="false" aria-controls="viewer-frame">3D-Ansicht starten</button></div>
         <div id="viewer-frame" hidden><iframe data-product-viewer title="Interaktive 3D-Ansicht der RHEA-Flasche" sandbox="allow-scripts" loading="lazy"></iframe></div>
         <p class="viewer-note">Steuerung per Maus, Touch oder Pfeiltasten. <a href="RHEA-3D.html" target="_blank" rel="noopener">3D-Ansicht separat öffnen</a>. Die Bilder bleiben auch ohne WebGL verfügbar.</p>
@@ -53,6 +55,7 @@
     </main>
     <dialog class="cart-dialog" id="cart-dialog" aria-labelledby="cart-title"><form method="dialog" class="cart-content"><button class="cart-close" type="button" data-close-cart aria-label="Warenkorb schließen">×</button><div class="eyebrow">Shop-Demo</div><h2 id="cart-title">Dein Demo-Warenkorb</h2><div data-cart-items><p>Dein Demo-Warenkorb ist noch leer.</p></div><div class="cart-total"><span>Beispielsumme</span><strong data-cart-total>50,00 €</strong></div><p class="cart-demo-note">Dieser Warenkorb dient nur zum Ausprobieren. Es wird nichts bestellt oder berechnet.</p><button class="button button-green cart-checkout" type="button" data-demo-checkout>Demo abschließen</button></form></dialog>
     <footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="RHEA Startseite"><span class="brand-wordmark" aria-hidden="true"></span></a><span>Hydration is OP.</span><div><a href="shop.html">Flasche</a><a href="app.html">App</a><a href="rhea-hero.html">Produktvisualisierungen</a><a href="legal.html">Kontakt &amp; Datenschutz</a></div><small>© 2026 RHEA · Studentisches Entwicklungsprojekt an der THM</small></footer>
+    <dialog id="gallery-zoom" class="gallery-zoom" aria-label="Produktbild vergrößert"><button type="button" aria-label="Bild schließen" id="gallery-zoom-close">×</button><img id="gallery-zoom-image" alt=""></dialog>
     <div class="product-toast" id="product-toast" role="status" aria-live="polite"></div>
     <script src="assets/js/product.js"></script>
     <script type="module" src="assets/js/interest/ui.js"></script>

@@ -175,6 +175,11 @@ bool Storage::setTiltFeedback(bool enabled) {
   tiltFeedback_ = enabled;
   return true;
 }
+bool Storage::setSensorLight(bool tilt, SensorLight light) {
+  if (!ready_ || preferences.putBytes(tilt ? "tiltLight" : "touchLight", &light, sizeof(light)) != sizeof(light)) return false;
+  (tilt ? tiltLight_ : touchLight_) = light;
+  return true;
+}
 bool Storage::begin(const char* id) {
   invalid_=false;
   std::memcpy(data_.deviceId, id, sizeof(data_.deviceId));
@@ -184,6 +189,8 @@ bool Storage::begin(const char* id) {
   uint8_t tilt = 1;
   if (preferences.getBytesLength("ledTilt") == sizeof(tilt)) preferences.getBytes("ledTilt", &tilt, sizeof(tilt));
   tiltFeedback_ = tilt != 0;
+  if (preferences.getBytesLength("tiltLight") == sizeof(tiltLight_)) preferences.getBytes("tiltLight", &tiltLight_, sizeof(tiltLight_));
+  if (preferences.getBytesLength("touchLight") == sizeof(touchLight_)) preferences.getBytes("touchLight", &touchLight_, sizeof(touchLight_));
   bool loaded = false;
   PersistentData& candidate = beginCandidate;
   resetCandidate(candidate, id);

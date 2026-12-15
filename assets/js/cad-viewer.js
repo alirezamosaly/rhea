@@ -1,0 +1,90 @@
+const canvas = document.querySelector('#cad-canvas');
+const status = document.querySelector('#cad-status');
+const parts = document.querySelector('#cad-parts');
+const gl = canvas.getContext('webgl', { antialias: true });
+const names = {
+  Flasche: ['Flaschenkörper', 'Behälter für das Wasser.'],
+  LED_Ring_16B: ['LED-Ring', '16 Lichtpunkte für die Erinnerung.'],
+  Lichtkopplung: ['Lichtkopplung', 'Leitet das Licht nach außen.'],
+  Docking: ['Docking-Aufnahme', 'Nimmt das abnehmbare Elektronikmodul auf.'],
+  Docking_Verschluss: ['Docking-Verschluss', 'Schließt die Aufnahme.'],
+  Akkuhalter: ['Akkuhalter', 'Hält die Energieversorgung im Modul.'],
+  Elektroden: ['Elektroden', 'Kapazitive Erfassung des Füllstands.'],
+  LED: ['LED', 'Lichtquelle des Moduls.'],
+  MMA: ['Bewegungssensor', 'Erkennt die Lage der Flasche.'],
+  MPR: ['Touch-Controller', 'Liest die kapazitiven Elektroden.'],
+  PCB: ['Leiterplatte', 'Verbindet die Elektronik.'],
+  Widerstand: ['Widerstand', 'Bauteil der Schaltung.'],
+  XIAO: ['Mikrocontroller', 'Steuert Sensorik und Verbindung.']
+};
+if (!gl) {
+  status.textContent = '3D ist hier nicht verfügbar. Die Produktbilder bleiben nutzbar.';
+  canvas.hidden = true;
+} else {
+  try {
+    const response = await fetch('assets/images/website-paket/RHEA-Docking-Explosionsansicht.glb');
+    if (!response.ok) throw new Error('CAD-Modell nicht erreichbar');
+    const data = await response.arrayBuffer(), view = new DataView(data);
+    const jsonLength = view.getUint32(12, true);
+    const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, jsonLength)));
+    const binaryOffset = 20 + jsonLength + 8;
+    const source = (accessorId) => {
+      const accessor = doc.accessors[accessorId], bufferView = doc.bufferViews[accessor.bufferView];
+      const width = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[accessor.type];
+      const bytes = accessor.componentType === 5126 ? 4 : accessor.componentType === 5125 ? 4 : 2;
+      const read = accessor.componentType === 5126 ? 'getFloat32' : accessor.componentType === 5125 ? 'getUint32' : 'getUint16';
+      const offset = binaryOffset + (bufferView.byteOffset || 0) + (accessor.byteOffset || 0), stride = bufferView.byteStride || width * bytes;
+      return Array.from({ length: accessor.count * width }, (_, i) => view[read](offset + Math.floor(i / width) * stride + i % width * bytes, true));
+    };
+    const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec3 p,n; uniform vec3 shift; uniform vec4 spin; uniform float yaw,pitch,zoom,aspect; varying float light; void main(){vec3 q=spin.xyz;vec3 v=p+2.0*cross(q,cross(q,p)+spin.w*p)+shift;float c=cos(yaw),s=sin(yaw);v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);c=cos(pitch);s=sin(pitch);v=vec3(v.x,c*v.y-s*v.z,s*v.y+c*v.z);vec3 normal=normalize(n);light=.55+.45*abs(normal.y);float z=zoom-v.z;gl_Position=vec4(v.x/z/aspect*2.7,v.y/z*2.7,(z-.1)/z,1.); }'));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision mediump float; uniform vec4 color; varying float light; void main(){gl_FragColor=vec4(color.rgb*light,color.a); }'));
+    gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)); gl.useProgram(program);
+    const nodes = doc.nodes.map((node, index) => ({ ...node, index })).filter(node => node.mesh !== undefined && names[node.name]);
+    const clip = doc.animations?.find(animation => animation.name === 'Explosionsansicht');
+    const channels = new Map(clip?.channels.map(channel => [channel.target.node + ':' + channel.target.path, source(clip.samplers[channel.sampler].output)]) || []);
+    const sample = (index, path, fallback, progress) => { const values = channels.get(index + ':' + path); if (!values) return fallback; const width = fallback.length, frame = progress * (values.length / width - 1), low = Math.floor(frame), high = Math.min(low + 1, values.length / width - 1), blend = frame - low; return fallback.map((_, i) => values[low * width + i] * (1 - blend) + values[high * width + i] * blend); };
+    const meshes = nodes.map(node => ({ node, draws: doc.meshes[node.mesh].primitives.map(primitive => {
+      const positions = source(primitive.attributes.POSITION), normals = source(primitive.attributes.NORMAL), indices = source(primitive.indices);
+      const make = (target, values, constructor) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, new constructor(values), gl.STATIC_DRAW); return b; };
+      const material = doc.materials[primitive.material]?.pbrMetallicRoughness?.baseColorFactor || [0.65, 0.75, 0.76, 1];
+      return { p: make(gl.ARRAY_BUFFER, positions, Float32Array), n: make(gl.ARRAY_BUFFER, normals, Float32Array), i: make(gl.ELEMENT_ARRAY_BUFFER, indices, Uint16Array), count: indices.length, color: material };
+    }) }));
+    let exploded = false, selected = null, yaw = .35, pitch = .15, zoom = .36, clipPosition = 0;
+    const render = () => {
+      canvas.width = canvas.clientWidth * devicePixelRatio; canvas.height = canvas.clientHeight * devicePixelRatio;
+      gl.viewport(0, 0, canvas.width, canvas.height); gl.enable(gl.DEPTH_TEST); gl.clearColor(.91, .95, .94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform1f(gl.getUniformLocation(program, 'yaw'), yaw); gl.uniform1f(gl.getUniformLocation(program, 'pitch'), pitch); gl.uniform1f(gl.getUniformLocation(program, 'zoom'), zoom); gl.uniform1f(gl.getUniformLocation(program, 'aspect'), canvas.width / canvas.height);
+      for (const { node, draws } of meshes) {
+        const t = sample(node.index, 'translation', node.translation || [0, 0, 0], clipPosition);
+        const parent = node.index >= 6 && node.index <= 12 ? sample(13, 'translation', [0, 0, 0], clipPosition) : [0, 0, 0];
+        const spin = sample(node.index, 'rotation', [0, 0, 0, 1], clipPosition);
+        gl.uniform3f(gl.getUniformLocation(program, 'shift'), t[0] + parent[0], t[1] + parent[1], t[2] + parent[2]);
+        gl.uniform4f(gl.getUniformLocation(program, 'spin'), ...spin);
+        for (const draw of draws) {
+          for (const [attribute, buffer] of [['p', draw.p], ['n', draw.n]]) { const location = gl.getAttribLocation(program, attribute); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(location); gl.vertexAttribPointer(location, 3, gl.FLOAT, false, 0, 0); }
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, draw.i);
+          const color = draw.color, dim = selected && selected !== node.name ? .32 : 1;
+          gl.uniform4f(gl.getUniformLocation(program, 'color'), color[0] * dim, color[1] * dim, color[2] * dim, 1);
+          gl.drawElements(gl.TRIANGLES, draw.count, gl.UNSIGNED_SHORT, 0);
+        }
+      }
+    };
+    for (const { node } of meshes) { const button = document.createElement('button'); button.type = 'button'; button.textContent = names[node.name][0]; button.addEventListener('click', () => { selected = selected === node.name ? null : node.name; status.textContent = selected ? names[node.name].join(' · ') : 'Bauteil auswählen'; [...parts.children].forEach(item => item.setAttribute('aria-pressed', String(item === button && selected))); render(); }); parts.append(button); }
+    let animationFrame;
+    document.querySelector('#cad-explode').addEventListener('click', event => {
+      if (!clip) { status.textContent = 'Der Clip „Explosionsansicht“ fehlt im CAD-Export.'; return; }
+      exploded = !exploded; event.target.textContent = exploded ? 'Zusammensetzen' : 'Zerlegen';
+      cancelAnimationFrame(animationFrame); const from = clipPosition, to = exploded ? 1 : 0, started = performance.now();
+      const step = now => { const fraction = Math.min(1, (now - started) / 1200); clipPosition = from + (to - from) * fraction; zoom = .36 + .42 * clipPosition; render(); if (fraction < 1) animationFrame = requestAnimationFrame(step); };
+      animationFrame = requestAnimationFrame(step);
+    });
+    let start; canvas.addEventListener('pointerdown', event => { start = [event.clientX, event.clientY]; canvas.setPointerCapture(event.pointerId); });
+    canvas.addEventListener('pointermove', event => { if (!start) return; yaw += (event.clientX - start[0]) * .01; pitch += (event.clientY - start[1]) * .01; start = [event.clientX, event.clientY]; render(); });
+    canvas.addEventListener('pointerup', () => { start = null; });
+    canvas.addEventListener('wheel', event => { event.preventDefault(); zoom = Math.max(.22, Math.min(1.2, zoom + Math.sign(event.deltaY) * .025)); render(); }, { passive: false });
+    canvas.addEventListener('keydown', event => { if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-'].includes(event.key)) return; event.preventDefault(); if (event.key === '+') zoom = Math.max(.22, zoom - .025); else if (event.key === '-') zoom = Math.min(.8, zoom + .025); else if (event.key === 'ArrowLeft') yaw -= .12; else if (event.key === 'ArrowRight') yaw += .12; else pitch += event.key === 'ArrowUp' ? -.12 : .12; render(); });
+    window.addEventListener('resize', render); status.textContent = 'Bauteil auswählen'; render();
+  } catch (error) { canvas.hidden = true; status.textContent = `3D nicht verfügbar: ${error.message}. Produktbilder bleiben nutzbar.`; }
+}

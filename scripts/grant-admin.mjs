@@ -8,10 +8,15 @@ const token = execFileSync(process.platform === 'win32' ? 'cmd.exe' : 'gcloud',
   {encoding:'utf8'}).trim();
 async function accounts(method, payload) {
   const response = await fetch('https://identitytoolkit.googleapis.com/v1/projects/' + project + '/accounts:' + method, {
-    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
+    method:'POST', headers:{Authorization:'Bearer ' + token, 'Content-Type':'application/json','x-goog-user-project': 'rhea-119bb'},
     body:JSON.stringify(payload),
   });
-  if (!response.ok) throw new Error('Identity Toolkit: HTTP ' + response.status);
+  if (!response.ok) {
+    throw new Error(
+        'Identity Toolkit: HTTP ' + response.status
+        + '\n' + await response.text()
+    );
+}
   return response.json();
 }
 const {users} = await accounts('lookup', {localId:[uid]});

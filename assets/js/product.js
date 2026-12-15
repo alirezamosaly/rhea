@@ -79,9 +79,27 @@ import { PRODUCT_VARIANTS, restoreCart, addToCart } from './product-model.js';
 
   const quantityInput = document.querySelector("#quantity");
   const galleryImage = document.querySelector('#product-gallery-image');
+  const zoomDialog = document.querySelector('#gallery-zoom');
+  galleryImage?.addEventListener('click', () => { const image = document.querySelector('#gallery-zoom-image'); image.src = galleryImage.src; image.alt = galleryImage.alt; zoomDialog.showModal(); });
+  document.querySelector('#gallery-zoom-close')?.addEventListener('click', () => zoomDialog.close());
+  zoomDialog?.addEventListener('click', event => { if (event.target === zoomDialog) zoomDialog.close(); });
   const viewer = document.querySelector('[data-product-viewer]');
   const viewerButton = document.querySelector('[data-load-viewer]');
   const viewerFrame = document.querySelector('#viewer-frame');
+  document.querySelector('#cad-open')?.addEventListener('click', event => {
+    const panel = document.querySelector('#cad-view'), opening = panel.hidden;
+    panel.hidden = !opening;
+    event.target.setAttribute('aria-expanded', String(opening));
+    event.target.textContent = opening ? 'Docking-Baugruppe schließen' : 'Docking-Baugruppe öffnen';
+    if (opening && !panel.dataset.loaded) {
+      panel.dataset.loaded = 'true';
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = 'assets/js/cad-viewer.js';
+      script.onerror = () => { panel.dataset.loaded = ''; document.querySelector('#cad-status').textContent = '3D konnte nicht geladen werden. Die Produktbilder bleiben verfügbar.'; };
+      document.body.append(script);
+    }
+  });
   const thumbnails = [...document.querySelectorAll('[data-gallery-src]')];
   function showGallery(source, alt) {
     if (!galleryImage) return;

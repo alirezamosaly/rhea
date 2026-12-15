@@ -39,6 +39,10 @@ for (const path of achievementIconPaths) {
   await cp(new URL(path, achievementPackage), new URL(`assets/images/achievements/${name}`, output));
 }
 await cp(new URL('assets/images/website-paket/RHEA-3D.html', root), new URL('RHEA-3D.html', output));
+await mkdir(new URL('assets/images/website-paket/', output), { recursive: true });
+await cp(new URL('assets/images/website-paket/RHEA-Docking-Explosionsansicht.glb', root), new URL('assets/images/website-paket/RHEA-Docking-Explosionsansicht.glb', output));
+await mkdir(new URL('assets/js/', output), { recursive: true });
+await cp(new URL('assets/js/cad-viewer.js', root), new URL('assets/js/cad-viewer.js', output));
 await mkdir(new URL('assets/css/', output), { recursive: true });
 for (const name of await readdir(new URL('assets/css/', root))) {
   const result = await transform(await readFile(new URL(`assets/css/${name}`, root), 'utf8'), { loader: 'css', minify: true });

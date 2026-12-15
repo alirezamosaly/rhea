@@ -5,6 +5,7 @@
 .nav-label { margin: 0 .75rem .75rem; color: var(--muted); font-size: var(--text-sm); }
 .nav-list { display: grid; gap: .375rem; }
 .nav-item { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 3rem; padding: .75rem 1rem; border: 0; border-radius: .5rem; color: var(--muted); background: transparent; text-align: left; font-weight: 550; font-size: 1rem; }
+[hidden] { display: none !important; }
 .nav-item:hover { background: var(--surface-subtle); color: var(--ink); }
 .nav-item.active { background: var(--green-pale); color: var(--green-dark); font-weight: 650; }
 .nav-icon { display: grid; place-items: center; width: 1.4rem; flex: 0 0 1.4rem; }
@@ -44,6 +45,15 @@ p { margin: 0 0 1rem; }
 .card-heading .eyebrow, .flower-card-top .eyebrow, .streak-top .eyebrow { display: none; }
 .text-button, .undo-button { min-height: 2.75rem; padding: .5rem 0; border: 0; background: transparent; color: var(--green-dark); font-size: var(--text-sm); font-weight: 650; text-decoration: underline; text-underline-offset: .2em; }
 .progress-layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: 2rem; padding: 2rem 0; }
+#today-view .progress-layout { display: flex; justify-content: center; padding: 1.25rem 0 .75rem; }
+#today-view .progress-ring { width: 14rem; height: 14rem; }
+#today-view .ring-inner strong { font-size: 1.18rem; letter-spacing: -.025em; }
+#today-view .progress-copy, #today-view .card-divider, #today-view .log-heading, #today-view .last-drink-row, #today-view .day-chip, #today-view .activity-date { display: none; }
+#today-view .quick-add { margin-top: .5rem; }
+#today-view .flower-card:not(.has-flower) .plant-message, #today-view .flower-card:not(.has-flower) #plant-info { display: none; }
+#device-panel { display: none; }
+body.bottle-connected #device-panel { display: block; }
+.insights-bottom .streak-card { margin-bottom: 1rem; }
 .progress-ring { position: relative; width: 11rem; height: 11rem; display: grid; place-items: center; border-radius: 50%; }
 .progress-ring::after { content: ''; position: absolute; inset: .7rem; border-radius: 50%; background: var(--paper); }
 .ring-inner { position: relative; z-index: 1; display: grid; place-items: center; line-height: 1.2; }

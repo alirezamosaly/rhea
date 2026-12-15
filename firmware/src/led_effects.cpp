@@ -23,7 +23,7 @@ Color base(const UserSettings& s, size_t i, size_t n, float phase) {
   }
 }
 }
-void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* pixels, size_t n, uint32_t epoch, uint16_t touchMask, int tiltXMg, int tiltYMg) {
+void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* pixels, size_t n, uint32_t epoch, uint16_t touchMask, int tiltXMg, int tiltYMg, Storage::SensorLight tiltLight, Storage::SensorLight touchLight) {
   if (!pixels || !n) return;
   const int64_t localMinutes=int64_t(epoch/60)+s.utcOffsetMinutes;
   const uint16_t minute=uint16_t((localMinutes%1440+1440)%1440);
@@ -45,6 +45,7 @@ void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* p
   const float phase=(float(now)*std::max<uint8_t>(1,active.effectSpeed)/100000.0f)*(active.effectDirection?1.0f:-1.0f);
   for (size_t i=0;i<n;++i) {
     Color c=base(active,i,n,phase); float level=1.0f;
+    uint8_t brightness=active.brightness;
     switch(active.ledPattern) {
       case UserSettings::LedPattern::Breathing: level=0.15f+0.85f*(0.5f+0.5f*std::sin(phase*6.283185f)); break;
       case UserSettings::LedPattern::Comet: {
@@ -64,11 +65,11 @@ void render(const UserSettings& s, LightEffect signal, uint32_t now, uint32_t* p
       const float angle = 6.283185f * float(i) / float(n);
       const float projection = -tiltXMg * std::cos(angle) - tiltYMg * std::sin(angle);
       level = std::max(0.0f, std::min(1.0f, projection / 1000.0f));
-      c = {active.red,active.green,active.blue};
+      c = {tiltLight.red,tiltLight.green,tiltLight.blue}; brightness=tiltLight.brightness;
     }
     const size_t channel=i*Channels/n;
-    if (touchMask & (1U<<channel)) { c=hsv(float(channel)/Channels,1,1); level=1; }
-    const uint8_t brightness=std::min<uint8_t>(active.brightness,64); pixels[i]=((uint32_t(uint8_t(c.r*level))*brightness/255)<<16)|((uint32_t(uint8_t(c.g*level))*brightness/255)<<8)|(uint32_t(uint8_t(c.b*level))*brightness/255);
+    if (touchMask & (1U<<channel)) { c={touchLight.red,touchLight.green,touchLight.blue}; level=1; brightness=touchLight.brightness; }
+    brightness=std::min<uint8_t>(brightness,64); pixels[i]=((uint32_t(uint8_t(c.r*level))*brightness/255)<<16)|((uint32_t(uint8_t(c.g*level))*brightness/255)<<8)|(uint32_t(uint8_t(c.b*level))*brightness/255);
   }
 }
 }}

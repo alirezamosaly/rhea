@@ -32,7 +32,8 @@ import { lightCommand } from './lights.js';
   const panel = createDevicePanel({ ble, send: command => sendCommand(command) });
   let ledHardware = "unknown";
   let lastLedAcknowledgement = null;
-  let lightSupported = false, profileTarget = 'B';
+  let lightSupported = false, profileTarget = 'R';
+  let sensorLightSupported = false;
   const lightProfiles = {
     B: { pattern:'SOLID',primary:'#60866e',secondary:'#00aaff',brightness:'30',speed:'100',direction:'1',progress:'50' },
     R: { pattern:'BREATHING',primary:'#00b4ff',secondary:'#0064ff',brightness:'30',speed:'100',direction:'1',progress:'0' },
@@ -244,13 +245,22 @@ import { lightCommand } from './lights.js';
     updateButtons();
     if (message.type === 'light-capability') {
       lightSupported = true;
-      $('#led-config-note').textContent = 'Lichtfunktionen verfügbar. Sensoren 0–11 haben eigene Farben und Ringpositionen; berührte Sensoren leuchten bis zum Loslassen. Ruhezeiten und „Aus“ haben Vorrang.';
-    } else if (message.type === 'light-mode') $('#led-mode').value = message.mode;
+      $('#led-config-note').textContent = 'Lichtfunktionen verfügbar. Berührte Sensoren leuchten an ihrer Ringposition bis zum Loslassen. Ruhezeiten und „Aus“ haben Vorrang.';
+    } else if (message.type === 'light-mode') {
+      $('#led-mode').value = message.mode;
+      if (message.mode === 'REMINDERS' && profileTarget === 'B') { lightProfiles.B = readProfile(); profileTarget = 'R'; $('#led-effect-target').value = 'R'; showProfile(); }
+    }
     else if (message.type === 'light-tilt') {
       $('#led-tilt-feedback').disabled = false;
       $('#led-tilt-feedback').checked = message.enabled;
     }
     else if (message.type === 'light-touch') $('#led-touch-feedback').checked = message.enabled;
+    else if (message.type === 'sensor-light') {
+      sensorLightSupported = true;
+      const target = message.target === 'T' ? 'tilt' : 'touch';
+      $(`#led-${target}-color`).value = message.color;
+      $(`#led-${target}-brightness`).value = message.brightness;
+    }
     else if (message.type === 'light-profile') {
       Object.assign(lightProfiles[message.target],message.profile);
       if (message.target === profileTarget) showProfile();
@@ -355,6 +365,7 @@ import { lightCommand } from './lights.js';
     setStatus("Bluetooth wird geprüft; Geräteauswahl öffnet sich …", "pending");
     const disconnectsBeforeConnect = disconnectCount;
     lastLedAcknowledgement = null;
+    sensorLightSupported = false;
     lightSupported = false;
     $('#led-tilt-feedback').disabled = true;
     $('#led-tilt-feedback').checked = false;
@@ -366,6 +377,7 @@ import { lightCommand } from './lights.js';
         onDisconnect: () => {
           accountBottle = null;
           connected = false;
+          document.body.classList.remove('bottle-connected');
           disconnectCount++;
           commands.disconnect();
           panel.disconnected();
@@ -384,6 +396,7 @@ import { lightCommand } from './lights.js';
         throw new Error("Bluetooth-Verbindung wurde während des Verbindungsaufbaus getrennt.");
       }
       connected = true;
+      document.body.classList.add('bottle-connected');
       remember(device.deviceId);
       sessionDeviceKnown = true;
       retryDelay = 1000;
@@ -414,6 +427,7 @@ import { lightCommand } from './lights.js';
       await ble.disconnect();
       accountBottle = null;
       connected = false;
+      document.body.classList.remove('bottle-connected');
       notifyDebugState();
       setStatus("Getrennt.", "");
       $("#ble-touch-sync").textContent = "Letzter bekannter Zustand – nach Wiederverbindung synchronisieren";
@@ -431,7 +445,7 @@ import { lightCommand } from './lights.js';
   retry();
   disconnectButton.addEventListener("click", disconnect);
   function sendDebugCommand(command) {
-    const allowed = /^(?:CAL (?:START|ABORT|SAVE|RESET|DRY|WET)|CAL POINT \d{1,4}|SAMPLE \d{2,4}|FILTER (?:MEDIAN \d|AVERAGE \d{1,2})|DEBOUNCE \d{3,4}|TOUCH \d{1,3} \d{1,3}|GOAL \d{3,4}|QUIET \d{1,4} \d{1,4}|REMINDER \d{1,4}|DIAG|RAW (?:ON|OFF)|LED (?:BASE|REMIND) (?:SOLID|RAINBOW|COLOR_WAVE|BREATHING|COMET|STATIC_GRADIENT|AURORA|PROGRESS) [0-9A-Fa-f]{6} [0-9A-Fa-f]{6} \d{1,3} \d{1,3} [01] \d{1,3}|LED (?:TOUCH|TILT) [01]|LED MODE (?:OFF|REMINDERS|CONTINUOUS))$/;
+    const allowed = /^(?:CAL (?:START|ABORT|SAVE|RESET|DRY|WET)|CAL POINT \d{1,4}|SAMPLE \d{2,4}|FILTER (?:MEDIAN \d|AVERAGE \d{1,2})|DEBOUNCE \d{3,4}|TOUCH \d{1,3} \d{1,3}|GOAL \d{3,4}|QUIET \d{1,4} \d{1,4}|REMINDER \d{1,4}|DIAG|RAW (?:ON|OFF)|LED (?:BASE|REMIND) (?:SOLID|RAINBOW|COLOR_WAVE|BREATHING|COMET|STATIC_GRADIENT|AURORA|PROGRESS) [0-9A-Fa-f]{6} [0-9A-Fa-f]{6} \d{1,3} \d{1,3} [01] \d{1,3}|LED (?:TCLR|HCLR) [0-9A-Fa-f]{6} \d{1,3}|LED (?:TOUCH|TILT) [01]|LED MODE (?:OFF|REMINDERS|CONTINUOUS))$/;
     if (typeof command !== 'string' || !allowed.test(command)) {
       return Promise.reject(new Error('Dieser Befehl ist für das Developer-Board nicht freigegeben.'));
     }
@@ -500,6 +514,7 @@ import { lightCommand } from './lights.js';
   $('#led-effect-apply').addEventListener('click', () => {
     void (async () => {
       if (!lightSupported) throw new Error('Bitte zuerst die aktuelle Firmware per USB auf die Flasche laden und neu verbinden.');
+      if (!sensorLightSupported) throw new Error('Separate Sensorfarben benötigen die neue Firmware. Bitte per USB aktualisieren und neu verbinden.');
       lightProfiles[profileTarget] = readProfile();
       const base = lightCommand('BASE',lightProfiles.B), reminder = lightCommand('REMIND',lightProfiles.R);
       const mode = $('#led-mode').value, touch = $('#led-touch-feedback').checked;
@@ -507,11 +522,18 @@ import { lightCommand } from './lights.js';
       await sendCommand(base); await sendCommand(reminder);
       await sendCommand(`LED TOUCH ${touch ? 1 : 0}`);
       if (tilt !== null) await sendCommand(`LED TILT ${tilt ? 1 : 0}`);
+      for (const [target, command] of [['tilt','TCLR'],['touch','HCLR']]) {
+        const color = $(`#led-${target}-color`).value.slice(1).toUpperCase();
+        const brightness = $(`#led-${target}-brightness`).value;
+        await sendCommand(`LED ${command} ${color} ${brightness}`);
+      }
       await sendCommand(`LED MODE ${mode}`);
-      setStatus('Beide Lichtmuster und Lichtbetrieb wurden von der Flasche gespeichert.', 'success');
+      setStatus(mode === 'OFF' ? 'Licht gespeichert, aber Lichtbetrieb ist Aus.' : mode === 'REMINDERS' ? 'Licht gespeichert. Die Farbe ist bei der nächsten Flaschenerinnerung sichtbar; Dauerlicht bleibt aus.' : 'Lichtmuster und Dauerlicht wurden von der Flasche gespeichert.', 'success');
     })().catch(error => { setStatus(describeError(error),'error'); addLog('App',describeError(error),'error'); });
   });
   updateEffectForm();
+  $('#led-effect-target').value = profileTarget;
+  showProfile();
 
   renderChannels();
   const platform = ble.platformInfo();

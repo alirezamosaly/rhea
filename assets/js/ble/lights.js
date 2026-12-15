@@ -17,6 +17,8 @@ export function parseLightStatus(text) {
   if (tilt) return { type: 'light-tilt', enabled: tilt[1] === '1', text };
   const touch = /^LED TOUCH ([01])$/.exec(text);
   if (touch) return { type: 'light-touch', enabled: touch[1] === '1', text };
+  const sensor = /^LS ([TH]) ([0-9a-f]{6}) (\d{1,3})$/i.exec(text);
+  if (sensor && Number(sensor[3]) <= 255) return { type: 'sensor-light', target: sensor[1].toUpperCase(), color: `#${sensor[2]}`, brightness: sensor[3], text };
   const config = /^LX ([BR]) ([0-7]) (\d{1,3}) (\d{1,3}) ([01]) (\d{1,3})$/.exec(text);
   if (config && Number(config[3])<=255 && Number(config[4])>=1 && Number(config[4])<=255 && Number(config[6])<=100) {
     return { type: 'light-profile', target: config[1], profile: { pattern: LIGHT_PATTERNS[Number(config[2])], brightness: config[3], speed: config[4], direction: config[5], progress: config[6] }, text };

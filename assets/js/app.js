@@ -174,6 +174,7 @@ function render() {
   const percent = Math.min(100, Math.round(total / state.goal * 100));
   const remaining = Math.max(0, state.goal - total);
   $("#total-litres").textContent = (total / 1000).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  $("#ring-goal").textContent = `${formatAmount(total)} / ${formatAmount(state.goal)} ml`;
   $("#progress-percent").textContent = `${percent}%`;
   $("#remaining-amount").textContent = `${formatAmount(remaining)} ml`;
   $("#goal-label").textContent = `Ziel: ${formatAmount(state.goal)} ml`;
@@ -209,6 +210,7 @@ function renderTimeline() {
   $("#undo-drink").hidden = false;
 }
 function renderPlant() {
+  document.querySelector('.flower-card').classList.toggle('has-flower', Boolean(state.flower?.active));
   const flower = $("#hydration-flower");
   const stage = $("#plant-stage");
   stage.hidden = !state.flowerEnabled;
@@ -291,7 +293,7 @@ function renderInsights() {
     return `<div class="chart-day${index === 6 ? " today" : ""}"><span class="chart-day-value">${amount ? formatAmount(amount) : ""}</span><div class="chart-bar-track"><div class="chart-bar" style="height:${height}%"></div></div><span class="chart-day-label">${label}</span></div>`;
   }).join("");
   const context = getAchievementContext(state);
-  const visibleAchievements = achievementsExpanded ? ACHIEVEMENTS : ACHIEVEMENTS.slice(0, ACHIEVEMENT_PREVIEW_COUNT);
+  const visibleAchievements = achievementsExpanded ? ACHIEVEMENTS : [];
   $("#achievements-list").innerHTML = visibleAchievements.map(item => {
     const earned = state.earned.includes(item.id);
     const icon = item.secret && !earned ? 'geheim.png' : item.icon;
@@ -299,7 +301,7 @@ function renderInsights() {
   }).join("");
   $("#achievement-count").textContent = `${state.earned.length} / ${ACHIEVEMENTS.length} erreicht`;
   const moreButton = $("#achievements-more");
-  moreButton.hidden = ACHIEVEMENTS.length <= ACHIEVEMENT_PREVIEW_COUNT;
+  moreButton.hidden = false;
   moreButton.textContent = achievementsExpanded ? "Weniger anzeigen" : "Mehr anzeigen";
   moreButton.setAttribute("aria-expanded", String(achievementsExpanded));
 }

@@ -31,8 +31,8 @@ SensorFrame sample(uint32_t now) {
   for (size_t i=0;i<Channels;++i) { f.baseline[i]=800; f.filtered[i]=uint16_t(800-fake::volume/10); }
   return f;
 }
-void light(const UserSettings& s, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touch, bool) {
-  led::render(s,effect,now,fake::pixels,16,epoch,touch);
+void light(const UserSettings& s, LightEffect effect, uint32_t now, uint32_t epoch, uint16_t touch, bool, Storage::SensorLight tiltLight, Storage::SensorLight touchLight) {
+  led::render(s,effect,now,fake::pixels,16,epoch,touch,0,0,tiltLight,touchLight);
 }
 } namespace ble {
 bool begin(CommandHandler command, StatusHandler) { fake::command=command; return true; }
@@ -84,6 +84,11 @@ int main() {
   command("LED BASE COMET 123abc 000000 30 100 0 0","OK LED BASE");
   command("LED MODE REMINDERS","OK LED MODE");
   command("LED TOUCH 1","OK LED TOUCH");
+  command("LED TCLR FF0000 40","OK LED TCLR");
+  command("LED HCLR 00FF00 40","OK LED HCLR");
+  command("STATUS","LED TOUCH 1");
+  check(std::find(fake::messages.begin(),fake::messages.end(),"LS T FF0000 40")!=fake::messages.end());
+  check(std::find(fake::messages.begin(),fake::messages.end(),"LS H 00FF00 40")!=fake::messages.end());
   command("STATUS","LED CONFIG 1");
   check(has("LED MODE REMINDERS") && has("LED TOUCH 1"));
   for (const auto& line : fake::messages) check(line.size()<=20);

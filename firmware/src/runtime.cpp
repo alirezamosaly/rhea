@@ -100,6 +100,10 @@ void reportStatus() {
   ble::emit(s.ledOn ? "LED MODE CONTINUOUS" : s.automaticLights ? "LED MODE REMINDERS" : "LED MODE OFF");
   emitNumber("LED TILT", storage.tiltFeedback() ? 1 : 0);
   emitNumber("LED TOUCH",s.touchFeedback ? 1 : 0);
+  for (const char target : {'T','H'}) {
+    const auto light = target == 'T' ? storage.tiltLight() : storage.touchLight();
+    snprintf(line,sizeof(line),"LS %c %02X%02X%02X %u",target,light.red,light.green,light.blue,light.brightness); ble::emit(line);
+  }
   reportLightProfile('B',uint8_t(s.ledPattern),s.red,s.green,s.blue,s.secondaryRed,s.secondaryGreen,s.secondaryBlue,
                      s.brightness,s.effectSpeed,s.effectDirection,s.progress);
   const auto& p=s.reminderLight;
@@ -388,6 +392,19 @@ void handleCommand(const char* s) {
     saveSettings(settings,"OK LED TOUCH");
     return;
   }
+  for (const char* command : {"LED TCLR ", "LED HCLR "}) {
+    const size_t prefixLength = strlen(command);
+    if (strncmp(s,command,prefixLength)) continue;
+    const char* color = s + prefixLength;
+    if (strlen(color) < 8 || color[6] != ' ') { ble::emit("ERR LED COLOR"); return; }
+    char hex[7]{}; memcpy(hex,color,6);
+    Storage::SensorLight light{};
+    char* end=nullptr; long brightness=strtol(color+7,&end,10);
+    if (!ledColor(hex,light.red,light.green,light.blue) || *end || brightness < 0 || brightness > 255) { ble::emit("ERR LED COLOR"); return; }
+    light.brightness=uint8_t(brightness);
+    ble::emit(storage.setSensorLight(command[4]=='T',light) ? (command[4]=='T' ? "OK LED TCLR" : "OK LED HCLR") : "ERR STORAGE");
+    return;
+  }
   if (!strncmp(s,"LED BASE ",9) || !strncmp(s,"LED REMIND ",11)) {
     UserSettings parsed=settings;
     if (!ledEffect(s,parsed)) { ble::emit("ERR LED EFFECT"); return; }
@@ -579,6 +596,6 @@ void tick() {
   const bool goalReached = epoch && storage.data().progressDay == day && storage.data().confirmedTodayMl >= s.goalMl;
   const bool suppress = calibrating || !estimate.available || verifyRequired || pendingEvent || estimate.volumeMl <= config.minimumChangeMl;
   if (s.automaticLights && reminder.due(now, epoch, s, suppress, goalReached)) lights.request(LightEffect::Reminder, now, 5000);
-  hardware::light(s, lights.active(now), now,epoch,hardware::sensorReady() ? touchMask : 0, storage.tiltFeedback());
+  hardware::light(s, lights.active(now), now,epoch,hardware::sensorReady() ? touchMask : 0, storage.tiltFeedback(), storage.tiltLight(), storage.touchLight());
 }
 } // namespace rhea

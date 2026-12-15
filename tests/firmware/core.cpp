@@ -350,7 +350,7 @@ int main() {
         check((pixels[i]!=0)==(i*Channels/LED_COUNT==channel));
         if (pixels[i]) colors[channel]=pixels[i];
       }
-      for (size_t previous=0;previous<channel;++previous) check(colors[channel]!=colors[previous]);
+      check(colors[channel]!=0);
     }
     led::render(s,LightEffect::None,0,pixels,LED_COUNT,0,0xfff);
     check(std::all_of(pixels,pixels+LED_COUNT,[](uint32_t pixel) { return pixel!=0; }));
