@@ -533,8 +533,23 @@ footer .seal{height:48px}
 .project-section dl div{display:flex;justify-content:space-between;gap:18px;padding:16px 0;border-bottom:1px solid #9cddf038}
 .project-section dt{color:#bdd1db}.project-section dd{margin:0;text-align:right}
 .text-link{display:inline-flex;min-height:44px;align-items:center;margin-top:10px;color:#ffe0a2;text-decoration:underline;text-underline-offset:5px}
-footer nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:18px}
-footer nav a{padding:12px 0}
+footer nav{
+  position:static;
+  left:auto;
+  transform:none;
+  width:auto;
+  display:flex;
+  flex-direction:row;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:18px;
+  padding:0;
+  background:transparent;
+  border-radius:0;
+  box-shadow:none;
+  font-size:.925rem;
+}
+footer nav a{width:auto;padding:12px 0}
 @media(max-width:740px){
   .interest-section,.project-section{width:min(90%,445px);grid-template-columns:1fr;gap:28px;padding:58px 0}
   .interest-section h2,.project-section h2{font-size:clamp(2.2rem,12vw,3.4rem)}
