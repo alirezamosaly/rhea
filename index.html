@@ -1,57 +1,168 @@
 <!doctype html>
 <html lang="de">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f5ed">
-    <meta name="description" content="RHEA verbindet eine smarte 1-Liter-Trinkflasche mit Lichtsignalen und einer App. Entdecke das studentische Produktkonzept.">
-    <title>RHEA — Hydration is OP</title>
-    <script src="assets/js/theme.js"></script>
-    <link rel="stylesheet" href="assets/css/foundation.css">
-    <link rel="stylesheet" href="assets/css/product.css">
-    <link rel="stylesheet" href="assets/css/interest.css">
-  </head>
-  <body>
-    <header class="site-header">
-      <a class="wordmark" href="index.html" aria-label="RHEA Startseite"><span class="brand-wordmark" aria-hidden="true"></span></a>
-      <nav class="main-nav" aria-label="Hauptnavigation"><a href="shop.html">Flasche</a><a href="app.html">App</a><a href="index.html#projekt">Das Projekt</a></nav>
-      <div class="header-actions"><button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dunkelmodus</span></button><a class="button button-green header-cta" href="app.html">App öffnen</a><details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Navigation"><a href="shop.html">Flasche</a><a href="app.html">App</a><a href="index.html#projekt">Das Projekt</a><a href="legal.html">Kontakt &amp; Datenschutz</a></nav></details></div>
-    </header>
-    <main>
-      <section class="hero section-wrap" aria-labelledby="hero-title">
-        <div class="hero-copy"><div class="eyebrow">RHEA Smart Bottle</div><h1 id="hero-title">Hydration is Overpowered.</h1><p class="hero-description">Eine smarte 1-Liter-Flasche mit Lichtsignal und App. Entwickelt für lange Tage am Schreibtisch.</p><div class="hero-actions"><a class="button button-green" href="shop.html">Flasche ansehen</a><a class="button button-light" href="app.html">App ausprobieren</a></div><p class="hero-note">Ein studentisches Produktkonzept. Aktuell in Entwicklung.</p></div>
-        <figure class="hero-media"><img src="assets/images/website-paket/bilder/rhea-schwarz-titelbild.webp" alt="RHEA Smart Bottle mit schwarzem Deckel und farbigem Licht"><figcaption>Produktvisualisierung · Die endgültige Ausführung ist noch offen.</figcaption></figure>
-      </section>
-      <div class="product-facts section-wrap" aria-label="Das Konzept im Überblick"><span><strong>1 Liter</strong> Nennvolumen</span><span><strong>RGB-Licht</strong> Trinkerinnerung</span><span><strong>Bluetooth</strong> Verbindung zur App</span><span><strong>Abnehmbar</strong> Elektronikmodul</span></div>
-      <section class="interest-section section-wrap" id="interesse" data-interest-panel aria-labelledby="interest-heading">
-        <div class="interest-copy"><div class="eyebrow">Gestalte RHEA mit</div><h2 id="interest-heading">Wäre RHEA etwas für dich?</h2><p>Zeig uns, ob dich die Idee überzeugt. Dein Interesse hilft uns bei der Weiterentwicklung – unverbindlich, ohne Bestellung und jederzeit zurücknehmbar.</p></div>
-        <div class="interest-card">
-          <p class="interest-count"><strong data-interest-total aria-label="Anzahl aktiver Interessenbekundungen">—</strong><span>aktive Interessenbekundungen</span></p>
-          <p class="interest-data-note">Gezählt werden aktive Interessenbekundungen, nicht Seitenaufrufe oder bloße Klicks; mehrere Kennungen können zu derselben Person gehören. Nach deiner Zustimmung speichern wir eine zufällige, pseudonyme Firebase-Kennung und den Zeitpunkt in Cloud Firestore (Google, Region eur3); der öffentliche Zähler zeigt nur die Summe. Kein Name oder E-Mail. Wenn du dein Interesse zurücknimmst, sinkt die Summe.</p>
-          <small data-interest-stale hidden>Letzter bekannter Stand · Verbindung unterbrochen</small>
-          <p class="interest-test" data-interest-emulator hidden>Lokaler Test · Dieser Stand gehört nicht zum produktiven Zähler.</p>
-          <label class="interest-consent"><input type="checkbox" data-interest-consent disabled><span>Ich willige für diese Funktion in eine gespeicherte anonyme Kennung und die Verarbeitung durch Firebase (Google) ein. <a href="legal.html#produktinteresse">Datenschutz und Widerruf</a></span></label>
-          <button class="button button-green" type="button" data-interest disabled aria-pressed="false" aria-describedby="interest-status">Interesse bekunden</button>
-          <p class="interest-status" id="interest-status" data-interest-status role="status" aria-live="polite">Die Interessenfunktion wird noch eingerichtet.</p>
-          <div class="interest-tools"><button type="button" data-interest-retry hidden>Erneut versuchen</button><button type="button" data-interest-forget hidden>Einwilligung widerrufen &amp; Kennung löschen</button></div>
-          <noscript><p>Für den Live-Zähler ist JavaScript erforderlich. Die Website und App bleiben erreichbar.</p></noscript>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#021523">
+  <meta name="description" content="Entdecke RHEA, die smarte Trinkflasche mit sanfter Lichterinnerung und App.">
+  <title>RHEA – Hydration is OP</title>
+  <script src="assets/js/theme.js"></script>
+  <link rel="icon" type="image/svg+xml" href="assets/rhea-landing/assets/icon.svg">
+  <link rel="stylesheet" href="assets/rhea-landing/styles.css">
+  <link rel="stylesheet" href="assets/css/interest.css">
+  <script defer src="assets/rhea-landing/rhea.js"></script>
+</head>
+<body>
+  <svg class="definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="branded-bottle" viewBox="-418.5 -182.82 837 365.64">
+        <image x="-418.5" y="-182.82" width="837" height="365.64" href="assets/rhea-landing/assets/parts/body.webp"/>
+        <image x="-95" y="-32.5" width="190" height="65" href="assets/rhea-landing/assets/stamp.svg" transform="translate(-60 0) rotate(90)" opacity=".86"/>
+      </symbol>
+      <symbol id="heart" viewBox="0 0 24 24"><path d="M20.4 5.7a5.4 5.4 0 0 0-7.7 0l-.7.7-.7-.7a5.44 5.44 0 0 0-7.7 7.7l.7.7 7.7 7 7.7-7 .7-.7a5.45 5.45 0 0 0 0-7.7Z"/></symbol>
+      <symbol id="cube" viewBox="0 0 24 24"><path d="m12 1.8 9.1 5.1v10.2L12 22.2l-9.1-5.1V6.9L12 1.8zm0 20.4V12m-9-5 9 5 9-5"/></symbol>
+      <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2.5 10 5-10 5-10-5 10-5Zm-10 10 10 5 10-5m-20 5 10 5 10-5"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6"/><path d="m10 8.5 5.8 3.5-5.8 3.5z" fill="currentColor" stroke-width="1"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+      <symbol id="x" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14m7-7H5"/></symbol>
+    </defs>
+  </svg>
+  <a class="skip" href="#technik">Direkt zur Explosionsansicht</a>
+  <header id="site-header">
+    <div class="topbar">
+      <a class="wordmark" aria-label="RHEA – zur Startseite" href="index.html"><svg class="seal" viewBox="468 248 611 664" aria-hidden="true"><image href="assets/rhea-landing/assets/insignia.webp" width="1536" height="1247"/></svg><svg class="signature" viewBox="537 18 518 165" aria-hidden="true"><image href="assets/rhea-landing/assets/insignia.webp" width="1536" height="1247"/></svg></a>
+      <nav id="navigation" aria-label="Hauptnavigation">
+        <a href="shop.html">Flasche</a>
+        <a href="app.html">App</a>
+        <a href="#interesse">Interesse</a>
+        <a href="#projekt" aria-current="location">Das Projekt</a>
+      </nav>
+      <div class="actions">
+        <a class="bookmark" href="app.html"><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span>App öffnen</span></a>
+        <button type="button" id="menu-button" aria-label="Menü öffnen" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
+      </div>
+      <div class="notice" role="status" aria-live="polite"></div>
+    </div>
+  </header>
+  <main>
+    <section id="ueberblick" class="hero" aria-labelledby="headline">
+      <div class="hero-inner">
+        <div class="splash"><img src="assets/rhea-landing/assets/rhea-water.webp" width="1254" height="1254" alt="Produktvisualisierung der türkis leuchtenden RHEA mit schwarzem Deckel und Sockel" fetchpriority="high"></div>
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dash"></span>RHEA Smart Bottle</p>
+          <h1 id="headline">Hydration is<br><span>Overpowered.</span></h1>
+          <p class="intro">Eine smarte 1-Liter-Flasche mit sanftem Lichtsignal und App für deinen Alltag.</p>
+          <div class="ctas">
+            <a class="primary" href="shop.html"><svg class="icon" aria-hidden="true"><use href="#cube"/></svg>Flasche ansehen</a>
+            <a class="button button-light" href="app.html"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>App ausprobieren</a>
+          </div>
         </div>
-      </section>
-      <section class="story-section section-wrap" id="so-gehts" aria-labelledby="bottle-heading">
-        <figure class="story-media"><img src="assets/images/website-paket/bilder/rhea-schwarz-gaming-trinkpause.webp" alt="Eine Gamerin legt eine Trinkpause mit der schwarzen RHEA-Flasche ein" loading="lazy"><figcaption>Ein Moment zum Trinken – auch mitten im Spiel.</figcaption></figure>
-        <div class="story-copy"><div class="eyebrow">Die Flasche</div><h2 id="bottle-heading">Ein Lichtsignal für die nächste Trinkpause.</h2><p>Die Idee ist einfach: RHEA steht neben dir und erinnert dich ans Trinken. Deinen Verlauf und dein persönliches Ziel findest du in der App.</p><ul class="feature-list"><li><strong>Erinnerungen, die du einstellst</strong><p>Intervall, Ruhezeiten und Lichtfarbe lassen sich an deinen Alltag anpassen.</p></li><li><strong>Trinkmenge im Blick</strong><p>Wasser eintragen, den Tagesstand sehen und Einträge bei Bedarf korrigieren.</p></li><li><strong>Elektronik separat gedacht</strong><p>Das abnehmbare Modul soll die Reinigung der Flasche vereinfachen.</p></li></ul><a class="text-link" href="shop.html">Flasche im Detail ansehen</a></div>
-      </section>
-      <section class="app-section" aria-labelledby="app-heading"><div class="story-section section-wrap">
-        <div class="story-copy"><div class="eyebrow">Die RHEA App</div><h2 id="app-heading">Dein Trinktag auf einen Blick.</h2><p>Du brauchst kein Konto, um die App auszuprobieren. Dein Ziel, deine Einträge und dein Verlauf bleiben lokal in diesem Browser.</p><ul class="plain-list"><li>Wasser mit wenigen Klicks eintragen</li><li>Fortschritt und Wochenverlauf ansehen</li><li>Die Flasche verbinden und kalibrieren</li></ul><a class="button button-green" href="app.html">App öffnen</a></div>
-        <figure class="story-media"><img src="assets/images/website-paket/bilder/rhea-weiss-gaming.webp" alt="Ein Gamer hält die weiße RHEA-Flasche an seinem Schreibtisch" loading="lazy"><figcaption>Die weiße Designvariante im Setup. Die App läuft im Browser.</figcaption></figure>
-      </div></section>
-      <section class="project-section section-wrap" id="projekt" aria-labelledby="project-heading"><div><div class="eyebrow">Von der Idee zum Prototyp</div><h2 id="project-heading">RHEA entsteht gerade.</h2><p>Wir entwickeln RHEA als studentisches Projekt an der Technischen Hochschule Mittelhessen. Sensorik, Elektronik und App werden schrittweise aufgebaut und getestet.</p><a class="text-link" href="rhea-hero.html">Produktvisualisierungen ansehen</a></div><dl class="project-status"><div><dt>Produkt</dt><dd>In Entwicklung</dd></div><div><dt>Web-App</dt><dd>Lokal nutzbarer Prototyp</dd></div><div><dt>Füllstandsmessung</dt><dd>Experimentelle Kalibrierung</dd></div><div><dt>Verfügbarkeit</dt><dd>Noch nicht im Verkauf</dd></div></dl></section>
-      <section class="closing-banner section-wrap"><div><h2>Schau dir RHEA an.</h2><p>Entdecke das Konzept oder probiere die App direkt aus.</p></div><div class="hero-actions"><a class="button button-cream" href="shop.html">Zur Flasche</a><a class="button button-outline" href="#interesse">Interesse zeigen</a></div></section>
-    </main>
-    <footer class="site-footer"><a class="footer-brand" href="index.html" aria-label="RHEA Startseite"><span class="brand-wordmark" aria-hidden="true"></span></a><span>Hydration is OP.</span><div><a href="shop.html">Flasche</a><a href="app.html">App</a><a href="rhea-hero.html">Produktvisualisierungen</a><a href="legal.html">Kontakt &amp; Datenschutz</a></div><small>© 2026 RHEA · Studentisches Entwicklungsprojekt an der THM</small></footer>
-    <div class="product-toast" id="product-toast" role="status" aria-live="polite"></div>
-    <script src="assets/js/product.js"></script>
-    <script type="module" src="assets/js/interest/ui.js"></script>
-    <script type="module" src="assets/js/legal-consent.js"></script>
-  </body>
+      </div>
+      <a href="#technik" class="scroll-hint" aria-label="Zur Technik scrollen"><span></span></a>
+    </section>
+
+    <section id="technik" class="tech compact" aria-labelledby="technical-heading">
+      <div class="tech-heading">
+        <div><p class="eyebrow"><span class="dash"></span>Technologie</p><h2 id="technical-heading">Im Inneren von RHEA.</h2><p class="disclaimer"><span class="long-label">Explosionsansicht <span aria-hidden="true">·</span> </span>Schematische Visualisierung</p></div>
+        <button class="assemble" id="toggle" type="button" aria-controls="parts detail" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg><span>Zerlegen</span></button>
+      </div>
+      <div class="stage" id="parts" role="group" aria-label="Interaktive schematische Explosionsansicht">
+        <div class="plate">
+          <svg class="drawing" viewBox="0 115 1880 660" aria-hidden="true" focusable="false">
+            <g transform="translate(0 445) rotate(-4 940 0)">
+              <g class="piece p-cover" style="--open:94px;--closed:562px" data-piece="4"><image x="-172" y="-172" width="344" height="344" href="assets/rhea-landing/assets/parts/cover.webp"/><rect x="-80" y="-135" width="160" height="270" fill="transparent"/></g>
+              <g class="piece p-dock" style="--open:283px;--closed:615px" data-piece="5"><image x="-172" y="-172" width="344" height="344" href="assets/rhea-landing/assets/parts/dock.webp"/><rect x="-85" y="-135" width="170" height="270" fill="transparent"/></g>
+              <g class="piece p-battery" style="--open:449px;--closed:615px" data-piece="3"><image x="-132.5" y="-132.5" width="265" height="265" href="assets/rhea-landing/assets/parts/battery.webp"/><rect x="-60" y="-97" width="120" height="194" fill="transparent"/></g>
+              <g class="piece p-board" style="--open:597px;--closed:625px" data-piece="1"><image x="-139.5" y="-139.5" width="279" height="279" href="assets/rhea-landing/assets/parts/board.webp"/><rect x="-65" y="-111" width="130" height="222" fill="transparent"/></g>
+              <g class="piece p-sensor" style="--open:750px;--closed:635px" data-piece="2"><image x="-85" y="-85" width="170" height="170" href="assets/rhea-landing/assets/parts/sensor.webp"/><rect x="-58" y="-66" width="116" height="132" fill="transparent"/></g>
+              <g class="piece p-ring selected" style="--open:887px;--closed:648px" data-piece="0"><image x="-172" y="-172" width="344" height="344" href="assets/rhea-landing/assets/parts/ring.webp"/><rect x="-59" y="-122" width="118" height="244" fill="transparent"/></g>
+              <g class="piece p-coupler" style="--open:1010px;--closed:658px" data-piece="6"><image x="-172" y="-172" width="344" height="344" href="assets/rhea-landing/assets/parts/coupler.webp"/><rect x="-56" y="-129" width="112" height="258" fill="transparent"/></g>
+              <g class="piece p-body" style="--open:1503px;--closed:1000px" data-piece="7"><use href="#branded-bottle" x="-418.5" y="-182.82" width="837" height="365.64"/><rect x="-357" y="-122" width="714" height="244" fill="transparent"/></g>
+            </g>
+          </svg>
+          <div class="selectors" role="group" aria-label="Komponente auswählen" inert>
+            <div class="callout up" style="--x:47.18%;--at:29%;--height:18%;--width:6.6%;--spot:50%"><button type="button" aria-pressed="true" aria-controls="detail" data-index="0"><i></i>LED-Ring</button><span class="line"></span></div>
+            <div class="callout up" style="--x:31.77%;--at:36%;--height:25%;--width:8%;--spot:54%"><button type="button" aria-pressed="false" aria-controls="detail" data-index="1"><i></i>Mikrochip</button><span class="line"></span></div>
+            <div class="callout down" style="--x:39.89%;--at:63%;--height:26%;--width:7.4%;--spot:52%"><button type="button" aria-pressed="false" aria-controls="detail" data-index="2"><i></i>Sensor</button><span class="line"></span></div>
+            <div class="callout down" style="--x:23.89%;--at:72%;--height:17%;--width:8%;--spot:55%"><button type="button" aria-pressed="false" aria-controls="detail" data-index="3"><i></i>Akku</button><span class="line"></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="detail-wrap"><div id="detail" aria-live="polite" aria-atomic="true"><button type="button" class="closeup" aria-label="LED-Ring vergrößern" aria-haspopup="dialog"><svg id="magnify" aria-hidden="true"><image width="100%" height="100%" href="assets/rhea-landing/assets/parts/ring.webp"/><use width="100%" height="100%" href="#branded-bottle" hidden/></svg><svg class="icon" aria-hidden="true"><use href="#expand"/></svg></button><div class="explanation"><h3>LED-Ring</h3><p>Ein sanfter Lichtimpuls am Fuß der Flasche erinnert dich daran, einen Schluck zu trinken.</p></div></div></div>
+      <div class="browse"><button id="all-parts" type="button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg>Alle Bauteile</button></div>
+    </section>
+
+    <section class="story-section landing-story" id="so-gehts" aria-labelledby="bottle-heading">
+      <figure class="story-media">
+        <img src="assets/images/website-paket/bilder/rhea-schwarz-gaming-trinkpause.webp" alt="Eine Gamerin legt eine Trinkpause mit der schwarzen RHEA-Flasche ein" loading="lazy">
+        <figcaption>Ein Moment zum Trinken – auch mitten im Spiel.</figcaption>
+      </figure>
+      <div class="story-copy">
+        <p class="eyebrow"><span class="dash"></span>Die Flasche</p>
+        <h2 id="bottle-heading">Ein Lichtsignal für die nächste Trinkpause.</h2>
+        <p>Die Idee ist einfach: RHEA steht neben dir und erinnert dich ans Trinken. Deinen Verlauf und dein persönliches Ziel findest du in der App.</p>
+        <ul class="feature-list">
+          <li><strong>Erinnerungen, die du einstellst</strong><p>Intervall, Ruhezeiten und Lichtfarbe lassen sich an deinen Alltag anpassen.</p></li>
+          <li><strong>Trinkmenge im Blick</strong><p>Wasser eintragen, den Tagesstand sehen und Einträge bei Bedarf korrigieren.</p></li>
+          <li><strong>Elektronik separat gedacht</strong><p>Das abnehmbare Modul soll die Reinigung der Flasche vereinfachen.</p></li>
+        </ul>
+        <a class="text-link" href="shop.html">Flasche im Detail ansehen</a>
+      </div>
+    </section>
+
+    <section class="landing-story landing-app" aria-labelledby="app-heading">
+      <div class="story-copy">
+        <p class="eyebrow"><span class="dash"></span>Die RHEA App</p>
+        <h2 id="app-heading">Dein Trinktag auf einen Blick.</h2>
+        <p>Du brauchst kein Konto, um die App auszuprobieren. Dein Ziel, deine Einträge und dein Verlauf bleiben lokal in diesem Browser.</p>
+        <ul class="plain-list"><li>Wasser mit wenigen Klicks eintragen</li><li>Fortschritt und Wochenverlauf ansehen</li><li>Die Flasche verbinden und kalibrieren</li></ul>
+        <a class="primary" href="app.html"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>App öffnen</a>
+      </div>
+      <figure class="story-media">
+        <img src="assets/images/website-paket/bilder/rhea-weiss-gaming.webp" alt="Ein Gamer hält die weiße RHEA-Flasche an seinem Schreibtisch" loading="lazy">
+        <figcaption>Die weiße Designvariante im Setup. Die App läuft im Browser.</figcaption>
+      </figure>
+    </section>
+
+    <section class="interest-section" id="interesse" data-interest-panel aria-labelledby="interest-heading">
+      <div class="interest-copy"><p class="eyebrow"><span class="dash"></span>Gestalte RHEA mit</p><h2 id="interest-heading">Wäre RHEA etwas für dich?</h2><p>Zeig uns, ob dich die Idee überzeugt. Dein Interesse hilft uns bei der Weiterentwicklung – unverbindlich, ohne Bestellung und jederzeit zurücknehmbar.</p></div>
+      <div class="interest-card">
+        <p class="interest-count"><strong data-interest-total aria-label="Anzahl aktiver Interessenbekundungen">—</strong><span>aktive Interessenbekundungen</span></p>
+        <p class="interest-data-note">Gezählt werden aktive Interessenbekundungen, nicht Seitenaufrufe oder bloße Klicks; mehrere Kennungen können zu derselben Person gehören. Nach deiner Zustimmung speichern wir eine zufällige, pseudonyme Firebase-Kennung und den Zeitpunkt in Cloud Firestore (Google, Region eur3); der öffentliche Zähler zeigt nur die Summe. Kein Name oder E-Mail. Wenn du dein Interesse zurücknimmst, sinkt die Summe.</p>
+        <small data-interest-stale hidden>Letzter bekannter Stand · Verbindung unterbrochen</small>
+        <p class="interest-test" data-interest-emulator hidden>Lokaler Test · Dieser Stand gehört nicht zum produktiven Zähler.</p>
+        <label class="interest-consent"><input type="checkbox" data-interest-consent disabled><span>Ich willige für diese Funktion in eine gespeicherte anonyme Kennung und die Verarbeitung durch Firebase (Google) ein. <a href="legal.html#produktinteresse">Datenschutz und Widerruf</a></span></label>
+        <button class="button button-green" type="button" data-interest disabled aria-pressed="false" aria-describedby="interest-status">Interesse bekunden</button>
+        <p class="interest-status" id="interest-status" data-interest-status role="status" aria-live="polite">Die Interessenfunktion wird noch eingerichtet.</p>
+        <div class="interest-tools"><button type="button" data-interest-retry hidden>Erneut versuchen</button><button type="button" data-interest-forget hidden>Einwilligung widerrufen &amp; Kennung löschen</button></div>
+        <noscript><p>Für den Live-Zähler ist JavaScript erforderlich. Die Website und App bleiben erreichbar.</p></noscript>
+      </div>
+    </section>
+
+    <section id="galerie" class="gallery" aria-labelledby="gallery-title">
+      <div class="gallery-inner">
+        <p class="eyebrow"><span class="dash"></span>Galerie</p><h2 id="gallery-title">RHEA im Licht.</h2>
+        <div class="photos">
+          <button type="button" class="scene" aria-label="Tageslicht vergrößern" aria-haspopup="dialog"><img src="assets/rhea-landing/assets/rhea-day.webp" alt="RHEA mit mattem Flaschenkörper auf einem sonnigen Schreibtisch" width="1122" height="1402" loading="lazy"><span>Tageslicht<svg class="icon" aria-hidden="true"><use href="#expand"/></svg></span></button>
+          <button type="button" class="scene" aria-label="Wasser vergrößern" aria-haspopup="dialog"><img src="assets/rhea-landing/assets/rhea-water.webp" alt="RHEA mit türkisem Licht über einem Wasserwirbel" width="1254" height="1254" loading="lazy"><span>Wasser<svg class="icon" aria-hidden="true"><use href="#expand"/></svg></span></button>
+          <button type="button" class="scene" aria-label="Abendlicht vergrößern" aria-haspopup="dialog"><img src="assets/rhea-landing/assets/rhea-night.webp" alt="Mehrfarbig beleuchtete RHEA vor einem Bildschirm" width="1122" height="1402" loading="lazy"><span>Abendlicht<svg class="icon" aria-hidden="true"><use href="#expand"/></svg></span></button>
+        </div>
+      </div>
+    </section>
+    <section id="projekt" class="project-section">
+      <div><p class="eyebrow"><span class="dash"></span>Von der Idee zum Prototyp</p><h2>RHEA entsteht gerade.</h2><p>Wir entwickeln RHEA als studentisches Projekt an der Technischen Hochschule Mittelhessen. Sensorik, Elektronik und App werden schrittweise aufgebaut und getestet.</p><a class="text-link" href="rhea-hero.html">Weitere Produktvisualisierungen ansehen</a></div>
+      <dl><div><dt>Produkt</dt><dd>In Entwicklung</dd></div><div><dt>Web-App</dt><dd>Lokal nutzbarer Prototyp</dd></div><div><dt>Verfügbarkeit</dt><dd>Noch nicht im Verkauf</dd></div></dl>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <a class="footer-brand wordmark" href="index.html" aria-label="RHEA – zurück zum Anfang"><span class="brand-wordmark" aria-hidden="true"></span><svg class="seal" viewBox="468 248 611 664" aria-hidden="true"><image href="assets/rhea-landing/assets/insignia.webp" width="1536" height="1247"/></svg><svg class="signature" viewBox="537 18 518 165" aria-hidden="true"><image href="assets/rhea-landing/assets/insignia.webp" width="1536" height="1247"/></svg></a>
+    <nav aria-label="Footer-Navigation"><a href="shop.html">Flasche</a><a href="app.html">App</a><a href="rhea-hero.html">Produktvisualisierungen</a><a href="legal.html">Kontakt &amp; Datenschutz</a></nav>
+  </footer>
+  <dialog id="part-view"><div class="part-inner"><button type="button" class="close" aria-label="Detailansicht schließen" autofocus><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button><p class="disclaimer">Schematische Visualisierung</p><svg class="macro" aria-hidden="true"></svg><div aria-live="polite"><h3 id="part-title"></h3><p id="part-text"></p></div><div class="switch" role="group" aria-label="Bauteil anzeigen"></div></div></dialog>
+  <dialog id="movie"><div class="cinema"><button type="button" class="close" aria-label="Film schließen" autofocus><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button><video playsinline controls muted preload="none" poster="assets/rhea-landing/assets/rhea-water.webp"><source src="assets/rhea-landing/assets/rhea-licht.mp4" type='video/mp4; codecs="avc1.640020"'><source src="assets/rhea-landing/assets/rhea-licht.webm" type="video/webm"></video></div></dialog>
+  <dialog id="lightbox"><div class="viewer"><button type="button" class="close" aria-label="Galerie schließen" autofocus><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button><figure><img id="large-photo" alt=""><figcaption aria-live="polite"></figcaption></figure><div class="thumbs" role="group" aria-label="Galeriebild auswählen"></div></div></dialog>
+  <script type="module" src="assets/js/interest/ui.js"></script>
+  <script type="module" src="assets/js/legal-consent.js"></script>
+</body>
 </html>

@@ -49,6 +49,7 @@ for (const name of await readdir(new URL('assets/css/', root))) {
   const result = await transform(await readFile(new URL(`assets/css/${name}`, root), 'utf8'), { loader: 'css', minify: true });
   await writeFile(new URL(`assets/css/${name}`, output), result.code);
 }
+await cp(new URL('assets/rhea-landing/', root), new URL('assets/rhea-landing/', output), { recursive: true });
 await build({
   entryPoints: {
     'assets/js/app': 'assets/js/app.js',
