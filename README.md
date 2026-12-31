@@ -1,9 +1,11 @@
 # RHEA
 
 Statische Website und Web-App für die experimentelle Entwicklung einer smarten
-1.000-ml-Trinkflasche; modulare Arduino/ESP32-S3-Firmware mit kompatiblem BLE-Protokoll.
+600-ml-Trinkflasche; modulare Arduino/ESP32-S3-Firmware mit kompatiblem BLE-Protokoll.
 App und Website verwenden eine gemeinsame Typografie und klare responsive Layouts.
 Die vorhandenen Produktbilder bleiben erhalten.
+
+**[Kalibrierung Schritt für Schritt: Flasche und Systemdiagnose](docs/KALIBRIERUNG.md)**
 
 ## Lokal starten
 
@@ -88,7 +90,7 @@ Fließtext nutzt 16 px, Bedienelemente mindestens 14 px und sekundäre Metadaten
 13 px. Die gemeinsamen Regeln stehen in [foundation.css](assets/css/foundation.css).
 
 - Rohmessungen aller zwölf Kanäle, Firmwarezeit, EMA, Touch-Entprellung und Qualität.
-- Geführte Kalibrierung mit 2–12 frei gewählten Gesamtfüllmengen, Wiederholung,
+- Geführte Kalibrierung mit frei wählbarem Flaschenvolumen (Standard 600 ml), automatischen Messpunkten, Wiederholung,
   Abbruch, Wiederaufnahme nach BLE-Abbruch und integritätsgeprüfter Speicherung.
 - Experimentelle analoge, binäre und kombinierte Füllstandsschätzung.
 - Wasserentnahmen und Nachfüllungen, persistenter begrenzter Ereignispuffer,

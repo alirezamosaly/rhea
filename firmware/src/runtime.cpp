@@ -59,6 +59,8 @@ void reportCalibration() {
   if (calibrating) ble::emit(capturing ? "CAL CAPTURING" : "CAL DRAFT");
   else ble::emit(validateCalibration(storage.data().calibration, config) &&
       (storage.data().calibration.freeMode() || validateElectrodeCalibration(storage.data().electrodeCalibration, config)) ? "CAL READY" : "CAL REQUIRED");
+  const auto& saved = storage.data().calibration;
+  if (!calibrating && saved.count && !saved.freeMode()) emitNumber("CAL FULL", saved.points[saved.count-1].volumeMl);
   emitNumber("CAL POINTS", calibrating ? draft.count : storage.data().calibration.count);
   ble::emit(storage.data().electrodeCalibration.dryValid ? "CAL DRY READY" : "CAL DRY REQUIRED");
   ble::emit(storage.data().electrodeCalibration.wetValid ? "CAL WET READY" : "CAL WET REQUIRED");
@@ -332,7 +334,7 @@ void handleCommand(const char* s) {
           electrodes.dryFiltered[i] = point.filtered[i]; electrodes.noise[i] = point.noise;
         }
       }
-      if (point.volumeMl == protocol::capacityMl) {
+      if (p + 1 == draft.count) {
         electrodes.wetValid = true;
         for (size_t i = 0; i < Channels; ++i) {
           electrodes.wetFiltered[i] = point.filtered[i]; electrodes.noise[i] = std::max(electrodes.noise[i], point.noise);

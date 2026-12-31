@@ -73,6 +73,8 @@ export function parseFirmwareMessage(text) {
       return { type: "event-time", id: time[1].toUpperCase(), epochSeconds: seconds || null, text };
     }
   }
+  const full = /^CAL FULL (\d{1,4})$/.exec(text);
+  if (full && +full[1] > 0 && +full[1] <= BLE_PROTOCOL.capacityMl) return { type: "calibration", capacityMl: +full[1], text };
   const point = /^CAL POINT (\d{1,4})$/.exec(text);
   const range = /^RANGE (\d{1,4}) (\d{1,4})$/.exec(text);
   if (range && +range[1] <= +range[2] && +range[2] <= 1000)

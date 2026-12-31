@@ -54,7 +54,8 @@ Positionen. Laufzeitbefehle `SAMPLE`, `FILTER MEDIAN`, `FILTER AVERAGE`,
 `DEBOUNCE` und `TOUCH` sind in der BLE-Protokolldokumentation beschrieben.
 Trocken- und Nassreferenzen werden je Elektrode dauerhaft gespeichert.
 `CAL DRY`/`CAL WET` erfassen Referenzen einzeln; der geführte Volumenablauf
-übernimmt dafür automatisch die Messpunkte bei 0 und 1.000 ml. Höhe, Winkel und
+übernimmt dafür automatisch den ersten und letzten Messpunkt (bei uns 0 und 600 ml).
+Siehe [Kalibrierung Schritt für Schritt](../docs/KALIBRIERUNG.md). Höhe, Winkel und
 Erfassungsbereich sind weiterhin unbekannt. Nach mechanischen/elektrischen
 Änderungen Hardware-Revision erhöhen und neu kalibrieren.
 

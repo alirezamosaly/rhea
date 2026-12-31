@@ -177,27 +177,17 @@
               <details class="device-section">
                 <summary>Kalibrierung</summary>
                 <p>Flasche aufrecht auf eine ebene Fläche stellen und nicht berühren. Ohne Bewegungssensor musst du die Lage selbst sicherstellen. Angegeben ist immer die <strong>gesamte vorhandene Wassermenge</strong>.</p>
-                <label for="calibration-points">Messpunkte in ml (2–12, von 0 bis 1.000)</label>
-                <input id="calibration-points" value="0,200,400,600,800,1000" maxlength="70">
-                <div class="device-actions"><button type="button" class="button-secondary" id="calibration-start" data-ble-command disabled>Kalibrierung starten</button><button type="button" class="button-secondary" id="calibration-resume" data-ble-command disabled>Status laden / fortsetzen</button></div>
-                <p id="calibration-instruction" role="status">Noch keine Kalibrierung geladen.</p>
-                <details id="free-calibration">
-                  <summary>Freie Kalibrierung</summary>
-                  <fieldset id="free-channels"><legend>Aktive Elektroden</legend></fieldset>
-                  <button type="button" class="button-secondary" id="free-start" data-ble-command disabled>Mit diesen Kanälen bearbeiten</button>
-                  <label>Füllmenge (ml) <input id="free-volume" type="number" min="0" max="1000" step="1" value="0" required></label>
-                  <div class="device-actions">
-                    <button class="button-secondary" id="free-capture" data-ble-command disabled>Erfassen / wiederholen</button>
-                    <button class="button-secondary" id="free-drop" data-ble-command disabled>Punkt entfernen</button>
-                    <button class="button-secondary" id="free-save" data-ble-command disabled>Freie Kalibrierung speichern</button>
-                    <button class="button-secondary" id="free-cancel" data-ble-command disabled>Abbrechen</button>
-                    <button class="button-secondary" id="free-load" data-ble-command disabled>Punkte laden</button>
-                    <button class="button-secondary" id="free-show" data-ble-command disabled>Messpunkt anzeigen</button>
-                    <button class="button-secondary" id="free-export" data-ble-command disabled>Kalibrierpunkte als CSV</button>
-                  </div>
-                  <p id="free-points" role="status"></p><pre id="free-values"></pre>
-                </details>
-                <div class="device-actions"><button type="button" class="button-primary" id="calibration-capture" data-ble-command disabled>Messpunkt bestätigen</button><button type="button" class="button-secondary" id="calibration-repeat" data-ble-command disabled>Letzten Punkt wiederholen</button><button type="button" class="button-secondary" id="calibration-save" data-ble-command disabled>Prüfen &amp; speichern</button><button type="button" class="button-secondary" id="calibration-abort" data-ble-command disabled>Abbrechen</button><button type="button" class="button-secondary" id="calibration-verify" data-ble-command disabled>Sensor nach Einsetzen prüfen</button></div>
+                <label for="calibration-capacity">Flaschenvolumen (ml)</label>
+                <input id="calibration-capacity" type="number" min="1" max="1000" step="1" value="600" required>
+                <p id="calibration-instruction" role="status">Leer starten, dann schrittweise bis zur vollen Flasche auffüllen.</p>
+                <div class="device-actions">
+                  <button type="button" class="button-primary" id="calibration-start" data-ble-command disabled>Kalibrierung starten</button>
+                  <button type="button" class="button-primary" id="calibration-capture" data-ble-command disabled hidden>Messpunkt erfassen</button>
+                  <button type="button" class="button-primary" id="calibration-save" data-ble-command disabled hidden>Prüfen &amp; speichern</button>
+                  <button type="button" class="button-secondary" id="calibration-repeat" data-ble-command disabled hidden>Letzten Punkt wiederholen</button>
+                  <button type="button" class="button-secondary" id="calibration-abort" data-ble-command disabled hidden>Abbrechen</button>
+                </div>
+                <button type="button" class="button-secondary" id="calibration-verify" data-ble-command disabled hidden>Sensor nach Einsetzen prüfen</button>
               </details>
 
               <details class="device-section">
@@ -346,7 +336,7 @@
               <p><strong id="sim-fill-level"></strong> · <span id="sim-progress"></span></p>
               <label for="sim-volume">Simulierten Testfüllstand einstellen (ändert keine Live-Messung, erzeugt kein Ereignis)</label>
               <div class="sim-volume-control">
-                <input id="sim-volume" type="range" min="0" max="1000" step="10" value="500">
+                <input id="sim-volume" type="range" min="0" max="600" step="1" value="500">
                 <input id="sim-volume-number" type="number" min="0" max="1000" step="1" value="500" aria-label="Simulierter Füllstand in Millilitern">
               </div>
               <div class="device-fields">
@@ -366,24 +356,18 @@
 
             <section class="card">
               <div class="card-heading"><h2>Geführte Kalibrierung</h2><strong id="sim-calibration-state"></strong></div>
-              <p>Im Simulationsmodus den Testfüllstand setzen und erfassen. Im Live-Modus die Flasche physisch auf den angegebenen bekannten Füllstand bringen; Speichern ändert die permanente Gerätekalibrierung.</p>
-              <label for="sim-calibration-points">Kalibrierpunkte (2–12, 0 bis 1.000 ml)</label>
-              <input id="sim-calibration-points" value="0,200,400,600,800,1000" maxlength="70">
+              <p>Live: Flasche leeren, dann die angezeigte Gesamtmenge einfüllen und ruhig abstellen. Speichern ersetzt die Kalibrierung der Flasche. In der Simulation bleiben die Werte lokal.</p>
+              <label for="sim-calibration-capacity">Flaschenvolumen (ml)</label>
+              <input id="sim-calibration-capacity" type="number" min="1" max="1000" step="1" value="600" required>
               <p id="sim-calibration-step" role="status"></p>
               <div class="device-actions">
                 <button class="button-secondary" type="button" data-sim-action="calibration-start">Kalibrierung starten</button>
-                <button class="button-secondary" id="sim-calibration-set-point" type="button" data-sim-action="calibration-set-point">Füllstand auf nächsten Punkt setzen</button>
                 <button class="button-secondary" id="sim-calibration-capture" type="button" data-sim-action="calibration-capture">Messpunkt erfassen</button>
                 <button class="button-primary" id="sim-calibration-save" type="button" data-sim-action="calibration-save">Prüfen &amp; speichern</button>
                 <button class="button-secondary" id="sim-calibration-cancel" type="button" data-sim-action="calibration-cancel">Abbrechen</button>
                 <button class="button-secondary" type="button" data-sim-action="calibration-clear">Kalibrierung löschen</button>
               </div>
               <p id="sim-electrode-calibration"></p>
-              <div class="device-actions">
-                <button class="button-secondary" type="button" data-sim-action="electrode-dry">Trockenreferenzen erfassen (0 ml)</button>
-                <button class="button-secondary" type="button" data-sim-action="electrode-wet">Nassreferenzen erfassen (1.000 ml)</button>
-                <button class="button-secondary" type="button" data-sim-action="electrode-clear">Elektrodenreferenzen löschen</button>
-              </div>
             </section>
 
             <section class="card sim-card-wide">

@@ -98,7 +98,9 @@ test('time simulation resets daily progress and corrupt saved fields are bounded
   assert.equal(next.confirmedTodayMl, 0);
   assert.ok(next.events.some(event => event.kind === 'system' && event.message.includes('Tageswechsel')));
   const restored = normalizeBottleSimulation({ ...initial, volumeMl: 9000, touchChannels: [1, 1, 12, -1] }, start);
-  assert.equal(restored.volumeMl, 1000);
+  assert.equal(restored.volumeMl, 600);
+  assert.deepEqual(restored.calibrationPoints, [0,200,400,600]);
+  assert.equal(normalizeBottleSimulation({ volumeMl: 810, calibrationPoints: [0,250,500,750] }, start).volumeMl, 750);
   assert.deepEqual(restored.touchChannels, [1]);
 });
 

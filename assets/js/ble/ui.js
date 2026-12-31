@@ -239,9 +239,9 @@ import { lightCommand } from './lights.js';
         id:accountBottle, field, value:message.profile ?? message.mode ?? message.enabled ?? true,
       }}));
     }
-    window.dispatchEvent(new CustomEvent('rhea-bottle-debug-message', { detail: message }));
     commands.handle(message);
     panel.handle(message);
+    window.dispatchEvent(new CustomEvent('rhea-bottle-debug-message', { detail: message }));
     updateButtons();
     if (message.type === 'light-capability') {
       lightSupported = true;
@@ -457,6 +457,7 @@ import { lightCommand } from './lights.js';
     disconnect,
     sendCommand: sendDebugCommand,
     subscribeRaw: () => ble.subscribeRaw(),
+    calibrationState: () => panel.calibrationState(),
     startCalibration: points => panel.startCalibration(points),
     captureCalibration: () => panel.captureCalibration(),
     saveCalibration: () => panel.saveCalibration(),

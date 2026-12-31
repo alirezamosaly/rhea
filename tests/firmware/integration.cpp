@@ -164,6 +164,16 @@ int main() {
   command("LED MODE OFF","OK LED MODE"); run(600); check(fake::pixels[0]==0);
   rhea::Storage saved; check(saved.begin("123456789ABC"));
   check(saved.data().settings.reminderLight.blue==255 && saved.data().settings.red==255);
+  command("CAL START","OK CAL START");
+  for (unsigned ml : {0U,200U,400U,600U}) {
+    fake::volume=ml;
+    const std::string cmd="CAL POINT "+std::to_string(ml);
+    command(cmd.c_str(),"OK CAL POINT"); run(); check(has(cmd));
+  }
+  command("CAL SAVE","OK CAL SAVE");
+  command("CAL STATUS","CAL READY"); check(has("CAL FULL 600"));
+  check(saved.begin("123456789ABC") && saved.data().calibration.count==4);
+  check(saved.data().electrodeCalibration.wetFiltered[0]==740);
   command("CAL FREE 128","OK CAL FREE");
   for (unsigned ml : {650U,150U,300U,150U}) {
     fake::volume=ml;

@@ -4,7 +4,7 @@ import { createDeviceStore } from '../assets/js/device-store.js';
 import { migrateHydration, mergeBottleDrink, dayTotal, todayKey, daysBetween } from '../assets/js/hydration.js';
 import { createRecorder, toCsv, toTextLog, MAX_SAMPLES } from '../assets/js/diagnostics.js';
 import { isProtocolEntryRecent, PROTOCOL_PAGE_SIZE, PROTOCOL_RETENTION_MS, createProtocolLogStore } from '../assets/js/protocol-log.js';
-import { calibrationPoints, motionAlignment } from '../assets/js/device-panel.js';
+import { calibrationPoints, guidedPoints, motionAlignment } from '../assets/js/device-panel.js';
 const event = { deviceId: 'ABCDEF123456', id: '00000001', kind: 'removal', amountMl: 200, epochSeconds: null };
 function memory() { const data=new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value) }; }
 
@@ -42,7 +42,16 @@ test('legacy data migrates without removing records; demo data does not advance 
 });
 test('calibration steps validate total volume and permit finer experimental spacing', () => {
   assert.equal(calibrationPoints('0,100,200,300,400,500,600,700,800,900,1000').length,11);
-  for (const text of ['200,1000','0,200,200,1000','0,1001','0,no,1000','0,200']) assert.throws(()=>calibrationPoints(text));
+  assert.deepEqual(calibrationPoints('0,200'), [0,200]);
+  assert.deepEqual(guidedPoints(600), [0,200,400,600]);
+  assert.deepEqual(guidedPoints(725), [0,242,483,725]);
+  for (let ml = 1; ml <= 1000; ml++) {
+    const points = guidedPoints(ml);
+    assert.equal(points.at(-1), ml);
+    assert.deepEqual(calibrationPoints(points.join(',')), points);
+  }
+  for (const invalid of [NaN, 0, -1, 600.5, 1001]) assert.throws(() => guidedPoints(invalid));
+  for (const text of ['200,1000','0,200,200,1000','0,1001','0,no,1000','0,0']) assert.throws(()=>calibrationPoints(text));
 });
 test('motion alignment stores a median gravity reference without requiring a dominant axis', () => {
   const samples = Array.from({ length: 10 }, (_, index) => ({

@@ -137,8 +137,7 @@ bool CalibrationCapture::finish(CalibrationPoint& point, const ProcessingConfig&
 bool validateCalibration(const Calibration& calibration, const ProcessingConfig& config) {
   if (calibration.count < (calibration.freeMode() ? 1 : 2) || calibration.count > MaxCalibrationPoints ||
       calibration.channels() != config.enabledMask || !config.enabledMask || (calibration.enabledMask & 0x7000)) return false;
-  if (!calibration.freeMode() && (calibration.points[0].volumeMl != 0 ||
-      calibration.points[calibration.count-1].volumeMl != protocol::capacityMl)) return false;
+  if (!calibration.freeMode() && calibration.points[0].volumeMl != 0) return false;
   for (size_t p = 0; p < calibration.count; ++p) {
     const auto& point = calibration.points[p];
     if (point.volumeMl > protocol::capacityMl) return false;

@@ -1,14 +1,32 @@
 import { createDeviceStore, eventKey } from './device-store.js';
 import { createRecorder, download, toCsv, MAX_SAMPLES } from './diagnostics.js';
+import { BLE_PROTOCOL } from './ble/constants.js';
+
+export function guidedPoints(capacity) {
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > BLE_PROTOCOL.capacityMl) {
+    throw new Error('Flaschenvolumen in ganzen ml zwischen 1 und ' + BLE_PROTOCOL.capacityMl + ' eingeben.');
+  }
+  const steps = Math.min(3, capacity);
+  return Array.from({ length: steps + 1 }, (_, i) => Math.round(i * capacity / steps));
+}
 
 export function calibrationPoints(text) {
-  if (!/^\d+(,\s*\d+)+$/.test(text.trim())) throw new Error('Messpunkte durch Kommas trennen, z. B. 0,200,400,600,800,1000.');
+  if (!/^\d+(,\s*\d+)+$/.test(text.trim())) throw new Error('Messpunkte durch Kommas trennen, z. B. 0,200,400,600.');
   const points = text.split(',').map(Number);
-  if (points.length < 2 || points.length > 12 || points[0] !== 0 || points.at(-1) !== 1000 || points.some((point, index) => !Number.isInteger(point) || index && point <= points[index-1])) {
-    throw new Error('2 bis 12 aufsteigende Messpunkte von 0 bis 1.000 ml wählen.');
+  if (points.length < 2 || points.length > 12 || points[0] !== 0 || points.at(-1) > BLE_PROTOCOL.capacityMl || points.some((point, index) => !Number.isInteger(point) || index && point <= points[index-1])) {
+    throw new Error('2 bis 12 aufsteigende Messpunkte ab 0 ml bis zum Flaschenvolumen wählen.');
   }
   return points;
 }
+export function calibrationError(code) {
+  return {
+    'ERR CAL UNSTABLE': 'Messung zu unruhig. Flasche loslassen und denselben Messpunkt erneut erfassen.',
+    'ERR CAL SENSOR': 'Keine Sensordaten. Sensorverbindung prüfen und denselben Messpunkt erneut erfassen.',
+    'ERR CAL MODEL': 'Messpunkte nicht unterscheidbar. Füllmengen prüfen und neu starten. Bei älterer Firmware zuerst aktualisieren.',
+    'ERR CAL ELECTRODES': 'Ein Sensor unterscheidet leer und voll nicht sicher. Elektroden und Anschlüsse prüfen, dann neu kalibrieren.',
+  }[code];
+}
+
 export function motionAlignment(samples, now = Date.now()) {
   const recent = samples.filter(sample => now - sample.receivedAt >= 0 && now - sample.receivedAt <= 1500);
   if (recent.length < 8) throw new Error('Beschleunigungsdaten fehlen. Flasche verbunden und einige Sekunden ruhig halten.');
@@ -50,11 +68,24 @@ export function createDevicePanel({ ble, send }) {
   let model = 'ANALOG';
   const raw = Array(12).fill(null), rawDiagnostics = new Map(), incoming = new Map(), acknowledging = new Set();
   function note(text) { $('sensor-note').textContent = text; }
+  let savedCapacity = null;
+  $('calibration-capacity').addEventListener('input', instruction);
   function instruction() {
-    $('calibration-instruction').textContent = !draft ? `Kalibrierstatus: ${calibration}.` : capturing
+    const input = $('calibration-capacity');
+    input.disabled = !!draft;
+    if (draft) input.value = draft.points.at(-1);
+    $('calibration-start').hidden = !!draft;
+    $('calibration-capture').hidden = !draft || capturing || draft.index >= draft.points.length;
+    $('calibration-save').hidden = !draft || capturing || draft.index !== draft.points.length;
+    $('calibration-repeat').hidden = !draft?.index || capturing;
+    if (draft?.index) $('calibration-repeat').textContent = draft.points[draft.index-1] + ' ml erneut erfassen';
+    $('calibration-abort').hidden = !draft && !['CAL DRAFT', 'CAL CAPTURING'].includes(calibration);
+    const status = { 'CAL READY': 'Kalibriert', 'CAL REQUIRED': 'Noch nicht kalibriert', 'CAL DRAFT': 'Entwurf ohne lokale Messpunkte. Bitte neu starten', 'CAL CAPTURING': 'Messung läuft' };
+    const preview = input.validity.valid ? guidedPoints(input.valueAsNumber).join(' → ') + ' ml' : 'Bitte 1 bis 1.000 ml eingeben';
+    $('calibration-instruction').textContent = !draft ? (status[calibration] || calibration) + '. Messpunkte: ' + preview + '.' : capturing
       ? 'Mehrere Messzyklen werden geprüft. Flasche ruhig und aufrecht stehen lassen …'
       : draft.index >= draft.points.length ? 'Alle Messpunkte erfasst. Jetzt prüfen und speichern.'
-      : `Schritt ${draft.index+1}/${draft.points.length}: Insgesamt ${draft.points[draft.index]} ml in der Flasche bereitstellen und bestätigen.`;
+      : `Schritt ${draft.index+1}/${draft.points.length}: Insgesamt ${draft.points[draft.index]} ml in der Flasche bereitstellen, loslassen und „Messpunkt erfassen“ drücken.`;
   }
   function draftKey() { return `rhea-calibration-draft-${deviceId}`; }
   function saveDraft() {
@@ -136,15 +167,6 @@ export function createDevicePanel({ ble, send }) {
     finally { acknowledging.delete(id); }
   }
   function handle(message) {
-    if (message.text?.startsWith('CAL MASK ')) {
-      freeMask = Number(message.text.slice(9)); freePoints = [];
-      if (freeMask) channelBoxes.forEach((box,i) => { box.checked = !!(freeMask & (1 << i)); });
-    } else if (message.text?.startsWith('CAL ML ')) freePoints.push(Number(message.text.slice(7)));
-    else if (message.text === 'OK CAL LIST') showPoints();
-    else if (message.type === 'calibration-point' && freeEditing) {
-      if (!freePoints.includes(message.volumeMl)) freePoints.push(message.volumeMl);
-      showPoints(); $('free-values').textContent = 'Messpunkt erfasst.';
-    }
     lastMessageAt = Date.now();
     if (message.type === 'device-id') {
       if (deviceId !== message.id) {
@@ -212,6 +234,10 @@ export function createDevicePanel({ ble, send }) {
       $('device-quiet-start').value = format(start); $('device-quiet-end').value = format(end);
     }
     else if (message.type === 'calibration') {
+      if (message.capacityMl && !draft && savedCapacity !== message.capacityMl) {
+        savedCapacity = message.capacityMl;
+        $('calibration-capacity').value = savedCapacity;
+      }
       if (['CAL READY', 'CAL REQUIRED', 'CAL CAPTURING', 'CAL DRAFT'].includes(message.text)) calibration = message.text;
       if (message.text === 'CAL REQUIRED' || message.text === 'CAL READY') { draft = null; capturing = false; }
       if (message.text === 'CAL CAPTURING') capturing = true;
@@ -228,9 +254,16 @@ export function createDevicePanel({ ble, send }) {
       if (incoming.size > 64) { incoming.clear(); note('Zu viele unvollständige Ereignisse. Bitte erneut verbinden.'); return; }
       void acceptEvent(message.id);
     } else if (message.type === 'firmware-error') {
-      if (message.text.startsWith('ERR CAL')) { capturing = false; instruction(); }
+      if (message.text.startsWith('ERR CAL')) {
+        capturing = false; instruction();
+        const hint = calibrationError(message.text);
+        if (hint) $('calibration-instruction').textContent = hint;
+      }
       note(message.text);
-    } else if (message.text === 'WARN VERIFY SENSOR') note('Sensorverbindung wurde unterbrochen. Flasche aufrecht abstellen, stabilisieren lassen und Sensorprüfung bestätigen.');
+    } else if (message.text === 'WARN VERIFY SENSOR') {
+      $('calibration-verify').hidden = false;
+      note('Sensorverbindung wurde unterbrochen. Flasche aufrecht abstellen, stabilisieren lassen und Sensorprüfung bestätigen.');
+    }
     else if (message.text === 'WARN EVENT GAP') note('Der Ereignispuffer war vollständig belegt. Es können Wasserentnahmen fehlen; den Verlauf anhand deiner Aufzeichnungen prüfen.');
   }
   function bind(id, action) {
@@ -243,7 +276,6 @@ export function createDevicePanel({ ble, send }) {
     extended();
     const points = calibrationPoints(Array.isArray(pointsInput) ? pointsInput.join(',') : pointsInput);
     await send('CAL START');
-    freeEditing = false;
     draft = { points, index: 0 }; capturing = false; calibration = 'CAL DRAFT'; saveDraft(); instruction();
   }
   async function captureCalibration() {
@@ -256,7 +288,11 @@ export function createDevicePanel({ ble, send }) {
   async function saveCalibration() {
     extended();
     if (!draft || capturing || draft.index !== draft.points.length) throw new Error('Zuerst alle Messpunkte erfassen.');
+    const capacity = draft.points.at(-1);
     await send('CAL SAVE');
+    savedCapacity = capacity;
+    $('calibration-capacity').value = capacity;
+    $('calibration-verify').hidden = true;
     draft = null; capturing = false; saveDraft(); calibration = 'Gespeichert'; instruction();
     window.RheaHydration?.recordCalibration();
     note('Kalibrierung gespeichert. Unabhängige Messreihe zur Überprüfung durchführen.');
@@ -270,13 +306,14 @@ export function createDevicePanel({ ble, send }) {
   async function resetCalibration() {
     extended();
     await send('CAL RESET');
+    savedCapacity = null;
     draft = null; capturing = false; calibration = 'CAL REQUIRED'; saveDraft(); instruction();
     await send('CAL STATUS');
   }
   bind('calibration-start', async () => {
-    await startCalibration($('calibration-points').value);
+    const input = $('calibration-capacity');
+    if (input.reportValidity()) await startCalibration(guidedPoints(input.valueAsNumber));
   });
-  bind('calibration-resume', async () => { extended(); loadDraft(); await send('CAL STATUS'); instruction(); });
   bind('calibration-capture', captureCalibration);
   bind('calibration-repeat', async () => {
     extended(); if (!draft || capturing || !draft.index) throw new Error('Es liegt noch kein wiederholbarer Messpunkt vor.');
@@ -284,67 +321,8 @@ export function createDevicePanel({ ble, send }) {
     try { await send(`CAL POINT ${draft.points[capturingIndex]}`); } catch (error) { capturing = false; instruction(); throw error; }
   });
   bind('calibration-save', saveCalibration);
-  let freeEditing = false, freeMask = 0, freePoints = [];
-  const channelBoxes = Array.from({length:12}, (_,i) => {
-    const label = document.createElement('label'), box = document.createElement('input');
-    box.type = 'checkbox'; box.checked = i === 0;
-    label.append(box, ' E'+i+' '); $('free-channels').append(label); return box;
-  });
-  function showPoints() {
-    $('free-points').textContent = (freeMask ? 'Freie Kalibrierung: ' : 'Standardkalibrierung: ') +
-      (freePoints.length ? freePoints.sort((a,b)=>a-b).join(', ')+' ml' : 'keine Messpunkte');
-  }
-  function volume() {
-    const input = $('free-volume');
-    if (!input.reportValidity()) throw new Error('Eine ganze Füllmenge von 0 bis 1000 ml eingeben.');
-    return input.valueAsNumber;
-  }
-  async function loadFree() { extended(); await send('CAL LIST'); }
-  bind('free-load', async () => {
-    await send('CAL STATUS'); await loadFree();
-    freeEditing = !!freeMask && ['CAL DRAFT','CAL CAPTURING'].includes(calibration);
-  });
-  bind('free-start', async () => {
-    extended();
-    const mask = channelBoxes.reduce((bits,box,i) => bits | (box.checked ? 1<<i : 0),0);
-    if (!mask) throw new Error('Mindestens eine Elektrode auswählen.');
-    await send('CAL FREE '+mask); freeEditing = true; draft = null; saveDraft(); await loadFree();
-  });
-  function editing() {
-    if (!freeEditing) throw new Error('Zuerst die freie Kalibrierung zur Bearbeitung öffnen.');
-  }
-  bind('free-capture', async () => { editing(); await send('CAL POINT '+volume()); $('free-values').textContent = '20 stabile Messungen werden erfasst …'; });
-  bind('free-drop', async () => { editing(); await send('CAL DROP '+volume()); await loadFree(); $('free-values').textContent = ''; });
-  bind('free-save', async () => { editing(); await send('CAL SAVE'); freeEditing = false; window.RheaHydration?.recordCalibration(); await loadFree(); });
-  bind('free-cancel', async () => { await abortCalibration(); freeEditing = false; await loadFree(); });
-  async function readRows(points) {
-    const rows = [];
-    for (const ml of points) for (let ch=0; ch<12; ++ch) if (freeMask & (1<<ch)) {
-      const m = await send(`CAL READ ${ml} ${ch}`);
-      rows.push([ml,ch,m.filtered,m.baseline,m.baseline-m.filtered,m.noise]);
-    }
-    return rows;
-  }
-  bind('free-show', async () => {
-    await loadFree();
-    const rows = await readRows([volume()]);
-    const display = $('free-values');
-    display.textContent = 'ml · E · Filter · Basis · Δ · σ(max)\n';
-    for (const row of rows) {
-      const bar = document.createElement('meter');
-      bar.min = 0; bar.max = 1023; bar.value = row[2];
-      bar.setAttribute('aria-label','Filterwert Elektrode '+row[1]);
-      display.append(bar,' '+row.join(' · ')+'\n');
-    }
-  });
-  bind('free-export', async () => {
-    await loadFree();
-    if (!freeMask || !freePoints.length) throw new Error('Keine freien Kalibrierpunkte vorhanden.');
-    const rows = await readRows([...freePoints]);
-    download('rhea-kalibrierung.csv',['ml,channel,filtered,baseline,delta,max_channel_sd',...rows.map(row=>row.join(','))].join('\n'));
-  });
   bind('calibration-abort', abortCalibration);
-  bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });
+  bind('calibration-verify', async () => { extended(); await send('CAL VERIFY'); $('calibration-verify').hidden = true; note('Sensorprüfung bestätigt. Elektrische Veränderungen weiterhin durch eine unabhängige Messreihe prüfen.'); });
   bind('motion-align', async () => {
     extended();
     if (!motionReady) throw new Error('Der Beschleunigungssensor ist nicht aktiv. MMA8451-Status prüfen.');
@@ -395,6 +373,7 @@ export function createDevicePanel({ ble, send }) {
   drawTable(); counts(); renderEvents(); instruction();
   return {
     handle,
+    calibrationState: () => ({ points: draft?.points.slice(), index: draft?.index, capturing, savedCapacity }),
     startCalibration,
     captureCalibration,
     saveCalibration,
@@ -403,8 +382,9 @@ export function createDevicePanel({ ble, send }) {
     canAlignMotion() { return motionReady && version === '1.1'; },
     async connected() { await send('STATUS'); await send('PING'); await syncTime(); },
     disconnected() {
-      freeEditing = false; freeMask = 0; freePoints = [];
-      $('free-points').textContent = $('free-values').textContent = '';
+      savedCapacity = null; $('calibration-capacity').value = 600;
+      draft = null; capturing = false; calibration = 'Unbekannt'; instruction();
+      $('calibration-verify').hidden = true;
       recorder.stop(); counts(); deviceId = null; version = null; frameMs = null; lastMessageAt = 0;
       incoming.clear(); acknowledging.clear(); raw.fill(null); drawTable();
       accelerationSamples.length = 0; acceleration = null; motionReady = false;

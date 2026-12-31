@@ -87,7 +87,7 @@ Messwerte werden mit jedem Rohdaten-Snapshot exportiert.
 
 Für die Schätzung werden keine Baseline- oder Touchwerte verwendet. Jede
 Elektrode erhält dauerhaft gespeicherte Trocken-/Nassreferenzen aus ihren
-gefilterten Werten. Die Kalibrierpunkte bei 0 und 1.000 ml liefern diese
+gefilterten Werten. Die Kalibrierpunkte bei leerer und voller Flasche liefern diese
 Referenzen im bestehenden geführten Ablauf; `CAL DRY` und `CAL WET` erlauben
 eine getrennte Aufnahme. Der relative Elektrodenvektor wird mit dem vorhandenen
 empirischen Mehrpunktmodell abgeglichen. Der dynamische MPR121-Baselinewert
@@ -125,7 +125,7 @@ Die Firmware sammelt pro Trocken-/Nassreferenz und Gesamtfüllmenge 20
 aufeinanderfolgende stabile gefilterte Messungen. Sie berechnet Mittelwert und
 Standardabweichung per Welford ohne Messwertlisten. Instabilität, Bewegung und
 ein 30-Sekunden-Timeout verhindern eine stille Übernahme ungeeigneter Punkte.
-Bis zu zwölf Volumenpunkte müssen von 0 bis 1.000 ml streng ansteigen; alle
+Bis zu zwölf Volumenpunkte müssen von 0 bis zum gewählten Flaschenvolumen streng ansteigen; alle
 Punktpaare müssen ausreichend getrennt sein.
 
 Der Schätzer normiert die zwölf gefilterten Elektrodenwerte anhand der jeweils

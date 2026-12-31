@@ -38,7 +38,8 @@ Ein erfolgreicher GATT-Write allein bestätigt keine Befehlsausführung.
 | `T,00000001,6B0E4E80` | Dieselbe ID und Unixsekunden als Hex; 00000000 bedeutet unbekannt |
 | `CAL POINT 200` | Aufnahme des 200-ml-Punkts erfolgreich abgeschlossen |
 | `CAL READY` / `CAL DRAFT` / `CAL CAPTURING` / `CAL REQUIRED` | Kalibrierstatus |
-| `CAL POINTS 6` | Anzahl fertig erfasster Punkte |
+| `CAL FULL 600` | Gespeichertes Flaschenvolumen in ml (nur bei geführter Kalibrierung ohne aktiven Entwurf) |
+| `CAL POINTS 4` | Anzahl fertig erfasster Punkte |
 | `ERR ...`, `WARN ...` | Explizite Fehler bzw. Warnungen |
 
 Rohkanäle werden aus einem Snapshot im 15-ms-Raster gesendet: Frame-Marker `F`,
@@ -97,8 +98,9 @@ bleibt im CSV leer und die Schwankungsspalte bleibt leer.
 `CAL WET READY`; währenddessen folgt jeweils eine Bestätigung `OK CAL DRY/WET`.
 Die Schwellen starten bei Touch=12/Release=6; Laufzeitänderungen gelten bis zum Neustart.
 Filter-, Abtast-, Debounce- und Touch-Schwellenänderungen sind ebenfalls nicht persistent.
-Punkte beginnen bei 0 und steigen bis 1000 ml. Der bestehende geführte Ablauf
-übernimmt die Punkte 0 und 1.000 ml zugleich als persistente Trocken-/Nassreferenz
+Geführte Punkte beginnen bei 0 und steigen streng bis zum Flaschenvolumen.
+Der letzte Punkt definiert „voll“ (Standard 600 ml, Protokollgrenze 1000 ml).
+Der erste und der letzte Punkt dienen zugleich als persistente Trocken-/Nassreferenz
 je Elektrode. `CAL DRY`/`CAL WET` erfassen diese Referenzen auch unabhängig.
 Fertigmeldungen sind `CAL DRY READY` und `CAL WET READY`. Der zuletzt erfasste
 Volumenpunkt kann erneut aufgenommen werden. Ein Fehler oder Abbruch ersetzt nie

@@ -33,6 +33,8 @@ test('raw frames, device IDs, volume, quality, calibration and event times', () 
   );
   assert.equal(parse('V,1000,100,1').stale, true);
   assert.equal(parse('Q CAL_REQUIRED').quality, 'CAL_REQUIRED');
+  assert.equal(parse('CAL FULL 600').capacityMl, 600);
+  assert.equal(parse('CAL FULL 1001').capacityMl, undefined);
   assert.equal(parse('CAL DRY READY').type, 'calibration');
   assert.equal(parse('MOTION X -630').type, 'status');
   assert.equal(parse('MOTION READY').type, 'status');

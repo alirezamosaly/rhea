@@ -8,9 +8,8 @@ prüfen Software, belegen aber weder Genauigkeit noch reale BLE-Funktion.
 1. Elektroden, Leitungsführung, Flasche/Modul und Versorgung dokumentieren.
    Hardware-Revision, aktive Kanäle und bekannte Positionen festhalten.
 2. Flasche vollständig leeren, aufrecht und ruhig abstellen, nicht berühren.
-   Unter **Einblicke** verbinden und Firmwarestatus prüfen.
-3. Kalibrierung starten. Standardpunkte sind Gesamtmengen 0/200/400/600/800/1000 ml.
-   Bei nachgewiesener Trennbarkeit feinere Stützstellen wählen.
+   Unter **Flasche** verbinden und Firmwarestatus prüfen.
+3. [Kalibrierung starten](KALIBRIERUNG.md). Bei 600 ml sind die Gesamtmengen 0/200/400/600 ml.
 4. Pro Punkt die Gesamtmenge bereitstellen und bestätigen. Die Firmware verlangt
    20 stabile Zyklen. Bei Fehler letzten Punkt wiederholen oder abbrechen.
 5. Erst nach vollständigem Durchlauf prüfen und speichern.
